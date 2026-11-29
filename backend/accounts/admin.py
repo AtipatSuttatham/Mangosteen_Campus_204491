@@ -40,8 +40,9 @@ class UserAdmin(DjangoUserAdmin):
     add_form = UserAddForm
     form = UserEditForm
 
-    # คอลัมน์ในตารางรายชื่อ
+    # คอลัมน์ในตารางรายชื่อ — id ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
     list_display = (
+        "id",
         "email",
         "student_or_staff_id",
         "first_name",
@@ -50,6 +51,8 @@ class UserAdmin(DjangoUserAdmin):
         "is_active",
         "last_login",
     )
+    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — กดได้ทั้ง id และอีเมล (อีเมลคือคอลัมน์ที่กดได้เดิม)
+    list_display_links = ("id", "email")
     # ตัวกรองด้านขวา
     list_filter = ("role", "is_active", "is_staff")
     # ช่องค้นหา: อีเมล / รหัส / ชื่อ / นามสกุล

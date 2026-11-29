@@ -17,8 +17,10 @@ from audit.models import AuditLog
 class AuditLogAdmin(admin.ModelAdmin):
     """รายการบันทึก ล่าสุดขึ้นก่อน กรองตามการกระทำ/ชนิดข้อมูล ค้นหาจากชื่อข้อมูลหรืออีเมลผู้กระทำ"""
 
-    # คอลัมน์ในตารางรายการ
-    list_display = ("created_at", "actor", "action", "content_type", "object_repr")
+    # คอลัมน์ในตารางรายการ — id ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
+    list_display = ("id", "created_at", "actor", "action", "content_type", "object_repr")
+    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — id และเวลา (คอลัมน์ที่กดได้เดิม)
+    list_display_links = ("id", "created_at")
     # ตัวกรองด้านขวา
     list_filter = ("action", "content_type", "created_at")
     # ช่องค้นหา
