@@ -27,7 +27,9 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 class ModuleAdmin(ReadOnlyAdmin):
     """รายการหน่วยการเรียน กรองตามสถานะ ค้นหาจากชื่อหน่วยหรือรหัสวิชา"""
 
-    list_display = ("title", "course", "order", "is_published")
+    # id ขึ้นก่อน (ทุกตารางในหน้า /admin/) ; กดเปิดรายละเอียดได้ทั้ง id และชื่อหน่วย (คอลัมน์ที่กดได้เดิม)
+    list_display = ("id", "title", "course", "order", "is_published")
+    list_display_links = ("id", "title")
     list_filter = ("is_published", "course__academic_year", "course__semester")
     search_fields = ("title", "course__code", "course__name")
     list_select_related = ("course",)
@@ -39,7 +41,9 @@ class ModuleAdmin(ReadOnlyAdmin):
 class ContentAdmin(ReadOnlyAdmin):
     """รายการเนื้อหา กรองตามชนิด / สถานะ ค้นหาจากหัวข้อ ชื่อไฟล์ หรือรหัสวิชา"""
 
-    list_display = ("title", "content_type", "module", "order", "is_published", "file_name")
+    # id ขึ้นก่อน (ทุกตารางในหน้า /admin/) ; กดเปิดรายละเอียดได้ทั้ง id และหัวข้อ (คอลัมน์ที่กดได้เดิม)
+    list_display = ("id", "title", "content_type", "module", "order", "is_published", "file_name")
+    list_display_links = ("id", "title")
     list_filter = ("content_type", "is_published", "allow_download")
     search_fields = ("title", "file_name", "module__title", "module__course__code")
     list_select_related = ("module",)

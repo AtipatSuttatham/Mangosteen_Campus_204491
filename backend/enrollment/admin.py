@@ -13,8 +13,10 @@ from enrollment.models import Enrollment
 class EnrollmentAdmin(admin.ModelAdmin):
     """รายการการลงทะเบียน กรองตามสถานะ ค้นหาจากรหัสวิชา อีเมล หรือรหัสนักศึกษา"""
 
-    # คอลัมน์ในตารางรายการ
-    list_display = ("course", "student", "status", "enrolled_by", "enrolled_at", "dropped_at")
+    # คอลัมน์ในตารางรายการ — id ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
+    list_display = ("id", "course", "student", "status", "enrolled_by", "enrolled_at", "dropped_at")
+    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — id และรายวิชา (คอลัมน์ที่กดได้เดิม)
+    list_display_links = ("id", "course")
     # ตัวกรองด้านขวา
     list_filter = ("status", "course__academic_year", "course__semester")
     # ช่องค้นหา

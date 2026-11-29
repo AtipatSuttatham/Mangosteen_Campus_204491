@@ -7,11 +7,14 @@ test กติกาการตั้งชื่อที่แสดงใน
 - ชื่อตาราง (model)  = "ชื่อ model (ชื่อตารางจริง)" เช่น "Course (academics_course)"
 - ชื่อคอลัมน์ (field) = ชื่อ field เช่น "is_published"
 
+และ (ผู้ใช้เลือก 2026-11-29) หน้ารายการของทุกตารางแสดงคอลัมน์ id เป็นคอลัมน์แรก
+
 test นี้ตรวจทุก model ของระบบอัตโนมัติ — model ใหม่ในก้อนถัดไปที่ลืมตั้งชื่อตามกติกาจะทำให้ test แดง
 """
 
 import pytest
 from django.apps import apps
+from django.contrib import admin
 from django.db import models
 
 # app ของระบบที่มีตาราง (common มีแค่ model ต้นแบบ abstract จึงไม่อยู่ในรายการ)
@@ -60,3 +63,32 @@ def test_column_name_is_field_name(model: type[models.Model]) -> None:
     assert fields
     for field in fields:
         assert field.verbose_name == field.name, f"{model.__name__}.{field.name}"
+
+
+def registered_project_admins() -> list[admin.ModelAdmin]:
+    """หน้า /admin/ ของทุกตารางในระบบที่ลงทะเบียนไว้"""
+    return [
+        model_admin
+        for model, model_admin in admin.site._registry.items()
+        if model._meta.app_label in PROJECT_APPS
+    ]
+
+
+def test_every_project_table_is_in_admin() -> None:
+    """ทุกตารางของระบบมีหน้าใน /admin/ (กันกรณีลืมลงทะเบียน แล้ว test id ด้านล่างไม่ได้ตรวจ)"""
+    registered = {model_admin.model for model_admin in registered_project_admins()}
+    assert set(project_models()) <= registered
+
+
+@pytest.mark.parametrize(
+    "model_admin", registered_project_admins(), ids=lambda model_admin: model_admin.model.__name__
+)
+def test_admin_list_shows_id_first(model_admin: admin.ModelAdmin) -> None:
+    """
+    หน้ารายการใน /admin/ แสดงคอลัมน์ id เป็นคอลัมน์แรก และกดเปิดรายละเอียดได้ (ผู้ใช้เลือก 2026-11-29)
+
+    เหตุผล: ช่องที่เชื่อมตาราง (เช่น Course.teacher_id, Enrollment.student_id) เก็บแค่เลข id
+    — เห็น id ในหน้ารายการจึงเทียบได้ทันทีว่าเลขนั้นคือแถวไหน และตรงกับรายงานบทที่ 4 ที่ทุกตารางมีแถว id
+    """
+    assert model_admin.list_display[0] == "id"
+    assert "id" in model_admin.list_display_links

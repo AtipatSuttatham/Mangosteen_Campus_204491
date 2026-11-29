@@ -22,7 +22,7 @@ field ปลีกย่อยปรับได้ภายหลังด้�
 
 | หัวข้อ | การตัดสินใจ | เหตุผล |
 |---|---|---|
-| Primary key | `BigAutoField` (int) ทุกตาราง | เรียบง่าย พอสำหรับ MVP |
+| Primary key | `BigAutoField` (int) ทุกตาราง — ชื่อ `id` ; Django สร้างให้เองจึงไม่เขียนใน `models.py` (ตั้งชนิดไว้ที่ `default_auto_field` ใน `apps.py` ของแต่ละ app) ; ตาราง field ใน §3 เขียนแถว `id` ไว้บนสุดให้ตรงกับรายงานบทที่ 4 (v2.9) | เรียบง่าย พอสำหรับ MVP ; รายงานเขียนชนิดเป็น Integer — `BigAutoField` คือจำนวนเต็มแบบ `bigint` (เก็บเลขได้ยาวกว่า) |
 | Timestamp | ทุกตาราง inherit `TimeStampedModel` (`created_at`, `updated_at`) **ยกเว้น `AuditLog` มีเฉพาะ `created_at`** (ตารางบันทึกเหตุการณ์) | ตามรายงาน §4.2 |
 | Timezone | เก็บ `datetime` เป็น UTC ใน DB, แปลงเป็น `Asia/Bangkok` ตอนแสดง — การเทียบ "ส่งช้า" ทำในเวลาไทย | มาตรฐาน Django (`USE_TZ = True`) ; รายงานแสดงตัวอย่างเป็นเวลาไทยแบบ พ.ศ. แต่ค่าจริงเป็น UTC |
 | Decimal | คะแนน (`max_score`, `points`, `raw_score`, `score` ฯลฯ) = `DecimalField(max_digits=7, decimal_places=2)` ; เปอร์เซ็นต์ (`weight_percent`) = `DecimalField(max_digits=5, decimal_places=2)` | กัน float error |
@@ -67,6 +67,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสประจำตัวผู้ใช้ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `email` | Email, **unique**, required | ใช้เข้าสู่ระบบได้ — **เก็บเป็นตัวพิมพ์เล็กเสมอ** + กันซ้ำแบบไม่สนตัวพิมพ์ใหญ่/เล็ก (§11 v2.3) |
 | `student_or_staff_id` | Char, **unique**, `null=True` | รหัสนักศึกษา/รหัสพนักงาน — ใช้เข้าสู่ระบบได้ ; ไม่มีรหัส = `NULL` (ไม่ใช่ข้อความว่าง — หลายคนไม่มีรหัสได้โดยไม่ชนกัน) |
 | `role` | Char choices: `admin` / `teacher` / `student` | บทบาทระดับระบบ — เก็บใน token claims ด้วย |
@@ -94,6 +95,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | เลขประจำรายวิชา — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `academic_year` | int | ปีการศึกษาที่เปิดสอน (เช่น 2569) |
 | `semester` | smallint choices: `1` / `2` / `3` | 3 = ภาคฤดูร้อน |
 | `teacher` | FK → `User`, `PROTECT` | **ผู้สอนที่รับผิดชอบ — 1 รายวิชามีผู้สอนคนเดียว** (User 1 : N Course) |
@@ -122,6 +124,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสหน่วยการเรียน — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | |
 | `title` | Char(200) | ชื่อหน่วยการเรียน |
 | `description` | Text, blank | **(Markdown)** |
@@ -133,6 +136,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสเนื้อหา — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `module` | FK → `Module`, `CASCADE` | ย้ายหน่วยได้ (ไปต่อท้ายหน่วยใหม่ — v2.7) |
 | `title` | Char(200) | ชื่อหัวข้อเนื้อหา — อัปโหลดไฟล์แล้วไม่กรอก → **ใช้ชื่อไฟล์ตัดนามสกุล** ; ลิงก์ไม่กรอก → "วิดีโอจาก YouTube" หรือชื่อเว็บไซต์ (v2.7) |
 | `content_type` | Char choices: `text` / `file` / `image` / `video` / `audio` / `link` | discriminator — **ระบบตั้งเองจากไฟล์ / ลิงก์** (ผู้สอนไม่ต้องเลือก) และ**เปลี่ยนภายหลังไม่ได้** (v2.7) |
@@ -160,6 +164,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสการลงทะเบียนเรียน — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | |
 | `student` | FK → `User`, `PROTECT` | |
 | `status` | Char choices: `active` / `dropped` | กำลังเรียน / ถูกถอนออกจากรายวิชา |
@@ -187,6 +192,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสแบบทดสอบ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | บังคับ |
 | `module` | FK → `Module`, `SET_NULL`, `null=True` | ผูกกับหน่วยการเรียน (ไม่บังคับ) |
 | `grading_category` | FK → `GradingCategory`, `SET_NULL`, `null=True` | หมวดคะแนน (ใช้เมื่อ `is_graded=True`) |
@@ -208,6 +214,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสคำถาม — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `quiz` | FK → `Quiz`, `CASCADE` | |
 | `question_type` | Char choices: `mcq` / `true_false` / `matching` / `dropdown` / `short_answer` | ปรนัย 4 ตัวเลือก / ถูก-ผิด / จับคู่ / เติมคำจากตัวเลือก / อัตนัยแบบสั้น |
 | `text` | Text | โจทย์ — **ชนิด `dropdown` ระบุตำแหน่งช่องว่างในข้อความ เช่น `[1]`, `[2]`** |
@@ -220,6 +227,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสตัวเลือก — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `question` | FK → `Question`, `CASCADE` | |
 | `blank_no` | int, `null=True` | ลำดับช่องว่างที่ตัวเลือกนี้สังกัด — **ใช้เฉพาะ `dropdown`** |
 | `text` | Char | |
@@ -230,6 +238,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสคู่คำตอบจับคู่ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `question` | FK → `Question`, `CASCADE` | |
 | `left_text` | Char | ฝั่งซ้าย (โจทย์) |
 | `right_text` | Char | ฝั่งขวา (คำตอบที่คู่กัน) |
@@ -241,6 +250,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสการทำแบบทดสอบ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `quiz` | FK → `Quiz`, `PROTECT` | |
 | `student` | FK → `User`, `PROTECT` | |
 | `attempt_number` | int | 1, 2, 3… |
@@ -265,6 +275,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสคำตอบ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `attempt` | FK → `QuizAttempt`, `CASCADE` | |
 | `question` | FK → `Question`, `PROTECT` | |
 | `response` | JSONB | คำตอบจริง — รูปแบบตามชนิดคำถาม (ตารางล่าง) |
@@ -290,6 +301,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสงานที่มอบหมาย — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | |
 | `module` | FK → `Module`, `SET_NULL`, `null=True` | ไม่บังคับ |
 | `grading_category` | FK → `GradingCategory`, `SET_NULL`, `null=True` | ใช้เมื่อ `is_graded=True` |
@@ -310,6 +322,7 @@ backend/
 
 | field | type |
 |---|---|
+| `id` | `BigAutoField`, **PK** — รหัสไฟล์แนบ |
 | `assignment` | FK → `Assignment`, `CASCADE` |
 | `file_url`, `file_name`, `file_size` (ไบต์), `mime_type` | **ตำแหน่งไฟล์**บนบริการจัดเก็บไฟล์ภายนอก (ระบบสร้างลิงก์ให้) + metadata |
 
@@ -317,6 +330,7 @@ backend/
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสการส่งงาน — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `assignment` | FK → `Assignment`, `PROTECT` | |
 | `student` | FK → `User`, `PROTECT` | |
 | `status` | Char choices: `submitted` / `graded` | เมื่อ `graded` แล้วผู้เรียนส่งไฟล์ใหม่ไม่ได้ |
@@ -338,6 +352,7 @@ backend/
 
 | field | type |
 |---|---|
+| `id` | `BigAutoField`, **PK** — รหัสไฟล์ที่ส่ง |
 | `submission` | FK → `Submission`, `CASCADE` |
 | `file_url`, `file_name`, `file_size` (ไบต์), `mime_type` | **ตำแหน่งไฟล์**บนบริการจัดเก็บไฟล์ภายนอก (ระบบสร้างลิงก์ให้) + metadata |
 
@@ -359,6 +374,7 @@ Course
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสหมวดคะแนน — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | |
 | `name` | Char | ชื่อหมวด เช่น `"แบบทดสอบ"` |
 | `weight_percent` | Decimal | เช่น `30.00` |
@@ -371,6 +387,7 @@ Course
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสช่องคะแนน — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | |
 | `category` | FK → `GradingCategory`, `PROTECT`, `null=True` | null = ยังไม่จัดหมวด → **ไม่ถูกนับในคะแนนรวม** |
 | `title` | Char | ชื่อคอลัมน์ |
@@ -388,6 +405,7 @@ Course
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสคะแนน — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `grade_item` | FK → `GradeItem`, `PROTECT` | |
 | `student` | FK → `User`, `PROTECT` | |
 | `raw_score` | Decimal, `null=True` | คะแนนดิบ — จากการตรวจอัตโนมัติ/การตรวจงาน หรือผู้สอนกรอกเอง |
@@ -431,6 +449,7 @@ Course
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสประกาศ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | |
 | `author` | FK → `User`, `SET_NULL`, `null=True` | |
 | `title` | Char | บังคับ |
@@ -445,6 +464,7 @@ Course
 
 | field | type | หมายเหตุ |
 |---|---|---|
+| `id` | `BigAutoField`, **PK** | รหัสบันทึก — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `actor` | FK → `User`, `SET_NULL`, `null=True` | ผู้กระทำ — null = ระบบ ; **กรณีดำเนินการแทนผู้สอน = ผู้ดูแลระบบ** |
 | `action` | Char choices: `create` / `update` / `delete` / `close_course` / `enroll` / `unenroll` / `grade` / `impersonate_start` / `impersonate_end` | |
 | `content_type` | FK → `ContentType`, `null=True` | ชนิดตารางเป้าหมาย (ตารางระบบ Django) |
@@ -629,6 +649,15 @@ Course
 | ชื่อตาราง / กลุ่ม | ผู้ใช้เลือกแบบผสม: ตาราง = `"ชื่อ model (ชื่อตารางจริง)"` เช่น `"Course (academics_course)"` ; กลุ่ม = ชื่อ app เช่น `academics` — เทียบได้ทั้งกับรายงานบทที่ 4 (ชื่อ model) และ psql (ชื่อตาราง) ; ทางเลือกที่ไม่เลือก: ชื่อ model อย่างเดียว (ไม่เห็นชื่อตารางจริง), ชื่อตารางจริงอย่างเดียว (อ่านยาก ไม่ตรงกับรายงาน) | ไม่ต้อง |
 | ชื่อคอลัมน์ | ผู้ใช้เลือกให้เปลี่ยนด้วย: ชื่อ field ตรงตัว เช่น `is_published` (หน้าแก้ไขของ Django แสดงอักษรตัวแรกเป็นตัวใหญ่ เช่น "Is_published") ; field ที่ได้จากคลาสของ Django (`password`, `last_login`, `is_superuser`, `groups`, `user_permissions`) คงชื่อภาษาอังกฤษของ Django ไว้ ไม่ประกาศ field ซ้ำ ; คำอธิบายภาษาไทยของแต่ละ field ยังอยู่ใน comment เหนือ field ใน `models.py` | ไม่ต้อง |
 | หน้าจอของผู้ใช้ไม่เปลี่ยน | ชื่อเหล่านี้ใช้เฉพาะหน้า `/admin/` (สำหรับนักพัฒนา) — หน้าเว็บจริงใช้ข้อความจาก `th.ts` และ API ส่ง error เป็นรหัส จึงไม่ได้รับผลกระทบ | ไม่ต้อง |
+
+### v2.9 (2026-11-29) — แสดง `id` ให้เห็นในเอกสารและหน้า `/admin/`
+
+ที่มา: ผู้ใช้เทียบตาราง User กับรายงานตาราง 4.3 (แถวแรกคือ `id`) แล้วไม่เห็น `id` ทั้งในเอกสารนี้และหน้า `/admin/` — ตรวจฐานข้อมูลจริงแล้ว **`id` มีอยู่ทุกตาราง** (Django สร้างให้เอง) แค่ไม่ได้แสดง ; **ไม่เปลี่ยน schema**
+
+| ประเด็น | ✅ สรุป | ต้องแก้รายงาน? |
+|---|---|---|
+| เอกสารนี้ | ผู้ใช้เลือกให้เพิ่มแถว `id` บนสุดของตาราง field ทั้ง 20 ตาราง (§3) ให้อ่านเทียบกับรายงานบทที่ 4 ได้ทีละแถว ; คำอธิบายใช้ตามรายงาน (เช่น "รหัสประจำตัวผู้ใช้") ; `database-fields.md` / `database-erd.md` มี `id` อยู่แล้ว ไม่ต้องแก้ | ไม่ต้อง |
+| หน้า `/admin/` | ผู้ใช้เลือกให้ทุกตารางแสดงคอลัมน์ `id` เป็นคอลัมน์แรก — ช่อง FK (เช่น `teacher_id`, `student_id`) เก็บแค่เลข จึงเทียบได้ทันทีว่าชี้ไปแถวไหน ; กดเปิดรายละเอียดได้ทั้ง `id` และคอลัมน์ที่กดได้เดิม (`list_display_links`) ; หัวคอลัมน์แสดงเป็น "ID" ตามที่ Django ตั้งให้ field ที่สร้างเอง (ไม่ประกาศ `id` ซ้ำในทุก model เพื่อเปลี่ยนแค่ตัวพิมพ์) ; ตารางใหม่ที่ลืมใส่ → `common/tests/test_admin_names.py` แดง | ไม่ต้อง |
 
 ### Index ที่ต้องเพิ่มตอน implement
 

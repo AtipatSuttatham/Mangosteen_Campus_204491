@@ -14,8 +14,9 @@ from academics.models import Course
 class CourseAdmin(admin.ModelAdmin):
     """รายการรายวิชา ภาคล่าสุดก่อน กรองตามภาค/สถานะ ค้นหาจากรหัส ชื่อ หรืออีเมลผู้สอน"""
 
-    # คอลัมน์ในตารางรายการ
+    # คอลัมน์ในตารางรายการ — id ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
     list_display = (
+        "id",
         "code",
         "name",
         "academic_year",
@@ -25,6 +26,8 @@ class CourseAdmin(admin.ModelAdmin):
         "is_closed",
         "join_code_enabled",
     )
+    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — id และรหัสวิชา (คอลัมน์ที่กดได้เดิม)
+    list_display_links = ("id", "code")
     # ตัวกรองด้านขวา
     list_filter = ("academic_year", "semester", "is_published", "is_closed")
     # ช่องค้นหา
