@@ -148,6 +148,7 @@ Mangosteen_Campus_204491/
 │       ├── dev_media.py      ส่งไฟล์ใน backend/media/ ตอนพัฒนา (DEBUG) โดยไม่ส่ง Content-Disposition — ปุ่มดาวน์โหลดได้ชื่อไฟล์เดิม + ไฟล์ข้อความบอก charset=utf-8 (ขั้น 4.7 ก)
 │       ├── exceptions.py     รูปแบบ error กลาง {code, detail, fields} + ApiError (error เฉพาะเรื่อง แนบข้อมูลประกอบได้) — ดู docs/api.md
 │       ├── pagination.py     ตัวแบ่งหน้ากลางของทั้งระบบ หน้าละ 20 → {count, next, previous, results} (docs/api.md §2)
+│       ├── admin_display.py  ตัวช่วยจัดรูปค่าในหน้า /admin/ — ขนาดไฟล์ "ไบต์ (ขนาดอ่านง่าย)" เช่น 1812577 (1.7 MB) ; ใช้ซ้ำกับตารางที่มี file_size
 │       ├── apps.py           ข้อมูลประจำ app
 │       ├── migrations/       ไฟล์เปลี่ยนโครงสร้างฐานข้อมูลของ app นี้ (ยังว่าง)
 │       └── tests/
@@ -155,7 +156,8 @@ Mangosteen_Campus_204491/
 │           ├── test_exceptions.py  test รูปแบบ error ทุกชนิด (กรอกผิด / ไม่พบ / ไม่มีสิทธิ์ / ApiError / บั๊ก 500)
 │           ├── test_api_routing.py test 404 แบบ JSON ของ /api/ และการตั้งค่า CORS
 │           ├── test_dev_media.py   test ตัวส่งไฟล์ตอนพัฒนา: ส่งไฟล์ได้ + ไม่มี Content-Disposition + ไฟล์ข้อความเป็น UTF-8
-│           ├── test_admin_names.py test ชื่อในหน้า /admin/ ของทุก model: กลุ่ม = ชื่อ app, ตาราง = "Model (ชื่อตารางจริง)", คอลัมน์ = ชื่อ field (docs/database.md §1)
+│           ├── test_admin_names.py test ชื่อในหน้า /admin/ ของทุก model: กลุ่ม = ชื่อ app, ตาราง = "Model (ชื่อตารางจริง)", คอลัมน์ = ชื่อ field (docs/database.md §1) + หน้ารายการขึ้นต้นด้วย id
+│           ├── test_admin_display.py test ขนาดไฟล์ในหน้า /admin/: ค่าดิบ (ไบต์) อยู่หน้า + ขนาดอ่านง่ายในวงเล็บ ; ไม่มีไฟล์ = "-"
 │           └── error_views.py      view ตัวอย่างที่ใช้ใน test เท่านั้น (ไม่อยู่ในระบบจริง)
 │
 ├── frontend/                 ส่วนหน้าบ้าน: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (จัดการแพ็กเกจด้วย pnpm)
