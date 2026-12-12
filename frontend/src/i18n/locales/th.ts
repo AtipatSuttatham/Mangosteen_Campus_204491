@@ -1161,6 +1161,10 @@ export const th = {
   // หน้ารวมตัวอย่างคอมโพเนนต์ /dev/components (เฉพาะโหมดพัฒนา — ไม่อยู่ในระบบที่ deploy)
   // ข้อความตัวอย่างใช้คำจริงจาก wireframe เพื่อให้เทียบหน้าตาได้ตรง
   devGallery: {
+    dateTimeFields: 'ช่องเลือกวันเวลา (ปี พ.ศ.)',
+    dateTimeSample: 'ปิดรับคำตอบ',
+    dateTimeHint: 'เว้นว่าง = ไม่มีวันปิด',
+    dateTimeError: 'เลือกวัน เดือน ปี ชั่วโมง และนาทีให้ครบ',
     title: 'ตัวอย่างคอมโพเนนต์',
     description: 'ใช้เทียบหน้าตากับ wireframe ใน design canvas — หน้านี้มีเฉพาะตอนพัฒนา',
     colors: 'สีของระบบ',
@@ -1239,6 +1243,32 @@ export const th = {
     sampleTempPasswordLabel: 'รหัสผ่านชั่วคราว',
     sampleGenerate: 'สุ่มรหัส',
     sampleCopy: 'คัดลอก',
+  },
+
+  // ช่องเลือกวันเวลาแบบแยกช่อง ปี พ.ศ. (components/ui/DateTimeField — ขั้น 5.5 ก1 แบบ คต1)
+  dateField: {
+    day: 'วัน',
+    month: 'เดือน',
+    year: 'ปี พ.ศ.',
+    yearShort: 'ปี',
+    hour: 'ชั่วโมง',
+    hourShort: 'ชม.',
+    minute: 'นาที',
+    minuteShort: 'นาที',
+    clear: 'ล้าง',
+    clearLabel: 'ล้าง {{name}}',
+    month1: 'ม.ค.',
+    month2: 'ก.พ.',
+    month3: 'มี.ค.',
+    month4: 'เม.ย.',
+    month5: 'พ.ค.',
+    month6: 'มิ.ย.',
+    month7: 'ก.ค.',
+    month8: 'ส.ค.',
+    month9: 'ก.ย.',
+    month10: 'ต.ค.',
+    month11: 'พ.ย.',
+    month12: 'ธ.ค.',
   },
 
   // หน้าทดสอบสุขภาพระบบ /dev/health (เฉพาะโหมดพัฒนา)

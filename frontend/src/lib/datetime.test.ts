@@ -2,7 +2,7 @@
  * test ของฟังก์ชันแสดงวันที่ formatDateTime และ formatLongDate
  */
 import { describe, expect, it } from 'vitest'
-import { formatDateTime, formatLongDate } from './datetime'
+import { formatDateTime, formatLongDate, fromThaiDateParts, toThaiDateParts } from './datetime'
 
 // 25 ก.ค. 2026 เวลา 16:59 UTC = 23:59 เวลาไทย (UTC+7)
 const SAMPLE_UTC = '2026-07-25T16:59:00Z'
@@ -38,5 +38,33 @@ describe('formatLongDate', () => {
 
   it('ยึดวันตามเวลาไทย: 17:30 UTC วันเสาร์ = 00:30 วันอาทิตย์ในไทย', () => {
     expect(formatLongDate(new Date('2026-10-10T17:30:00Z'))).toBe('วันอาทิตย์ที่ 11 ตุลาคม 2569')
+  })
+})
+
+// ช่องวันเวลาแบบแยกช่อง พ.ศ. (ขั้น 5.5 ก1 แบบ คต1): ชิ้นที่ผู้สอนเลือกเป็นเวลาประเทศไทย ส่ง API เป็น UTC
+describe('toThaiDateParts / fromThaiDateParts', () => {
+  it('แยกเวลา UTC เป็นเวลาประเทศไทย ปี พ.ศ.', () => {
+    // 16:59 UTC = 23:59 เวลาไทย
+    expect(toThaiDateParts('2026-07-25T16:59:00Z')).toEqual({
+      day: 25,
+      month: 7,
+      year: 2569,
+      hour: 23,
+      minute: 59,
+    })
+  })
+
+  it('ข้ามวันตามเวลาไทย (20:00 UTC = 03:00 วันถัดไป)', () => {
+    expect(toThaiDateParts('2026-11-30T20:00:00Z')).toMatchObject({ day: 1, month: 12, hour: 3 })
+  })
+
+  it('ประกอบกลับเป็น ISO (UTC) — ปี พ.ศ. 2569 = ค.ศ. 2026', () => {
+    expect(fromThaiDateParts({ day: 23, month: 11, year: 2569, hour: 9, minute: 0 })).toBe(
+      '2026-11-23T02:00:00.000Z',
+    )
+  })
+
+  it('วันที่ไม่มีจริง (31 ก.พ.) ได้ null', () => {
+    expect(fromThaiDateParts({ day: 31, month: 2, year: 2570, hour: 0, minute: 0 })).toBeNull()
   })
 })
