@@ -8,7 +8,7 @@ API แบบทดสอบฝั่งผู้เรียน (ขั้น 5
 - quizzes/{id}/attempts/         POST เริ่มทำ (มีการทำค้างอยู่ = ได้การทำเดิม 200 ; ใหม่ 201)
 - attempts/{id}/                 GET การทำ 1 ครั้ง (โจทย์ตามลำดับที่สุ่มไว้ + คำตอบที่บันทึกแล้ว + เวลา)
 - attempts/{id}/answers/{qid}/   PUT บันทึกคำตอบ 1 ข้อ {response}
-(ส่ง + ตรวจคะแนน + ผล เพิ่มในขั้น 5.4 ข)
+- attempts/{id}/submit/          POST ส่ง → ตรวจคะแนน → ผล (ขั้น 5.4 ข) ; GET attempts/{id}/ หลังส่ง = ผล
 
 ทุกคำขอปิดการทำที่หมดเวลาให้ก่อน (lazy — attempt_services.close_overdue) จึงอยู่ใน transaction
 """
@@ -120,3 +120,19 @@ class AnswerView(APIView):
                 attempt, question, serializer.validated_data["response"]
             )
         return Response({"question": question.pk, "response": answer.response if answer else None})
+
+
+class SubmitView(APIView):
+    """
+    POST …/attempts/{id}/submit/   ส่ง → 200 ผล (แบบเดียวกับ GET attempts/{id}/ หลังส่ง)
+    ส่งซ้ำ / ส่งหลังหมดเวลา = 200 ผลตามปกติ (ไม่ใช่ error — คำตอบที่บันทึกไว้ถูกส่งตามกติกาอยู่แล้ว)
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: int, attempt_id: int) -> Response:
+        with transaction.atomic():
+            course = get_course_for_student(request.user, pk)
+            attempt = get_my_attempt(course, request.user, attempt_id, lock=True)
+            attempt_services.submit_attempt(attempt)
+        return Response(attempt_payload(attempt))

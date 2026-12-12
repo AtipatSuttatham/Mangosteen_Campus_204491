@@ -528,7 +528,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
   - `mcq`: `choices: [{id?, text, image_alt, is_correct, remove_image}]` — **2–6 ตัว** (`choice_count_invalid` — คฎ2), ถูก 1 ตัวพอดี (`correct_choice_required`), ข้อความหรือรูป (`choices.N.text: choice_text_or_image_required`), มีแต่รูปต้องมีคำอธิบาย (`choices.N.image_alt: image_alt_required`), ข้อความห้ามซ้ำ (`choice_duplicate`)
   - `true_false`: `answer: true | false` — ระบบสร้างตัวเลือก "ถูก" / "ผิด" ("ถูก" ก่อนเสมอ)
   - `matching`: `pairs: [{id?, left_text, left_image_alt, right_text, is_distractor, remove_image}]` — คู่ปกติ 1–10 (`pair_count_invalid`), ตัวเลือกฝั่งขวาไม่ซ้ำรวมตัวหลอก 2–10 (`option_count_invalid`), ฝั่งซ้ายมีข้อความหรือรูป (`pair_left_required`), ตัวหลอกห้ามซ้ำคำตอบ (`pairs.N.right_text: distractor_matches_answer`), ตัวหลอกไม่มีฝั่งซ้าย (ระบบล้างให้) และแนบรูปไม่ได้ (`distractor_has_image`)
-- ฝั่งขวา / ตัวเลือกเทียบซ้ำแบบตัดช่องว่างหัวท้าย + ไม่สนตัวพิมพ์เล็ก/ใหญ่
+- ฝั่งขวา / ตัวเลือกเทียบซ้ำแบบตัดช่องว่างหัวท้าย — **ตัวพิมพ์เล็ก / ใหญ่นับว่าต่างกัน** (`block-5.md` "จับคู่ — คำตอบซ้ำ" ; ขั้น 5.3 ข เคยเขียนว่าไม่สนตัวพิมพ์ — แก้ในขั้น 5.4 ข)
 - **บันทึกทั้งข้อ**: แถวที่มี `id` = แก้ (รูปเดิมคงไว้) ; ไม่มี `id` = สร้าง ; แถวเดิมที่ไม่ได้ส่ง = ลบ (รูปถูกลบตาม) ; `id` ของข้ออื่น → `choices.N.id: does_not_exist`
 - ชนิด `dropdown` / `short_answer` ยังสร้างไม่ได้ (`invalid_choice`) — ทำใน "ก้อน 5 ส่วนที่ 2" (คซ1)
 - error รายแถวใช้ชื่อช่อง `choices.2.text` (ลำดับนับจาก 0)
@@ -564,7 +564,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 อ้างอิง: `docs/decisions/block-5.md` (การทำแบบทดสอบ / เวลา / คฒ1) ; โค้ด: `assessments/student_views.py` → `access.py` → `attempt_services.py` ; ตัวแปลงข้อมูล `student_serializers.py`
 
-**ขั้น 5.4 ก** (ข้อนี้) = รายการ / ก่อนเริ่ม / เริ่มทำ / ดูการทำ / บันทึกคำตอบ / ปิดเมื่อหมดเวลา — **ขั้น 5.4 ข** เพิ่มส่ง + ตรวจคะแนน + ผล
+**ขั้น 5.4 ก** = รายการ / ก่อนเริ่ม / เริ่มทำ / ดูการทำ / บันทึกคำตอบ / ปิดเมื่อหมดเวลา ; **ขั้น 5.4 ข** = ส่ง + ตรวจคะแนนอัตโนมัติ (`grading.py`) + ผล (§12.4)
 
 ### 12.1 สิทธิ์และกติการ่วม
 
@@ -583,6 +583,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | `POST quizzes/{quiz_id}/attempts/` | – | **201** `attempt` ใหม่ / **200** การทำที่ค้างอยู่ (กันเปิด 2 แท็บ — ล็อกแถวแบบทดสอบ) | 404 / 409 `quiz_not_open` / `quiz_closed` / `quiz_no_attempts_left` / `quiz_empty` |
 | `GET attempts/{attempt_id}/` | – | 200 `attempt` | 404 |
 | `PUT attempts/{attempt_id}/answers/{question_id}/` | `{response}` | 200 `{question, response}` — เขียนทับ ; `response` ว่าง (`null` / `{}`) = ลบคำตอบ | 400 `response: invalid` / 404 / 409 `quiz_time_over` / `quiz_attempt_submitted` |
+| `POST attempts/{attempt_id}/submit/` | – | 200 `attempt` (ผล — §12.4) — ตรวจทันที (ขฝ1) ; เลยเวลาแล้ว = `auto_submitted` (เวลาส่ง = `due_at`) ; **ส่งซ้ำ = 200 ผลเดิม** (ไม่ตรวจใหม่) ; ข้อที่ยังไม่ตอบได้ 0 | 404 |
 
 ### 12.3 รูปแบบข้อมูล
 
@@ -590,10 +591,37 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
   - `state` (กลุ่มในแท็บแบบทดสอบ — ขภ2): `in_progress` (มีการทำค้าง — มาก่อนเสมอ) / `available` / `not_yet_open` / `done` (ครบจำนวนครั้ง) / `closed` (เลยเวลาปิด / วิชาปิด / ยกเลิกเผยแพร่)
   - `attempts_left` = `null` เมื่อไม่จำกัด ; `best_score` = คะแนนสูงสุดของครั้งที่ตรวจแล้ว (ครั้งที่นับ) ; `in_progress_attempt` = id การทำที่ค้าง (ปุ่ม "ทำต่อ")
 - `attempt_summary` = `{id, attempt_number, status, started_at, due_at, submitted_at, score, graded_at}` — `status` = `in_progress` / `submitted` / `auto_submitted` ; ตรวจเสร็จดูจาก `graded_at` (คฒ1)
-- `attempt` = `attempt_summary` + `{quiz: {id, title, time_limit_minutes, show_question_results}, server_now, questions, answers}`
+- `attempt` = `attempt_summary` + `{quiz: {id, title, time_limit_minutes, show_question_results}, server_now, total_points, questions, answers, results}`
   - `due_at` + `server_now` → หน้าเว็บนับถอยหลังด้วยผลต่าง (นาฬิกาเครื่องผู้เรียนอาจเพี้ยน) ; `due_at = null` = ไม่มีกำหนด
   - `due_at` = เร็วกว่าระหว่าง `started_at + time_limit_minutes` กับ `available_until` — **ล็อกตอนเริ่ม** (ผู้สอนเลื่อนเวลาปิดภายหลังไม่กระทบคนที่เริ่มแล้ว)
   - `questions` (เฉพาะตอน `in_progress`) เรียงตามลำดับที่สุ่มไว้ตอนเริ่ม (`QuizAttempt.layout` — คงที่ตลอดการทำ) : `{id, question_type, text, points, media, choices: [{id, text, image_link, image_alt}], pairs: [{id, left_text, left_image_link, left_image_alt}], options: [ข้อความฝั่งขวา]}`
     - ปรนัยสุ่มตัวเลือกเมื่อเปิด `shuffle_choices` ; ถูก/ผิด "ถูก" ก่อนเสมอ ; จับคู่ `pairs` = เฉพาะคู่ปกติ, `options` = ฝั่งขวาไม่ซ้ำ (คำตอบซ้ำรวมเป็นตัวเดียว + ตัวหลอก) สุ่มเสมอ (ขผ4)
   - `answers` = `{"<question_id>": response}`
 - `response`: ปรนัย / ถูก-ผิด `{"choice": <id ตัวเลือกของข้อนี้>}` ; จับคู่ `{"pairs": {"<id คู่ปกติ>": "<ข้อความใน options>"}}` (ตอบบางคู่ได้)
+
+### 12.4 ตรวจคะแนน + ผล (ขั้น 5.4 ข)
+
+**ตรวจ** (`assessments/grading.py` — เรียกตอนส่งเอง และตอนปิดการทำที่หมดเวลาแบบ lazy):
+
+| ชนิด | คะแนน |
+|---|---|
+| ปรนัย / ถูก-ผิด | ตัวเลือกที่ตอบถูก = คะแนนเต็มของข้อ ; ผิด = 0 |
+| จับคู่ | คะแนนข้อ × คู่ที่ถูก ÷ คู่ปกติทั้งหมด — เทียบข้อความแบบตัดช่องว่างหัวท้าย **ตัวพิมพ์เล็ก / ใหญ่นับว่าต่างกัน** ; คำตอบซ้ำถูกทุกคู่ที่ตรง ; เลือกตัวหลอก = ผิดคู่นั้น (ไม่ติดลบ) |
+| ไม่ตอบ | 0 — **ไม่สร้างแถว `Answer` เปล่า** |
+
+- ปัดทศนิยม 2 ตำแหน่ง ปัดครึ่งขึ้น **รายข้อ** แล้วค่อยรวม (คะแนนรายข้อที่เห็นรวมกันเท่าคะแนนรวมพอดี)
+- บันทึก `Answer.is_correct` (= ถูกครบ) + `points_awarded` ; `QuizAttempt.score` = ผลรวม, `graded_at` = เวลาส่ง (คฒ1 — `status` คงเดิม)
+- ข้อ 0 คะแนน (คฏ2) บอกถูก / ผิดได้ แต่ได้ 0 ; คะแนนที่นับในรายการ (`best_score`) = ครั้งที่ได้สูงสุด
+- ไม่จดลง AuditLog (การส่ง / ตรวจอัตโนมัติไม่ใช่การกระทำของผู้สอน / ผู้ดูแลระบบ)
+
+**ผล** (`attempt` หลังส่ง — ตอบจาก `submit/` และ `GET attempts/{id}/`):
+
+| สวิตช์ `show_question_results` | ได้ |
+|---|---|
+| ปิด (ขป1 + ขฮ1) | `score`, `total_points`, เวลา — `questions: []`, `answers: {}`, `results: {}` (ไม่มีโจทย์) |
+| เปิด (ขอ1) | + `questions` (ลำดับเดิมที่ผู้เรียนเห็น รูปแบบเดียวกับระหว่างทำ) + `answers` (คำตอบของฉัน) + `results` |
+
+- `results` = `{"<question_id>": {result, points_awarded, pair_results}}`
+  - `result`: `correct` / `wrong` / `partial` (จับคู่ถูกบางคู่) / `unanswered` → ป้าย ถูก / ผิด / ถูกบางส่วน / ไม่ได้ตอบ
+  - `pair_results` (จับคู่เท่านั้น) = `{"<id คู่>": true/false}` — บอกแค่ว่าที่ฉันเลือกถูกไหม
+- **ไม่บอกคำตอบที่ถูกในทุกกรณี** (ขถ1) — ไม่มี `is_correct` ของตัวเลือก, ไม่บอกว่าคู่ที่ผิดควรตอบอะไร, ไม่บอกว่าตัวไหนเป็นตัวหลอก

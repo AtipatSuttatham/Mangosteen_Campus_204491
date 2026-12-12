@@ -25,6 +25,7 @@ from rest_framework import status
 
 from academics.models import Course
 from accounts.models import User
+from assessments.grading import grade_attempt
 from assessments.models import Answer, Question, Quiz, QuizAttempt
 from assessments.question_services import field_errors, same_text
 from assessments.services import with_summary
@@ -48,8 +49,10 @@ def conflict(code: str, detail: str) -> ApiError:
 
 def finish_attempt(attempt: QuizAttempt, *, auto: bool, now: datetime | None = None) -> None:
     """
-    ปิดการทำ 1 ครั้ง: ส่งเอง (submitted, เวลาส่ง = ตอนนี้) หรือหมดเวลา (auto_submitted, เวลาส่ง = due_at)
-    — การตรวจคะแนนเพิ่มในขั้น 5.4 ข (grading.py) ; ต้องล็อกแถวการทำก่อนเรียก
+    ปิดการทำ 1 ครั้ง แล้วตรวจคะแนนทันที (ขฝ1 — ผลออกทันทีหลังส่ง) ; ต้องล็อกแถวการทำก่อนเรียก
+    - ส่งเอง → submitted, เวลาส่ง = ตอนนี้ ; หมดเวลา → auto_submitted, เวลาส่ง = due_at
+    - ตรวจเสร็จ → score = ผลรวม, graded_at = เวลาส่ง (คฒ1: status คงเดิม — ตรวจเสร็จดูจาก graded_at)
+      ส่วนที่ 1 ทุกข้อตรวจอัตโนมัติ ; ก้อน 5 ส่วนที่ 2 (อัตนัย) จะเว้น graded_at ว่างจนผู้สอนตรวจครบ
     """
     if auto:
         attempt.status = QuizAttempt.Status.AUTO_SUBMITTED
@@ -57,7 +60,9 @@ def finish_attempt(attempt: QuizAttempt, *, auto: bool, now: datetime | None = N
     else:
         attempt.status = QuizAttempt.Status.SUBMITTED
         attempt.submitted_at = now or timezone.now()
-    attempt.save(update_fields=["status", "submitted_at", "updated_at"])
+    attempt.score = grade_attempt(attempt)
+    attempt.graded_at = attempt.submitted_at
+    attempt.save(update_fields=["status", "submitted_at", "score", "graded_at", "updated_at"])
 
 
 def close_overdue(attempts: QuerySet[QuizAttempt]) -> None:
@@ -279,3 +284,22 @@ def clean_response(attempt: QuizAttempt, question: Question, response: Any) -> d
     if not question.choices.filter(pk=choice).exists():
         raise invalid
     return {"choice": choice}
+
+
+# ---------- ส่ง ----------
+
+
+def submit_attempt(attempt: QuizAttempt) -> None:
+    """
+    ผู้เรียนกดส่ง (ต้องล็อกแถวการทำก่อน — กันสวนกับการบันทึกคำตอบ / การส่งจากอีกแท็บ)
+    - ยังกำลังทำ + ยังไม่เลยเวลา → ส่งเอง (submitted)
+    - ยังกำลังทำ แต่เลยเวลาแล้ว → หมดเวลาส่งให้ (auto_submitted, เวลาส่ง = due_at) — ไม่ใช่ error
+      เพราะคำตอบที่บันทึกไว้ถูกส่งตามกติกาอยู่แล้ว ผู้เรียนได้ผลตามปกติ
+    - ส่งไปแล้ว (ส่งซ้ำ / ส่งจากอีกแท็บ / เน็ตกระตุกแล้วกดซ้ำ) → ไม่ทำอะไร ผู้เรียกตอบผลเดิม
+    ข้อที่ยังไม่ตอบได้ 0 (หน้าต่างยืนยันบอกจำนวนข้อที่ยังไม่ตอบก่อนแล้ว — wireframe "ยืนยันส่ง")
+    """
+    if attempt.status != QuizAttempt.Status.IN_PROGRESS:
+        return
+    now = timezone.now()
+    overdue = attempt.due_at is not None and attempt.due_at <= now
+    finish_attempt(attempt, auto=overdue, now=now)

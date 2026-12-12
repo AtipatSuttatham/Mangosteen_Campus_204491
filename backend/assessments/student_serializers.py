@@ -10,13 +10,15 @@
 - attempt_payload(): การทำ 1 ครั้งพร้อมโจทย์ตามลำดับที่สุ่มไว้ + คำตอบที่บันทึกแล้ว
 """
 
+from decimal import Decimal
 from typing import Any
 
 from django.utils import timezone
 from rest_framework import serializers
 
 from assessments.attempt_services import attempts_left
-from assessments.models import Question, Quiz, QuizAttempt
+from assessments.grading import RESULT_UNANSWERED, QuestionGrade, grade_question, result_label
+from assessments.models import Answer, Question, Quiz, QuizAttempt
 from assessments.serializers import QuestionMediaSerializer, file_link
 
 
@@ -127,11 +129,20 @@ def question_payload(question: Question, layout: dict[str, Any]) -> dict[str, An
 
 def attempt_payload(attempt: QuizAttempt) -> dict[str, Any]:
     """
-    การทำ 1 ครั้ง: ข้อมูลเวลา (server_now ให้หน้าเว็บนับถอยหลังตามนาฬิกาเซิร์ฟเวอร์) +
-    ระหว่างทำ = โจทย์ตามลำดับที่สุ่มไว้ + คำตอบที่บันทึกแล้ว (answers: {รหัสข้อ: response})
-    ส่งแล้ว = ข้อมูลย่อ (ผลรายข้อเพิ่มในขั้น 5.4 ข)
+    การทำ 1 ครั้ง: ข้อมูลเวลา (server_now ให้หน้าเว็บนับถอยหลังตามนาฬิกาเซิร์ฟเวอร์) + total_points
+    - ระหว่างทำ → โจทย์ตามลำดับที่สุ่มไว้ + คำตอบที่บันทึกแล้ว (answers: {รหัสข้อ: response})
+    - ส่งแล้ว + ผู้สอนปิดสวิตช์ "แสดงผลรายข้อ" → คะแนนรวมอย่างเดียว ไม่มีโจทย์ (ขป1 + ขฮ1)
+    - ส่งแล้ว + เปิดสวิตช์ → โจทย์ (รูปแบบเดียวกับระหว่างทำ — หน้าเว็บใช้ส่วนแสดงผลเดิม ขอ1) + คำตอบของฉัน
+      + results: {รหัสข้อ: {result, points_awarded, pair_results}} — **ไม่บอกคำตอบที่ถูก** (ขถ1)
     """
     quiz = attempt.quiz
+    order = attempt.layout.get("questions", [])
+    questions = {
+        question.pk: question
+        for question in Question.objects.filter(pk__in=order).prefetch_related(
+            "media", "choices", "pairs"
+        )
+    }
     data: dict[str, Any] = {
         **AttemptSummarySerializer(attempt).data,
         "quiz": {
@@ -141,23 +152,47 @@ def attempt_payload(attempt: QuizAttempt) -> dict[str, Any]:
             "show_question_results": quiz.show_question_results,
         },
         "server_now": serializers.DateTimeField().to_representation(timezone.now()),
+        # คะแนนเต็มของการทำครั้งนี้ — คำถามถูกล็อกหลังมีคนทำ (ขั้น 5.3) จึงเท่ากับตอนที่ทำ
+        "total_points": f"{sum((q.points for q in questions.values()), Decimal('0')):.2f}",
         "questions": [],
         "answers": {},
+        "results": {},
     }
-    if attempt.status != QuizAttempt.Status.IN_PROGRESS:
+    in_progress = attempt.status == QuizAttempt.Status.IN_PROGRESS
+    if not in_progress and not quiz.show_question_results:
         return data
-    order = attempt.layout.get("questions", [])
-    questions = {
-        question.pk: question
-        for question in Question.objects.filter(pk__in=order).prefetch_related(
-            "media", "choices", "pairs"
-        )
-    }
     data["questions"] = [
         question_payload(questions[qid], attempt.layout) for qid in order if qid in questions
     ]
-    data["answers"] = {str(answer.question_id): answer.response for answer in attempt.answers.all()}
+    answers = {answer.question_id: answer for answer in attempt.answers.all()}
+    data["answers"] = {str(qid): answer.response for qid, answer in answers.items()}
+    if not in_progress:
+        data["results"] = {
+            str(qid): question_result(questions[qid], answers.get(qid))
+            for qid in order
+            if qid in questions
+        }
     return data
+
+
+def question_result(question: Question, answer: Answer | None) -> dict[str, Any]:
+    """
+    ผลของข้อ 1 ข้อ: result = correct / wrong / partial / unanswered (ป้ายในหน้าผล) + คะแนนที่ได้ ;
+    ข้อจับคู่มี pair_results {รหัสคู่: ถูกไหม} ไว้ไฮไลต์รายคู่ — บอกแค่ว่าที่ฉันเลือกถูกไหม
+    ไม่บอกว่าคู่ที่ผิดควรตอบอะไร ; คะแนน / ถูกครบ ใช้ค่าที่บันทึกไว้ตอนตรวจ (ไม่คิดใหม่)
+    """
+    if answer is None or answer.is_correct is None:
+        # ไม่ได้ตอบ (ไม่มีแถว) — ส่วนที่ 2: อัตนัยที่ยังไม่ตรวจก็มี is_correct = NULL
+        return {"result": RESULT_UNANSWERED, "points_awarded": "0.00", "pair_results": None}
+    pair_results = None
+    if question.question_type == Question.Type.MATCHING:
+        pair_results = grade_question(question, answer.response).pair_results
+    grade = QuestionGrade(answer.is_correct, answer.points_awarded, pair_results)
+    return {
+        "result": result_label(grade),
+        "points_awarded": f"{answer.points_awarded:.2f}",
+        "pair_results": pair_results,
+    }
 
 
 class AnswerWriteSerializer(serializers.Serializer):
