@@ -1,5 +1,5 @@
 """
-test สิทธิ์ของ API แบบทดสอบฝั่งผู้สอน (ขั้น 5.3 ก)
+test สิทธิ์ของ API แบบทดสอบฝั่งผู้สอน (ขั้น 5.3 ก + คำถาม / สื่อขั้น 5.3 ข — ครบทุกที่อยู่ที่แก้ข้อมูล)
 - ผู้สอนเจ้าของ: ดู + แก้
 - ผู้ดูแลระบบ: ดูได้ แก้ได้ 403 quiz_read_only (ตามกติกาเนื้อหาก้อน 4 — block-5.md)
 - ผู้สอนวิชาอื่น / ผู้เรียนที่กำลังเรียน: 404 ทั้งดูและแก้ (ฉบับผู้เรียนเป็นขั้น 5.4) ; ยังไม่เข้าสู่ระบบ: 401
@@ -12,8 +12,15 @@ from rest_framework.test import APIClient
 from academics.models import Course
 from academics.tests.conftest import enroll
 from accounts.models import User
-from assessments.models import Quiz
-from assessments.tests.conftest import make_question, make_quiz, quizzes_url
+from assessments.models import Question, QuestionMedia, Quiz
+from assessments.tests.conftest import (
+    make_question,
+    make_quiz,
+    mcq_payload,
+    media_url,
+    questions_url,
+    quizzes_url,
+)
 from content.tests.conftest import client_for
 
 pytestmark = pytest.mark.django_db
@@ -22,9 +29,20 @@ pytestmark = pytest.mark.django_db
 def write_requests(course: Course) -> list[tuple[str, str, dict]]:
     """คำขอแก้ไขทุกแบบ (วิธี, ที่อยู่, ข้อมูล) — ใช้ตรวจสิทธิ์ครบทุกที่อยู่"""
     quiz = make_quiz(course)
-    make_question(quiz)
+    question = make_question(quiz)
+    media = QuestionMedia.objects.create(
+        question=question, media_type="youtube", external_url="https://youtu.be/a"
+    )
     return [
         ("post", quizzes_url(course), {"title": "ใหม่"}),
+        ("post", quizzes_url(course, f"{quiz.pk}/questions/"), mcq_payload()),
+        ("put", questions_url(course, f"{question.pk}/"), mcq_payload(text="แก้")),
+        ("post", questions_url(course, f"{question.pk}/move/"), {"direction": "up"}),
+        ("post", questions_url(course, f"{question.pk}/media/"), {"url": "https://youtu.be/b"}),
+        ("patch", media_url(course, f"{media.pk}/"), {"alt_text": "แก้"}),
+        ("post", media_url(course, f"{media.pk}/move/"), {"direction": "up"}),
+        ("delete", media_url(course, f"{media.pk}/"), {}),
+        ("delete", questions_url(course, f"{question.pk}/"), {}),
         ("patch", quizzes_url(course, f"{quiz.pk}/"), {"title": "แก้"}),
         ("post", quizzes_url(course, f"{quiz.pk}/publish/"), {}),
         ("post", quizzes_url(course, f"{quiz.pk}/unpublish/"), {}),
@@ -33,9 +51,12 @@ def write_requests(course: Course) -> list[tuple[str, str, dict]]:
 
 
 def unchanged() -> bool:
-    """ไม่มีแบบทดสอบถูกสร้าง / แก้ / เผยแพร่ / ลบ"""
+    """ไม่มีแบบทดสอบ / คำถาม / สื่อถูกสร้าง / แก้ / เผยแพร่ / ลบ"""
     return (
         Quiz.objects.count() == 1
+        and Question.objects.count() == 1
+        and not Question.objects.filter(text="แก้").exists()
+        and QuestionMedia.objects.filter(alt_text="").count() == 1
         and not Quiz.objects.filter(title__in=["ใหม่", "แก้"]).exists()
         and not Quiz.objects.filter(is_published=True).exists()
     )

@@ -89,6 +89,14 @@
 | `course_code_duplicate` | `code` | รหัสวิชาซ้ำกับวิชาอื่นในปีการศึกษา + ภาคเรียนเดียวกัน | 3.3 |
 | `teacher_not_assignable` | `teacher` | ผู้สอนที่เลือกไม่ใช่บัญชีผู้สอน หรือถูกระงับ | 3.3 |
 | `quiz_range_invalid` | `available_until` | แบบทดสอบ: เวลาปิดไม่อยู่หลังเวลาเปิด (§11) | 5.3 |
+| `choice_count_invalid` / `correct_choice_required` | `choices` | ปรนัย: ไม่ใช่ 2–6 ตัวเลือก (คฎ2) / ตัวที่ถูกไม่ใช่ 1 ตัว (§11.4) | 5.3 |
+| `choice_text_or_image_required` / `choice_duplicate` | `choices.N.text` | ตัวเลือกไม่มีทั้งข้อความและรูป / ข้อความซ้ำตัวอื่น (§11.4) | 5.3 |
+| `image_alt_required` | `choices.N.image_alt` / `pairs.N.left_image_alt` | มีแต่รูปไม่มีข้อความ ต้องมีคำอธิบายรูป (§11.4) | 5.3 |
+| `pair_count_invalid` / `option_count_invalid` | `pairs` | จับคู่: คู่ปกติไม่ใช่ 1–10 / ตัวเลือกฝั่งขวาไม่ซ้ำไม่ใช่ 2–10 (§11.4) | 5.3 |
+| `pair_left_required` | `pairs.N.left_text` | คู่ปกติไม่มีข้อความหรือรูปฝั่งซ้าย (§11.4) | 5.3 |
+| `distractor_matches_answer` | `pairs.N.right_text` | ตัวหลอกซ้ำกับคำตอบของคู่ (§11.4) | 5.3 |
+| `distractor_has_image` | `pair_image_N` | แนบรูปให้ตัวหลอก (§11.5) | 5.3 |
+| `youtube_url_required` | `url` | สื่อใต้โจทย์: ลิงก์ไม่ใช่ YouTube (§11.6) | 5.3 |
 
 ไม่ผ่านหลายกฎพร้อมกัน → ได้หลายรหัสในช่องเดียว เช่น `{"new_password": ["password_too_common", "password_entirely_numeric"]}`
 
@@ -139,6 +147,9 @@ raise ApiError("quiz_time_over", status_code=409)
 | `quiz_was_published` | 409 | แบบทดสอบ: ลบชุดที่เคยเผยแพร่ (รวมที่ยกเลิกเผยแพร่แล้ว) (§11) | 5 |
 | `quiz_has_no_questions` | 409 | แบบทดสอบ: เผยแพร่ตอนยังไม่มีคำถาม (§11) | 5 |
 | `quiz_no_points` | 409 | แบบทดสอบ: เผยแพร่ตอนคะแนนเต็มทั้งชุดเป็น 0 (คฏ2) (§11) | 5 |
+| `quiz_image_type_not_allowed` | 400 | แบบทดสอบ: รูปตัวเลือก / ฝั่งซ้ายไม่ใช่รูป JPG / PNG / WebP / GIF (§11.5) | 5 |
+| `quiz_media_type_not_allowed` | 400 | แบบทดสอบ: สื่อใต้โจทย์ไม่ใช่รูปหรือวิดีโอ MP4 / WebM (§11.6) | 5 |
+| `quiz_media_limit` | 409 | แบบทดสอบ: สื่อใต้โจทย์เกิน 3 ชิ้นต่อข้อ (§11.6) | 5 |
 
 > token ใช้ไม่ได้ทุกแบบ (หมดอายุ / ลายเซ็นผิด / ถูกยกเลิก / บัญชีถูกระงับระหว่างใช้งาน / ออกก่อนเปลี่ยนรหัสผ่าน) ตอบ `authentication_failed` (401) รหัสเดียว — รหัสย่อยของ Simple JWT (`token_not_valid`, `user_inactive` ฯลฯ) ถูกรวมใน `api_exception_handler`
 
@@ -464,7 +475,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 ## 11. แบบทดสอบ — ผู้สอน (ก้อน 5 — UC-10)
 
-ตั้งค่าแบบทดสอบ (ขั้น 5.3 ก) ; คำถาม + สื่อเพิ่มในขั้น 5.3 ข ; ฉบับผู้เรียนในขั้น 5.4 — การตัดสินใจอยู่ใน `docs/decisions/block-5.md`
+ตั้งค่าแบบทดสอบ (ขั้น 5.3 ก — §11.1–11.3) ; คำถาม + สื่อ (ขั้น 5.3 ข — §11.4–11.6) ; ฉบับผู้เรียนในขั้น 5.4 — การตัดสินใจอยู่ใน `docs/decisions/block-5.md`
 
 - **สิทธิ์** (`assessments/access.py`): ดู = ผู้สอนเจ้าของวิชา + ผู้ดูแลระบบ ; แก้ = ผู้สอนเจ้าของเท่านั้น — ผู้ดูแลระบบได้ 403 `quiz_read_only` ; ผู้สอนวิชาอื่น / ผู้เรียน = 404 ; วิชาที่ปิดแล้วแก้ไม่ได้ (409 `course_closed`) ; รหัสแบบทดสอบของวิชาอื่น = 404
 - **ล็อกหลังมีผู้เรียนทำ** (มี `QuizAttempt` ≥ 1 แถว): แก้ได้เฉพาะ `title` / `description` / `available_from` / `available_until` — เปลี่ยนช่องอื่นได้ 409 `quiz_locked` (ส่งค่าเดิมของช่องที่ล็อกมาด้วยได้ เพราะฟอร์มส่งทุกช่อง) ; เหตุผล: กันคะแนนที่ได้ไปแล้วไม่ตรงกับแบบทดสอบที่เปลี่ยน
@@ -496,3 +507,49 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | การกระทำ | `action` | `object_repr` | `changes` |
 |---|---|---|---|
 | ลบแบบทดสอบ | `delete` | `แบบทดสอบท้ายบทที่ 3 (204111)` | `{"title": [..., null], "question_count": [5, null]}` |
+
+### 11.4 คำถาม (ขั้น 5.3 ข)
+
+| ที่อยู่ | ส่ง | ได้ | error |
+|---|---|---|---|
+| `POST quizzes/{quiz_id}/questions/` | `question` (ด้านล่าง) — JSON หรือ multipart | 201 `question` ต่อท้าย | 400 / 403 / 404 / 409 `quiz_locked` / 503 |
+| `PUT questions/{question_id}/` | `question` (ไม่ต้องส่ง `question_type` — ชนิดเปลี่ยนไม่ได้ ; `points` ไม่ส่ง = คงเดิม) | 200 `question` | เหมือนข้างบน |
+| `DELETE questions/{question_id}/` | – | 204 — ลำดับข้อที่เหลือเรียงใหม่ | 403 / 404 / 409 |
+| `POST questions/{question_id}/move/` | `{direction: "up" \| "down"}` | 200 `question` | 400 / 403 / 404 / 409 |
+
+ข้อมูลข้อ (`question` ขาเข้า):
+- `{question_type: "mcq" | "true_false" | "matching", text (≤ 5,000), points? (≥ 0 ทศนิยม 2 ตำแหน่ง ; ไม่ส่งตอนเพิ่ม = 1)}` + ตามชนิด:
+  - `mcq`: `choices: [{id?, text, image_alt, is_correct, remove_image}]` — **2–6 ตัว** (`choice_count_invalid` — คฎ2), ถูก 1 ตัวพอดี (`correct_choice_required`), ข้อความหรือรูป (`choices.N.text: choice_text_or_image_required`), มีแต่รูปต้องมีคำอธิบาย (`choices.N.image_alt: image_alt_required`), ข้อความห้ามซ้ำ (`choice_duplicate`)
+  - `true_false`: `answer: true | false` — ระบบสร้างตัวเลือก "ถูก" / "ผิด" ("ถูก" ก่อนเสมอ)
+  - `matching`: `pairs: [{id?, left_text, left_image_alt, right_text, is_distractor, remove_image}]` — คู่ปกติ 1–10 (`pair_count_invalid`), ตัวเลือกฝั่งขวาไม่ซ้ำรวมตัวหลอก 2–10 (`option_count_invalid`), ฝั่งซ้ายมีข้อความหรือรูป (`pair_left_required`), ตัวหลอกห้ามซ้ำคำตอบ (`pairs.N.right_text: distractor_matches_answer`), ตัวหลอกไม่มีฝั่งซ้าย (ระบบล้างให้) และแนบรูปไม่ได้ (`distractor_has_image`)
+- ฝั่งขวา / ตัวเลือกเทียบซ้ำแบบตัดช่องว่างหัวท้าย + ไม่สนตัวพิมพ์เล็ก/ใหญ่
+- **บันทึกทั้งข้อ**: แถวที่มี `id` = แก้ (รูปเดิมคงไว้) ; ไม่มี `id` = สร้าง ; แถวเดิมที่ไม่ได้ส่ง = ลบ (รูปถูกลบตาม) ; `id` ของข้ออื่น → `choices.N.id: does_not_exist`
+- ชนิด `dropdown` / `short_answer` ยังสร้างไม่ได้ (`invalid_choice`) — ทำใน "ก้อน 5 ส่วนที่ 2" (คซ1)
+- error รายแถวใช้ชื่อช่อง `choices.2.text` (ลำดับนับจาก 0)
+
+### 11.5 รูปของตัวเลือก / ฝั่งซ้าย (คฐ1)
+
+มีรูปแนบ → ส่ง **multipart** แทน JSON: ช่อง `data` = ข้อมูลข้อเป็นข้อความ JSON + ไฟล์ `choice_image_<ลำดับแถว>` (ปรนัย) / `pair_image_<ลำดับแถว>` (จับคู่) — ตัวอย่าง `choice_image_1` = รูปของตัวเลือกแถวที่ 2
+
+| อยากทำ | ส่ง |
+|---|---|
+| คงรูปเดิม | `id` เดิม ไม่แนบไฟล์ |
+| ใส่ / เปลี่ยนรูป | แนบไฟล์ของแถวนั้น (รูปเดิมลบหลังบันทึกเสร็จ) |
+| เอารูปออก | `remove_image: true` (ต้องเหลือข้อความ) — คำอธิบายรูปถูกล้างตาม |
+
+- รับแค่รูป JPG / PNG / WebP / GIF ≤ 20 MB (ไม่ใช่รูป → `quiz_image_type_not_allowed`) ; ตัวตรวจเนื้อไฟล์ / ขนาดของ §10.4 (`content_file_*`)
+- ชื่อไฟล์ไม่ตรงรูปแบบ / แถวที่ไม่มี / ผิดชนิดข้อ → `{"<ชื่อไฟล์>": ["invalid"]}` ; `data` ไม่ใช่ JSON → `{"data": ["invalid"]}`
+- ลำดับ: ตรวจสิทธิ์ + ล็อกการแก้ (ไม่ล็อกแถว) → ตรวจข้อมูล → เก็บรูป (ไม่ถือล็อก — กป1) → ล็อกวิชา + แบบทดสอบ ตรวจซ้ำแล้วบันทึก ; ไม่สำเร็จที่ขั้นใด → รูปที่เพิ่งเก็บถูกลบ
+
+### 11.6 สื่อประกอบโจทย์ (ขร3 / ขศ2 / ขล1)
+
+| ที่อยู่ | ส่ง | ได้ | error |
+|---|---|---|---|
+| `POST questions/{question_id}/media/` | multipart `{file, alt_text?}` (รูป ≤ 20 MB / วิดีโอ MP4 · WebM ≤ 100 MB) **หรือ** JSON `{url, alt_text?}` (ลิงก์ YouTube) | 201 `media` ต่อท้าย | 400 (`quiz_media_type_not_allowed` / `content_file_*` / `url: youtube_url_required` / `file: required`) / 409 `quiz_media_limit` (ข้อละ ≤ 3) / `quiz_locked` / 503 |
+| `PATCH media/{media_id}/` | `{alt_text}` | 200 `media` | 400 / 403 / 404 / 409 |
+| `DELETE media/{media_id}/` | – | 204 — ไฟล์ลบหลังบันทึกเสร็จ ; ลำดับที่เหลือเรียงใหม่ | 403 / 404 / 409 |
+| `POST media/{media_id}/move/` | `{direction}` | 200 `media` | 400 / 403 / 404 / 409 |
+
+- ลิงก์ YouTube เก็บเป็นลิงก์มาตรฐาน `https://www.youtube.com/watch?v=<รหัส>` (แบบเนื้อหา §10) ; เปลี่ยนไฟล์ / ลิงก์ = ลบแล้วเพิ่มใหม่
+- `media` = `{id, media_type, order, file_link, file_name, file_size, mime_type, external_url, youtube_id, alt_text}`
+- ทุกที่อยู่ใน §11.4–11.6: ผู้ดูแลระบบ 403 `quiz_read_only` ; มีผู้เรียนทำแล้ว 409 `quiz_locked`

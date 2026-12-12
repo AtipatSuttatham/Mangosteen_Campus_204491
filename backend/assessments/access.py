@@ -16,18 +16,23 @@ from rest_framework.exceptions import NotFound
 from academics.access import can_manage, ensure_not_closed, is_admin
 from academics.models import Course
 from accounts.models import User
-from assessments.models import Quiz
+from assessments.models import Question, QuestionMedia, Quiz
 from common.exceptions import ApiError
 
 
-def get_course_for_quiz(user: User, course_id: int, *, write: bool = False) -> Course:
+def get_course_for_quiz(
+    user: User, course_id: int, *, write: bool = False, lock: bool | None = None
+) -> Course:
     """
     หาวิชาที่ผู้ใช้ดู (write=False) หรือแก้ (write=True) แบบทดสอบได้
-    write=True ล็อกแถววิชาไว้จนจบ transaction (ต้องเรียกใน transaction.atomic()) —
+    lock (ค่าเริ่มต้น = write): ล็อกแถววิชาไว้จนจบ transaction (ต้องเรียกใน transaction.atomic()) —
     การแก้แบบทดสอบในวิชาเดียวกันจึงทำทีละคำขอ (เช่น กดเผยแพร่ซ้อนจาก 2 แท็บ)
+    write=True, lock=False: ตรวจสิทธิ์ล่วงหน้าโดยไม่ล็อก — ใช้ก่อนรับ / เก็บไฟล์ (กป1: ไม่ถือล็อกระหว่างเก็บไฟล์)
     """
+    if lock is None:
+        lock = write
     courses = Course.objects.all()
-    if write:
+    if lock:
         courses = courses.select_for_update()
     course = courses.filter(pk=course_id).first()
     if course is None or not can_manage(user, course):
@@ -56,3 +61,23 @@ def get_quiz(course: Course, quiz_id: int, *, lock: bool = False) -> Quiz:
     if quiz is None:
         raise NotFound()
     return quiz
+
+
+def get_question(course: Course, question_id: int) -> Question:
+    """คำถามในวิชานี้ ; ไม่พบ (หรือเป็นของวิชาอื่น) → 404 — ล็อกแบบทดสอบของคำถามใช้ get_quiz(lock=True) ต่อ"""
+    question = Question.objects.filter(pk=question_id, quiz__course=course).first()
+    if question is None:
+        raise NotFound()
+    return question
+
+
+def get_media(course: Course, media_id: int) -> QuestionMedia:
+    """สื่อประกอบโจทย์ในวิชานี้ ; ไม่พบ (หรือเป็นของวิชาอื่น) → 404"""
+    media = (
+        QuestionMedia.objects.select_related("question")
+        .filter(pk=media_id, question__quiz__course=course)
+        .first()
+    )
+    if media is None:
+        raise NotFound()
+    return media
