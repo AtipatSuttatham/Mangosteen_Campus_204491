@@ -189,7 +189,7 @@
 
 ## การตัดสินใจเรื่อง deploy (สรุป — ตารางเต็มอยู่ใน [`docs/decisions/deploy.md`](docs/decisions/deploy.md))
 
-**เบื้องต้น เปลี่ยนได้** (ผู้ใช้ยืนยัน 2026-10-10) — เงื่อนไข: ฟรี, ไม่มีบัตรเครดิต, เว็บต้องเปิดตลอด ; **Render** (service เดียว Django ส่งหน้าเว็บเอง — ห้ามสร้าง service ฟรีตัวที่ 2) + **Supabase** (PostgreSQL) + **Backblaze B2** (ไฟล์ bucket Private + presigned URL) + **UptimeRobot** (เรียก `/api/health/` ทุก 5 นาที) ; สำรอง = Azure for Students ; **deploy ครั้งแรกหลังก้อน 10** ; ค่าลับผู้ใช้ใส่เอง ไม่ส่งให้ Claude ; **เรื่องที่พบระหว่างพัฒนาแล้วต้องทบทวนตอน deploy → เพิ่มในแถว "ตัดสินตอน deploy" ของ `deploy.md`**
+**เบื้องต้น เปลี่ยนได้** (ผู้ใช้ยืนยัน 2026-10-10) — เงื่อนไข: ฟรี, ไม่มีบัตรเครดิต, เว็บต้องเปิดตลอด ; **Render** (service เดียว Django ส่งหน้าเว็บเอง — ห้ามสร้าง service ฟรีตัวที่ 2) + **Supabase** (PostgreSQL) + **Backblaze B2** (ไฟล์ bucket Private + presigned URL) + **UptimeRobot** (เรียก `/api/health/` ทุก 5 นาที) ; สำรอง = Azure for Students ; **deploy ครั้งแรกหลังก้อน 5** เป็นก้อน D ก่อนก้อน 6 (คง1 — ผู้ใช้เปลี่ยน 2026-12-12 ; เดิมหลังก้อน 10) ; ค่าลับผู้ใช้ใส่เอง ไม่ส่งให้ Claude ; **เรื่องที่พบระหว่างพัฒนาแล้วต้องทบทวนตอน deploy → เพิ่มในแถว "ตัดสินตอน deploy" ของ `deploy.md`**
 
 ### ข้อควรระวังระหว่างพัฒนา (ให้รันบน host ฟรีได้)
 
