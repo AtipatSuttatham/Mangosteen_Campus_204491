@@ -29,7 +29,7 @@ const fetchCourse = vi.mocked(coursesApi.fetchCourse)
 const api = vi.mocked(contentApi)
 
 const MB = 1024 * 1024
-/** ไฟล์ที่มีอยู่แล้วในหน่วยที่ 2 (รหัสหน่วย 3) */
+/** ไฟล์ที่มีอยู่แล้วในบทที่ 2 (รหัสหน่วย 3) */
 const EXISTING = makeContent(30, {
   module: 3,
   title: 'บทที่3-ลูป',
@@ -71,7 +71,7 @@ beforeEach(() => {
 async function openUpload() {
   const view = renderCoursePage('/courses/5', null, <ContentTab />)
   await view.user.click(await screen.findByRole('button', { name: /โครงสร้างควบคุมทิศทาง/, expanded: false }))
-  await view.user.click(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในหน่วยที่ 2' }))
+  await view.user.click(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในบทที่ 2' }))
   const dialog = await screen.findByRole('dialog', { name: 'อัปโหลดไฟล์' })
   return { ...view, dialog }
 }
@@ -96,11 +96,11 @@ describe('พบไฟล์ชื่อซ้ำ', () => {
 
     const dup = rowAt(dialog, 'บทที่3-ลูป.pdf')
     expect(await within(dup).findByText('รอเลือก')).toBeInTheDocument()
-    expect(within(dup).getByText('มีไฟล์ชื่อนี้ในหน่วยนี้แล้ว')).toBeInTheDocument()
+    expect(within(dup).getByText('มีไฟล์ชื่อนี้ในบทนี้แล้ว')).toBeInTheDocument()
     expect(
       within(dup).getByText(/ไฟล์เดิม: เผยแพร่แล้ว, 2\.1 MB, แก้ไขล่าสุด 3 ต\.ค\. 2569 14:20/),
     ).toBeInTheDocument()
-    expect(within(dialog).getByText('ไฟล์นี้ชื่อซ้ำกับไฟล์ในหน่วยนี้')).toBeInTheDocument()
+    expect(within(dialog).getByText('ไฟล์นี้ชื่อซ้ำกับไฟล์ในบทนี้')).toBeInTheDocument()
 
     // ไฟล์อื่นส่งไปแล้ว ไฟล์ซ้ำยังไม่ถูกส่ง
     await waitFor(() => expect(api.uploadContentFile).toHaveBeenCalledTimes(1))
@@ -197,7 +197,7 @@ describe('4 ทางเลือก', () => {
 
     await user.type(input, 'บทที่3-ลูป')
     await user.keyboard('{Enter}')
-    expect(await within(dialog).findByText('ชื่อนี้ยังซ้ำกับไฟล์ในหน่วยนี้ ลองชื่ออื่น')).toBeInTheDocument()
+    expect(await within(dialog).findByText('ชื่อนี้ยังซ้ำกับไฟล์ในบทนี้ ลองชื่ออื่น')).toBeInTheDocument()
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(api.uploadContentFile).not.toHaveBeenCalled()
 

@@ -67,11 +67,11 @@ beforeEach(() => {
   api.fetchModules.mockResolvedValue(MODULES)
 })
 
-/** เปิดหน่วยที่ 2 แล้วกด "อัปโหลดไฟล์" → คืนหน้าต่าง */
+/** เปิดบทที่ 2 แล้วกด "อัปโหลดไฟล์" → คืนหน้าต่าง */
 async function openUpload() {
   const view = renderCoursePage('/courses/5', null, <ContentTab />)
   await view.user.click(await screen.findByRole('button', { name: /โครงสร้างควบคุมทิศทาง/, expanded: false }))
-  await view.user.click(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในหน่วยที่ 2' }))
+  await view.user.click(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในบทที่ 2' }))
   const dialog = await screen.findByRole('dialog', { name: 'อัปโหลดไฟล์' })
   return { ...view, dialog }
 }
@@ -88,7 +88,7 @@ const row = (dialog: HTMLElement, name: string) => within(dialog).getByText(name
 describe('ปุ่มและหน้าต่าง', () => {
   it('ปุ่มอัปโหลดไฟล์ท้ายหน่วย → หน้าต่างมีกล่องเลือกไฟล์ + ตารางชนิดไฟล์ โฟกัสปุ่มเลือกไฟล์', async () => {
     const { dialog } = await openUpload()
-    expect(within(dialog).getByText('หน่วยที่ 2 โครงสร้างควบคุมทิศทาง')).toBeInTheDocument()
+    expect(within(dialog).getByText('บทที่ 2 โครงสร้างควบคุมทิศทาง')).toBeInTheDocument()
     expect(within(dialog).getByRole('group', { name: 'เลือกไฟล์ที่จะอัปโหลด' })).toBeInTheDocument()
     expect(
       within(dialog).getByText('เลือกได้ครั้งละไม่เกิน 20 ไฟล์ ระบบดูชนิดจากไฟล์เอง'),
@@ -124,7 +124,7 @@ describe('เลือกไฟล์และส่ง', () => {
     expect(await within(dialog).findByText('อัปโหลดแล้ว 1 ไฟล์')).toBeInTheDocument()
     expect(within(dialog).getByText('อัปโหลดไม่ได้ 2 ไฟล์')).toBeInTheDocument()
     expect(within(row(dialog, 'while-for-loop.pdf')).getByText('อัปโหลดแล้ว')).toBeInTheDocument()
-    // ส่งเฉพาะไฟล์ที่ผ่าน เข้าหน่วยที่กด
+    // ส่งเฉพาะไฟล์ที่ผ่าน เข้าบทที่กด
     expect(api.uploadContentFile).toHaveBeenCalledTimes(1)
     expect(api.uploadContentFile).toHaveBeenCalledWith(5, 3, pdf, expect.anything())
     // รายการโหลดใหม่หลังส่งสำเร็จ
@@ -350,7 +350,7 @@ describe('แก้หลังตรวจขั้น 4.6 ข (กฮ1)', () =
     await waitFor(() => expect(pending).toHaveLength(1))
     await user.click(within(dialog).getByRole('button', { name: 'ปิด' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      'ไฟล์ที่รอคิวและไฟล์ที่ยังส่งไม่ครบจะไม่ถูกอัปโหลด ไฟล์ที่อัปโหลดแล้วยังอยู่ในหน่วย',
+      'ไฟล์ที่รอคิวและไฟล์ที่ยังส่งไม่ครบจะไม่ถูกอัปโหลด ไฟล์ที่อัปโหลดแล้วยังอยู่ในบท',
     )
   })
 
