@@ -5,7 +5,7 @@ API แบบทดสอบฝั่งผู้สอน (ขั้น 5.3 ก
 - quizzes/                          GET รายการ + สรุป / POST สร้าง
 - quizzes/{id}/                     GET รายละเอียด + คำถามทุกข้อ (มีคำตอบที่ถูก) / PATCH แก้ตั้งค่า / DELETE ลบ
 - quizzes/{id}/publish/ · unpublish/  เผยแพร่ / ยกเลิกการเผยแพร่
-(คำถาม + สื่อเพิ่มในขั้น 5.3 ข ; ฉบับผู้เรียนในขั้น 5.4)
+(คำถาม + สื่อ: question_views.py ; GET ของผู้เรียนสลับไป student_views.py — ขั้น 5.4)
 
 สิทธิ์ผ่าน assessments/access.py: ดู = ผู้สอนเจ้าของ + ผู้ดูแลระบบ ; แก้ = ผู้สอนเจ้าของเท่านั้น
 ทุกการแก้อยู่ใน transaction เดียว (ล็อกแถววิชา + แถวแบบทดสอบ) — จด AuditLog ไม่สำเร็จ = การลบถูกยกเลิก
@@ -19,10 +19,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import User
 from assessments import services
 from assessments.access import get_course_for_quiz, get_quiz
 from assessments.models import Quiz
 from assessments.serializers import QuizDetailSerializer, QuizSummarySerializer, QuizWriteSerializer
+from assessments.student_views import student_quiz_detail, student_quiz_list
 
 
 def quiz_detail_response(quiz_id: int, status_code: int = status.HTTP_200_OK) -> Response:
@@ -48,6 +50,9 @@ class QuizListView(APIView):
     parser_classes = [JSONParser]
 
     def get(self, request: Request, pk: int) -> Response:
+        if request.user.role == User.Role.STUDENT:
+            # ผู้เรียน (ขั้น 5.4) ได้ฉบับของตัวเอง — แบบเดียวกับหน้าบทเรียนก้อน 4
+            return student_quiz_list(request, pk)
         course = get_course_for_quiz(request.user, pk)
         quizzes = services.with_summary(Quiz.objects.filter(course=course))
         return Response(QuizSummarySerializer(quizzes, many=True).data)
@@ -73,6 +78,8 @@ class QuizDetailView(APIView):
     parser_classes = [JSONParser]
 
     def get(self, request: Request, pk: int, quiz_id: int) -> Response:
+        if request.user.role == User.Role.STUDENT:
+            return student_quiz_detail(request, pk, quiz_id)
         course = get_course_for_quiz(request.user, pk)
         quiz = get_quiz(course, quiz_id)
         return quiz_detail_response(quiz.pk)

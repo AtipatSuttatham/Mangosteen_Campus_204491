@@ -18,7 +18,7 @@
 - **กลไกอัตโนมัติที่ต้องรู้**:
   1. **`log_action()`** (`audit/services.py`) — โค้ดของเหตุการณ์สำคัญเรียกฟังก์ชันนี้เพื่อเขียน `AuditLog` ใน transaction เดียวกับการแก้ข้อมูล (ขอบเขตตาม `database.md` §10 ; ไม่มี marker `Auditable` แล้ว — v2.4)
   2. **สร้าง `GradeItem` อัตโนมัติ** — Quiz/Assignment ที่ `is_graded=True` เผยแพร่ครั้งแรก
-  3. **signal sync คะแนน** — `QuizAttempt` / `Submission` ที่ `graded` → เขียน `Score`
+  3. **signal sync คะแนน** — `QuizAttempt` ที่ตรวจเสร็จ (`graded_at` — คฒ1) / `Submission` ที่ `graded` → เขียน `Score`
   4. **คะแนนรวมคำนวณสด** จาก `Score` ทุกครั้งที่แสดงผล (ไม่มีตาราง cache)
   5. **ปิด `QuizAttempt` ที่หมดเวลาแบบ lazy** — ไม่มี scheduled job ; ทุกจุดที่อ่านผลแบบทดสอบต้องเรียกฟังก์ชัน finalize ก่อน (`submitted_at = due_at`)
 - **ไม่มี soft delete** — ของที่มีข้อมูลผู้เรียนลบไม่ได้ ใช้ยกเลิกเผยแพร่ / ระงับ / ปิดรายวิชาแทน
@@ -148,10 +148,10 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
   - ผู้เรียน "เริ่มทำ" → `in_progress`, `started_at`=server now, `due_at`=snapshot
   - ผู้เรียนส่ง → `submitted`, `submitted_at`=now
   - หมดเวลา → `auto_submitted`, `submitted_at`=`due_at` — ทำแบบ **lazy** ตอนมีการเข้าถึง (ไม่มี scheduled job ; ดู `database.md` UC-16 การบังคับเวลา)
-  - ตัวตรวจอัตโนมัติ → ถ้าไม่มีอัตนัย → `graded`, `score`
-  - ผู้สอน (ตรวจอัตนัยครบ) → `graded`, `graded_by`, `graded_at`
+  - ตัวตรวจอัตโนมัติ → ถ้าไม่มีอัตนัย → `score`, `graded_at` = เวลาส่ง (`status` คงเดิม — คฒ1)
+  - ผู้สอน (ตรวจอัตนัยครบ) → `score`, `graded_by`, `graded_at`
 - **อ่านโดย**: หน้าผลของผู้เรียน, signal sync → `Score`
-- **lifecycle**: `in_progress → submitted|auto_submitted → graded`
+- **lifecycle**: `in_progress → submitted|auto_submitted` ; ตรวจเสร็จ = `graded_at` ไม่ว่าง (คฒ1 — ไม่มีสถานะ `graded` เพื่อไม่ให้ข้อมูล "ส่งเอง / หมดเวลาส่งให้" หาย)
 - **invariant**: `(quiz, student, attempt_number)` unique ; **กำลังทำได้ครั้งละ 1 ครั้ง** (unique `(quiz, student)` เมื่อ `in_progress`) ; ลำดับที่สุ่มเก็บใน `layout` ตอนเริ่ม ; ทุกการบันทึกคำตอบเช็ค `now() <= due_at` ; ทุกจุดที่อ่านผล finalize attempt ที่ค้างเกินเวลาก่อน
 
 #### `Answer`
@@ -254,11 +254,11 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 
 ### `QuizAttempt.status`
 ```
-in_progress ──► submitted ────────┐
-     │                            ├──► graded
-     └──► auto_submitted (หมดเวลา)─┘
+in_progress ──► submitted
+     │
+     └──► auto_submitted (หมดเวลา)
 ```
-- → `graded` เมื่อไม่มีอัตนัย (ตรวจอัตโนมัติจบเลย) **หรือ** ผู้สอนตรวจอัตนัยครบ
+- **ตรวจเสร็จไม่ใช่สถานะ** (คฒ1 — v2.14): `graded_at` ถูกตั้งเมื่อไม่มีอัตนัย (ตรวจอัตโนมัติจบตอนส่ง) **หรือ** ผู้สอนตรวจอัตนัยครบ — `status` คงเดิมเพื่อให้รู้ว่าส่งเองหรือหมดเวลา
 - → `auto_submitted` **ไม่ได้เกิดตรงเวลาหมด** แต่เกิดตอนมีคำขอแรกที่เข้าถึง attempt หลังหมดเวลา (lazy) โดยบันทึก `submitted_at = due_at` → ผลที่ผู้ใช้เห็นเหมือนส่งตรงเวลา
 
 ### `Submission.status`
@@ -337,12 +337,12 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 3. กด "ส่งคำตอบทั้งหมด" **หรือ** หมดเวลา → `submitted` / `auto_submitted` (แก้คำตอบไม่ได้อีก)
    - หมดเวลาระหว่างทำ: หน้าจอนับถอยหลังถึง 0 แล้วส่งให้ ; ถ้าปิดเบราว์เซอร์ไป → ระบบ finalize แบบ lazy ตอนมีคนเข้าถึง (ผู้สอนเปิดดูผล / ผู้เรียนเปิดหน้าคะแนน ฯลฯ) ด้วยคำตอบที่บันทึกไว้ + `submitted_at = due_at`
 4. ตรวจอัตโนมัติ: mcq/true_false เทียบ `is_correct` ; dropdown/matching คิดตามสัดส่วน ; short_answer รอผู้สอน (`is_correct=NULL`)
-5. ไม่มีอัตนัย → `score = Σ points_awarded`, `status=graded`
+5. ไม่มีอัตนัย → `score = Σ points_awarded`, `graded_at` = เวลาส่ง (คฒ1)
 6. **sync** → `Score(raw_score=<score>, source_attempt=<attempt>)` (หลายครั้ง → เอาสูงสุด)
 
 ### W9 — ผู้สอนตรวจอัตนัย (UC-13)
 1. หน้าตรวจ → `Answer` ที่ `is_correct=NULL` → ให้ `points_awarded`, `feedback`
-2. ครบทุกข้อ → `QuizAttempt.score` รวมใหม่, `graded`, `graded_by`, `graded_at` → sync `Score` → `AuditLog(action=grade)`
+2. ครบทุกข้อ → `QuizAttempt.score` รวมใหม่, `graded_by`, `graded_at` → sync `Score` → `AuditLog(action=grade)`
 
 ### W10 — ผู้เรียนส่งงาน (UC-17)
 1. หน้าส่งงาน → ลากวางไฟล์ + หมายเหตุ → "ส่งงาน"

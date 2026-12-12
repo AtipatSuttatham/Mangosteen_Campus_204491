@@ -14,6 +14,7 @@ from assessments.question_views import (
     QuestionDetailView,
     QuestionMoveView,
 )
+from assessments.student_views import AnswerView, AttemptDetailView, AttemptStartView
 from assessments.views import QuizActionView, QuizDetailView, QuizListView
 
 urlpatterns = [
@@ -53,4 +54,16 @@ urlpatterns = [
     ),
     path("<int:pk>/media/<int:media_id>/", MediaDetailView.as_view(), name="media-detail"),
     path("<int:pk>/media/<int:media_id>/move/", MediaMoveView.as_view(), name="media-move"),
+    # ---------- ผู้เรียน: การทำแบบทดสอบ (ขั้น 5.4) ----------
+    path(
+        "<int:pk>/quizzes/<int:quiz_id>/attempts/",
+        AttemptStartView.as_view(),
+        name="attempt-start",
+    ),
+    path("<int:pk>/attempts/<int:attempt_id>/", AttemptDetailView.as_view(), name="attempt-detail"),
+    path(
+        "<int:pk>/attempts/<int:attempt_id>/answers/<int:question_id>/",
+        AnswerView.as_view(),
+        name="attempt-answer",
+    ),
 ]

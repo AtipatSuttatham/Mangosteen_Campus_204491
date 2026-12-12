@@ -183,7 +183,7 @@ erDiagram
         bigint   quiz_id FK "PROTECT"
         bigint   student_id FK "PROTECT"
         int      attempt_number
-        string   status "in_progress|submitted|auto_submitted|graded"
+        string   status "in_progress|submitted|auto_submitted"
         datetime started_at
         datetime due_at "nullable (snapshot)"
         datetime submitted_at "nullable"

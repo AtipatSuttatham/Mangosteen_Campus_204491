@@ -355,8 +355,9 @@ class QuizAttempt(TimeStampedModel):
         IN_PROGRESS = "in_progress", "กำลังทำ"
         SUBMITTED = "submitted", "ส่งแล้ว"
         AUTO_SUBMITTED = "auto_submitted", "ส่งอัตโนมัติเมื่อหมดเวลา"
-        # ตรวจเสร็จ: ไม่มีข้ออัตนัย → ตรวจอัตโนมัติจบทันทีหลังส่ง ; มีอัตนัย → เมื่อผู้สอนตรวจครบ
-        GRADED = "graded", "ตรวจแล้ว"
+        # ไม่มีสถานะ "ตรวจแล้ว" (คฒ1 — ผู้ใช้เลือก 2026-12-13 ขั้น 5.4): status บอกแค่ว่าจบแบบไหน
+        # ตรวจเสร็จหรือยังดูจาก score + graded_at (ไม่งั้นเปลี่ยนเป็น "ตรวจแล้ว" แล้วข้อมูลว่าส่งเอง /
+        # หมดเวลาส่งให้จะหาย ซึ่งหน้าผลต้องแสดงป้าย "ส่งอัตโนมัติเมื่อหมดเวลา")
 
     # แบบทดสอบที่ทำ — มีการทำแล้วลบแบบทดสอบไม่ได้ (PROTECT — FK เข้าสู่คะแนน)
     quiz = models.ForeignKey(
@@ -384,7 +385,8 @@ class QuizAttempt(TimeStampedModel):
     submitted_at = models.DateTimeField("submitted_at", null=True, blank=True)
     # คะแนนรวมหลังตรวจ ; NULL = ยังไม่ตรวจ
     score = models.DecimalField("score", max_digits=8, decimal_places=2, null=True, blank=True)
-    # เวลา / ผู้ที่ตรวจอัตนัยครบ ("ก้อน 5 ส่วนที่ 2")
+    # เวลาที่ตรวจครบ (คฒ1): ตรวจอัตโนมัติทั้งหมด = เวลาส่ง ; มีอัตนัย = เวลาที่ผู้สอนตรวจข้อสุดท้าย
+    # ("ก้อน 5 ส่วนที่ 2") ; NULL = ยังตรวจไม่ครบ (รอตรวจ) — graded_by = ผู้สอนที่ตรวจ (ตรวจอัตโนมัติ = NULL)
     graded_at = models.DateTimeField("graded_at", null=True, blank=True)
     graded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -421,7 +423,7 @@ class QuizAttempt(TimeStampedModel):
                 condition=Q(attempt_number__gte=1), name="assessments_attempt_number_positive"
             ),
             models.CheckConstraint(
-                condition=Q(status__in=["in_progress", "submitted", "auto_submitted", "graded"]),
+                condition=Q(status__in=["in_progress", "submitted", "auto_submitted"]),
                 name="assessments_attempt_status_valid",
             ),
             # กำลังทำ = ยังไม่มีเวลาส่ง ; สถานะอื่น = ต้องมีเวลาส่ง
