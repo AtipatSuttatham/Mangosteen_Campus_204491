@@ -1,0 +1,5 @@
+email,student_or_staff_id,first_name,last_name,role
+student@example.com,690000001,นักเรียน,ทดลอง,student
+somchai.j@example.com,690000002,สมชาย,ใจดี,student
+somying.r@example.com,690000003,สมหญิง,รักเรียน,student
+mana.k@example.com,690000004,มานะ,ขยันยิ่ง,student

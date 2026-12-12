@@ -1,0 +1,4 @@
+﻿email,student_or_staff_id,first_name,last_name,role
+imp05-a@example.com,694000041,อรุณี,แจ่มใส,student
+imp05-a@example.com,694000042,ซ้ำ,อีเมลแถว2,student
+imp05-c@example.com,694000041,ซ้ำ,รหัสแถว2,student

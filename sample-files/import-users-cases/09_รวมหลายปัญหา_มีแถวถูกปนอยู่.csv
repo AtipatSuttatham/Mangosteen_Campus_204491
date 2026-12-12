@@ -1,0 +1,9 @@
+﻿email,student_or_staff_id,first_name,last_name,role
+imp09-a@example.com,694000091,แถวนี้,ถูกต้อง,student
+imp09-b@example.com,694000092,แถวนี้,ก็ถูก,student
+teacher@example.com,694000093,อีเมล,มีผู้ใช้แล้ว,student
+imp09-d@example.com,T00001,รหัส,มีผู้ใช้แล้ว,teacher
+imp09-a@example.com,694000095,อีเมล,ซ้ำแถว2,student
+imp09-f.example.com,694000096,อีเมล,ผิดรูปแบบ,student
+imp09-g@example.com,694000097,,ไม่มีชื่อ,student
+imp09-h@example.com,694000098,บทบาท,admin,admin

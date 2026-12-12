@@ -17,3 +17,7 @@
 *.pdf binary
 *.woff binary
 *.woff2 binary
+
+# ไฟล์ตัวอย่างสำหรับทดสอบด้วยมือ: เก็บทุกไบต์ตามเดิม ไม่แปลงการขึ้นบรรทัด
+# (บางไฟล์ตั้งใจเป็นแบบ Excel — UTF-16 / TIS-620 / CRLF — ถ้าแปลงจะไม่ได้ทดสอบสิ่งที่ตั้งใจ ; sample-files/README.md)
+sample-files/** -text

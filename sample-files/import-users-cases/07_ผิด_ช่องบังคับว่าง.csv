@@ -1,0 +1,6 @@
+﻿email,student_or_staff_id,first_name,last_name,role
+imp07-a@example.com,694000061,ชนินทร์,สุขสม,student
+,694000062,ไม่มี,อีเมล,student
+imp07-c@example.com,694000063,,ไม่มีชื่อ,student
+imp07-d@example.com,694000064,ไม่มีนามสกุล,,student
+imp07-e@example.com,694000065,ไม่มี,บทบาท,

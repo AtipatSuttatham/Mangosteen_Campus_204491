@@ -1,0 +1,4 @@
+﻿email,student_or_staff_id,first_name,last_name,role
+imp08-a@example.com,694000071,ณัฐนรี,ใจเย็น,student
+imp08-b@example.com,T94081,ขอเป็น,ผู้ดูแล,admin
+imp08-c@example.com,T94082,เขียนว่า,อาจารย์,อาจารย์
