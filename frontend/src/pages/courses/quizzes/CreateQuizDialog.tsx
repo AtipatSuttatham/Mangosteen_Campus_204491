@@ -125,7 +125,12 @@ export function CreateQuizDialog({ modules, onClose }: CreateQuizDialogProps) {
             maxLength={200}
             disabled={saving}
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => {
+              setTitle(event.target.value)
+              // พิมพ์แล้วข้อความแดงหาย — ให้เหมือนหน้าต่างอื่นที่ใช้ react-hook-form (ตรวจซ้ำตอนพิมพ์)
+              // และเหมือนช่อง "บท" ด้านล่าง ; ตรวจจริงอีกครั้งตอนกดสร้าง
+              setTitleError(undefined)
+            }}
             error={titleError}
           />
           {modules.length > 0 && (

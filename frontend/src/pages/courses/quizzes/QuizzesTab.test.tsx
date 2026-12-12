@@ -182,7 +182,7 @@ describe('เผยแพร่ / ลบ', () => {
 })
 
 describe('สร้างแบบทดสอบ (คด1)', () => {
-  it('ชื่อห้ามว่าง ; เปิดแสดงท้ายบทแต่ไม่เลือกบท → บอกให้เลือก', async () => {
+  it('ชื่อห้ามว่าง (พิมพ์แล้วข้อความหาย) ; เปิดแสดงท้ายบทแต่ไม่เลือกบท → บอกให้เลือก', async () => {
     const { user } = renderTab()
     await user.click(await screen.findByRole('button', { name: 'สร้างแบบทดสอบ' }))
     const dialog = await screen.findByRole('dialog', { name: 'สร้างแบบทดสอบ' })
@@ -193,6 +193,8 @@ describe('สร้างแบบทดสอบ (คด1)', () => {
     expect(within(dialog).getByText('กรุณากรอกข้อมูลช่องนี้')).toBeInTheDocument()
 
     await user.type(within(dialog).getByLabelText('ชื่อแบบทดสอบ'), 'สอบย่อยครั้งที่ 3')
+    // พิมพ์แล้วข้อความแดงหาย (เหมือนหน้าต่างอื่น — พบตอนทดสอบใน Chrome ว่าเดิมค้างอยู่)
+    expect(within(dialog).queryByText('กรุณากรอกข้อมูลช่องนี้')).not.toBeInTheDocument()
     await user.click(within(dialog).getByRole('switch', { name: 'แสดงท้ายบท' }))
     await user.click(within(dialog).getByRole('button', { name: 'สร้างแบบทดสอบ' }))
     expect(within(dialog).getByText(/เลือกบทที่จะแสดงแบบทดสอบนี้/)).toBeInTheDocument()

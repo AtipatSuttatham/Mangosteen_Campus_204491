@@ -91,7 +91,10 @@ export function DateTimeField({
         {label}
       </legend>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex gap-2">
+        {/* กลุ่มวันที่ขึ้นบรรทัดใหม่ได้ (flex-wrap): จอ 320px ในการ์ดเหลือที่ ~230px แต่ 3 ช่องรวม 294px
+            ย่อช่องไม่ได้เพราะต้องเหลือที่ให้ตัวอักษร + ลูกศร 36px → ช่อง "ปี" ลงบรรทัดถัดไปแทนการถูกตัด
+            (พบตอนทดสอบใน Chrome ขั้น 5.5 ก1 ; จอ 390px ขึ้นไปยังอยู่บรรทัดเดียว) */}
+        <div className="flex flex-wrap gap-2">
           <Select
             className="w-[78px]"
             aria-label={t('dateField.day')}
