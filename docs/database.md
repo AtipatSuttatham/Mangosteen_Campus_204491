@@ -49,7 +49,7 @@ backend/
   academics/      Course
   content/        Module, Content
   enrollment/     Enrollment
-  assessments/    Quiz, Question, Choice, MatchingPair, QuizAttempt, Answer
+  assessments/    Quiz, Question, QuestionMedia, Choice, MatchingPair, QuizAttempt, Answer
   assignments/    Assignment, AssignmentAttachment, Submission, SubmissionFile
   grading/        GradingCategory, GradeItem, Score
   announcements/  Announcement
@@ -57,7 +57,7 @@ backend/
   common/         TimeStampedModel, utilities
 ```
 
-**20 ตาราง** (รายงานตาราง 4.2) + ตารางระบบที่ไม่นับ: `django_content_type` (ใช้โดย `AuditLog.content_type`) และตารางของ Simple JWT `token_blacklist` (เก็บ refresh token ที่ถูกยกเลิกตอนออกจากระบบ)
+**21 ตาราง** — 20 ตารางตามรายงานตาราง 4.2 + `QuestionMedia` (v2.12) — + ตารางระบบที่ไม่นับ: `django_content_type` (ใช้โดย `AuditLog.content_type`) และตารางของ Simple JWT `token_blacklist` (เก็บ refresh token ที่ถูกยกเลิกตอนออกจากระบบ)
 
 ---
 
@@ -189,27 +189,33 @@ backend/
 
 ## 7. Assessments (Quiz / แบบทดสอบท้ายบท)
 
+> ตารางรองรับคำถามครบ 5 ชนิดตั้งแต่ขั้น 5.2 (คฌ1) — API / หน้าจอของ**เติมคำ**และ**อัตนัยแบบสั้น**ทำใน "ก้อน 5 ส่วนที่ 2" หลังก้อน D (คซ1) ; การตัดสินใจทั้งหมด: [`decisions/block-5.md`](decisions/block-5.md) ; สิ่งที่ต่างจากรายงาน: §11 v2.12
+
 ### `Quiz` — รายงานตาราง 4.7
 
 | field | type | หมายเหตุ |
 |---|---|---|
 | `id` | `BigAutoField`, **PK** | รหัสแบบทดสอบ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | บังคับ |
-| `module` | FK → `Module`, `SET_NULL`, `null=True` | ผูกกับหน่วยการเรียน (ไม่บังคับ) |
-| `grading_category` | FK → `GradingCategory`, `SET_NULL`, `null=True` | หมวดคะแนน (ใช้เมื่อ `is_graded=True`) |
-| `title` | Char | |
-| `description` | Text, blank | |
-| `is_graded` | Bool, default `True` | นำคะแนนเข้าสมุดคะแนนหรือไม่ |
-| `time_limit_minutes` | int, `null=True` | เวลาที่ให้ทำ (นาที) — **null = ไม่จับเวลา** |
-| `max_attempts` | int, `null=True` | **1 = ทำได้ครั้งเดียว ; > 1 = ทำได้หลายครั้ง เก็บคะแนนครั้งที่สูงที่สุด ; null = ไม่จำกัด** (เก็บสูงสุดเช่นกัน) |
-| `available_from`, `available_until` | datetime, `null=True` | ช่วงเวลาเปิด/ปิดรับการทำ |
-| `is_published` | Bool, default `False` | |
+| `module` | FK → `Module`, `SET_NULL`, `null=True` | บทที่แสดงแบบทดสอบนี้ท้ายบทเรียน (หน้าจอเรียก Module ว่า "บท") ; **null = สวิตช์ "แสดงท้ายบท" ปิด** → อยู่ในแท็บแบบทดสอบอย่างเดียว (ขต2 + ขย2) |
+| `grading_category` | FK → `GradingCategory`, `SET_NULL`, `null=True` | หมวดคะแนน — **เพิ่มในก้อน 7** (ขด1: ก้อน 5 เก็บคะแนนที่ `QuizAttempt` ก่อน) |
+| `is_graded` | Bool, default `True` | นำคะแนนเข้าสมุดคะแนนหรือไม่ — **เพิ่มในก้อน 7** พร้อม `grading_category` |
+| `title` | Char(200) | |
+| `description` | Text, blank | Markdown |
+| `time_limit_minutes` | int, `null=True`, > 0 | เวลาที่ให้ทำ (นาที) — **null = ไม่จับเวลา** |
+| `max_attempts` | int, `null=True`, ≥ 1 | **1 = ทำได้ครั้งเดียว ; > 1 = ทำได้หลายครั้ง เก็บคะแนนครั้งที่สูงที่สุด ; null = ไม่จำกัด** (เก็บสูงสุดเช่นกัน) |
+| `available_from`, `available_until` | datetime, `null=True` | ช่วงเวลาเปิด/ปิดรับการทำ ; มีทั้งคู่ → เปิดต้องก่อนปิด |
+| `shuffle_questions` | Bool, default `False` | 🆕 v2.12 — สุ่มลำดับข้อ (ขผ4) |
+| `shuffle_choices` | Bool, default `False` | 🆕 v2.12 — สุ่มลำดับตัวเลือกของปรนัย / เติมคำ (ขผ4) ; ถูก/ผิดเรียง "ถูก" ก่อนเสมอ ; ฝั่งขวาของจับคู่สุ่มเสมอ |
+| `show_question_results` | Bool, default `False` | 🆕 v2.12 — หลังส่ง ผู้เรียนเห็นถูก/ผิดรายข้อ (ขถ1 + ขอ1) ; ปิด = เห็นแค่คะแนนรวม ไม่เห็นโจทย์ (ขป1 + ขฮ1) ; **ไม่ว่าแบบไหนผู้เรียนไม่เห็นคำตอบที่ถูก** |
+| `is_published` | Bool, default `False` | ต้องมี `published_at` เมื่อเป็น `True` |
+| `published_at` | datetime, `null=True` | 🆕 v2.12 — เวลาเผยแพร่**ครั้งแรก** ตั้งครั้งเดียว ไม่ล้างตอนยกเลิกเผยแพร่ → ใช้ตัดสินว่า "เคยเผยแพร่" (ลบได้เฉพาะที่ไม่เคยเผยแพร่) |
 | `created_by` | FK → `User`, `SET_NULL`, `null=True` | |
 
 > **คะแนนเต็มของแบบทดสอบ = ผลรวม `Question.points` ทุกข้อ** (คำนวณ ไม่เก็บเป็น field)
-> **ลบ**: ลบจริงได้เฉพาะที่ไม่เคยเผยแพร่ (ยังไม่มี `GradeItem` และยังไม่มีผู้เรียนทำ) ; เคยเผยแพร่แล้ว → ลบไม่ได้ ให้ยกเลิกการเผยแพร่แทน
-> **แก้หลังมีคนทำ**: เมื่อมี `QuizAttempt` แล้ว ระบบจำกัดการแก้ไข**เฉพาะส่วนที่ไม่กระทบผลการทำเดิม** (เช่น ข้อความโจทย์ ช่วงเวลา) — เพิ่ม/ลบ/เรียงข้อ แก้ `points` แก้คำตอบที่ถูกต้อง ทำไม่ได้ (UC-10)
-> คำถามปรนัยที่ยังไม่กำหนดคำตอบที่ถูกต้อง → บันทึกไม่ได้
+> **ลบ**: ลบจริงได้เฉพาะที่ไม่เคยเผยแพร่ (`published_at` ว่าง และยังไม่มีผู้เรียนทำ — `QuizAttempt.quiz` = `PROTECT`) ; เคยเผยแพร่แล้ว → ลบไม่ได้ ให้ยกเลิกการเผยแพร่แทน
+> **แก้หลังมีคนทำ**: เมื่อมี `QuizAttempt` แล้ว แก้ได้เฉพาะชื่อ คำอธิบาย และช่วงเวลาเปิด-ปิด — คำถาม ตัวเลือก คำตอบที่ถูก คะแนน และไฟล์ประกอบแก้ไม่ได้ (UC-10)
+> คำถามปรนัยที่ยังไม่กำหนดคำตอบที่ถูกต้อง → บันทึกไม่ได้ ; เผยแพร่ได้เมื่อมีคำถามอย่างน้อย 1 ข้อ (ตรวจในชั้น API)
 
 ### `Question` — รายงานตาราง 4.8
 
@@ -217,12 +223,29 @@ backend/
 |---|---|---|
 | `id` | `BigAutoField`, **PK** | รหัสคำถาม — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `quiz` | FK → `Quiz`, `CASCADE` | |
-| `question_type` | Char choices: `mcq` / `true_false` / `matching` / `dropdown` / `short_answer` | ปรนัย 4 ตัวเลือก / ถูก-ผิด / จับคู่ / เติมคำจากตัวเลือก / อัตนัยแบบสั้น |
-| `text` | Text | โจทย์ — **ชนิด `dropdown` ระบุตำแหน่งช่องว่างในข้อความ เช่น `[1]`, `[2]`** |
+| `question_type` | Char choices: `mcq` / `true_false` / `matching` / `dropdown` / `short_answer` | ปรนัย 4 ตัวเลือก / ถูก-ผิด / จับคู่ / เติมคำจากตัวเลือก / อัตนัยแบบสั้น ; เปลี่ยนภายหลังไม่ได้ |
+| `text` | Text | โจทย์ (Markdown) — **ชนิด `dropdown` เก็บตำแหน่งช่องว่างเป็น `{{1}}`, `{{2}}`** ส่วนคำตอบ / ตัวหลอกอยู่ใน `Choice` (คจ1 — เฉลยไม่ปนในโจทย์ ; หน้าจอผู้สอนประกอบกลับเป็น `{{ถูก \| หลอก}}` ตาม ขส3) |
 | `order` | int | |
-| `points` | Decimal | คะแนนของข้อนี้ |
+| `points` | Decimal(6,2), > 0, default 1 | คะแนนของข้อนี้ |
 
-> **`short_answer` ผู้สอนตรวจเองเสมอ** (ไม่มีการตรวจอัตโนมัติ)
+> **`short_answer` ผู้สอนตรวจเองเสมอ** (ไม่มีการตรวจอัตโนมัติ) ; คำตอบไม่เกิน 2,000 ตัวอักษร (ตรวจในชั้น API)
+
+### `QuestionMedia` — 🆕 v2.12 (รายงานไม่มี)
+
+ไฟล์ประกอบโจทย์ — **ข้อละไม่เกิน 3 ชิ้น** เรียงตาม `order` ผู้เรียนเห็นใต้โจทย์ (ขร3 + ขศ2 + ขล1)
+
+| field | type | หมายเหตุ |
+|---|---|---|
+| `id` | `BigAutoField`, **PK** | |
+| `question` | FK → `Question`, `CASCADE` | |
+| `media_type` | Char choices: `image` / `video` / `youtube` | |
+| `order` | int | |
+| `file_url` | FileField, blank | ตำแหน่งไฟล์ (รูป / วิดีโอ) — ชื่อสุ่ม `quiz/<id วิชา>/<uuid>.<นามสกุล>` ; ชนิด / ขนาดตามก้อน 4 (รูป ≤ 20 MB, วิดีโอ MP4 / WebM ≤ 100 MB) |
+| `file_name`, `file_size`, `mime_type` | Char / BigInt / Char | มีไฟล์ ⇔ มีครบทั้ง 3 (แบบเดียวกับ `Content`) |
+| `external_url` | URL, blank | ลิงก์ YouTube (เฉพาะ `youtube`) |
+| `alt_text` | Char(300), blank | คำอธิบายรูป (ไม่บังคับ) |
+
+> รูป / วิดีโอ = มีไฟล์ ไม่มีลิงก์ ; YouTube = มีลิงก์ ไม่มีไฟล์ (ฐานข้อมูลบังคับ) ; ลบแถว → ลบไฟล์ตามหลังบันทึกเสร็จ ; ผู้เรียนได้ลิงก์ไฟล์หลังเริ่มทำเท่านั้น
 
 ### `Choice` (ใช้กับ `mcq`, `true_false`, `dropdown`) — รายงานตาราง 4.9
 
@@ -230,10 +253,14 @@ backend/
 |---|---|---|
 | `id` | `BigAutoField`, **PK** | รหัสตัวเลือก — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `question` | FK → `Question`, `CASCADE` | |
-| `blank_no` | int, `null=True` | ลำดับช่องว่างที่ตัวเลือกนี้สังกัด — **ใช้เฉพาะ `dropdown`** |
-| `text` | Char | |
-| `is_correct` | Bool | `mcq` = 4 ตัวเลือก ถูก 1 ; `true_false` = 2 ตัวเลือก ; `dropdown` = ถูก 1 ตัว**ต่อช่องว่าง** |
+| `blank_no` | int, `null=True`, ≥ 1 | เลขช่องว่าง (`{{1}}` ในโจทย์) ที่ตัวเลือกนี้สังกัด — **ใช้เฉพาะ `dropdown`** |
+| `text` | Char(500), blank | ว่างได้ถ้ามีรูป |
+| `image_url` | FileField, blank | 🆕 v2.12 — รูปของตัวเลือก (ปรนัยเท่านั้น ตัวละ 1 รูป — ขร3 + ขษ1) |
+| `image_alt` | Char(300), blank | 🆕 v2.12 — คำอธิบายรูป **บังคับเมื่อมีรูปแต่ไม่มีข้อความ** |
+| `is_correct` | Bool | `mcq` = ถูก 1 ตัว ; `true_false` = 2 ตัวเลือก ; `dropdown` = ถูก 1 ตัว**ต่อช่องว่าง** — **ห้ามส่งให้ผู้เรียน** |
 | `order` | int | |
+
+> ตัวเลือกต้องมีข้อความหรือรูปอย่างน้อยอย่างหนึ่ง (ฐานข้อมูลบังคับ) ; ทุกตัวเลือกมีรูป → ผู้เรียนเห็นเป็นตาราง 2 คอลัมน์
 
 ### `MatchingPair` (ใช้กับ `matching`) — รายงานตาราง 4.10
 
@@ -241,11 +268,15 @@ backend/
 |---|---|---|
 | `id` | `BigAutoField`, **PK** | รหัสคู่คำตอบจับคู่ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `question` | FK → `Question`, `CASCADE` | |
-| `left_text` | Char | ฝั่งซ้าย (โจทย์) |
-| `right_text` | Char | ฝั่งขวา (คำตอบที่คู่กัน) |
-| `order` | int | |
+| `left_text` | Char(500), blank | ฝั่งซ้าย (โจทย์) — ว่างได้ถ้ามีรูป ; ตัวหลอกต้องว่าง |
+| `left_image_url` | FileField, blank | 🆕 v2.12 — รูปฝั่งซ้าย |
+| `left_image_alt` | Char(300), blank | 🆕 v2.12 — บังคับเมื่อฝั่งซ้ายมีแต่รูป |
+| `right_text` | Char(500) | ฝั่งขวา (คำตอบที่คู่กัน หรือข้อความของตัวหลอก) — ข้อความเท่านั้น เพราะผู้เรียนเลือกจากช่องเลือก |
+| `is_distractor` | Bool, default `False` | 🆕 v2.12 — ตัวหลอก (ฝั่งขวาที่ไม่มีคู่ ไม่มีคะแนน — ขว1) ; ใช้ช่องแยก ไม่ใช้ "ฝั่งซ้ายว่าง" เพราะคู่ที่ฝั่งซ้ายเป็นรูปอย่างเดียวก็มีข้อความฝั่งซ้ายว่าง |
+| `order` | int | ลำดับฝั่งซ้ายที่ผู้เรียนเห็น |
 
-> ตอนทำแบบทดสอบ ระบบสลับลำดับฝั่งขวาเป็นตัวเลือก — คู่ที่ถูก = `left_i ↔ right_i`
+> **ตัวเลือกของผู้เรียน = ข้อความฝั่งขวาที่ไม่ซ้ำ** (คู่ + ตัวหลอก) สุ่มลำดับเสมอ — ฝั่งขวาซ้ำกันได้ (เช่น `5` และ `10` เป็น `int` ทั้งคู่) เห็นเป็นตัวเลือกเดียว ; เทียบซ้ำด้วยข้อความหลังตัดช่องว่างหัวท้าย ตัวพิมพ์เล็ก/ใหญ่ต่างกัน ; ผู้เรียนเลือกตัวเดียวกันให้หลายคู่ได้
+> ตรวจในชั้น API: มีคู่ปกติ ≥ 1 ; ตัวเลือกที่ไม่ซ้ำ ≥ 2 และ ≤ 10 ; ตัวหลอกห้ามซ้ำกับคำตอบของคู่ใด
 
 ### `QuizAttempt` — รายงานตาราง 4.11
 
@@ -254,23 +285,24 @@ backend/
 | `id` | `BigAutoField`, **PK** | รหัสการทำแบบทดสอบ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `quiz` | FK → `Quiz`, `PROTECT` | |
 | `student` | FK → `User`, `PROTECT` | |
-| `attempt_number` | int | 1, 2, 3… |
-| `status` | Char choices: `in_progress` / `submitted` / `auto_submitted` / `graded` | |
+| `attempt_number` | int, ≥ 1 | 1, 2, 3… |
+| `status` | Char choices: `in_progress` / `submitted` / `auto_submitted` / `graded` | `in_progress` ⇔ ไม่มี `submitted_at` |
 | `started_at` | datetime | **บันทึกฝั่งเซิร์ฟเวอร์** — ใช้บังคับเวลา |
 | `due_at` | datetime, `null=True` | เวลาที่ต้องส่ง **บันทึกไว้ตอนเริ่มทำ** = `min(started_at + time_limit, Quiz.available_until)` ; null = ไม่จับเวลาและไม่มีเวลาปิด |
 | `submitted_at` | datetime, `null=True` | |
-| `score` | Decimal, `null=True` | คะแนนรวมหลังตรวจ |
+| `score` | Decimal(8,2), `null=True`, ≥ 0 | คะแนนรวมหลังตรวจ |
 | `graded_at` | datetime, `null=True` | |
 | `graded_by` | FK → `User`, `SET_NULL`, `null=True` | กรณีมีคำถามอัตนัยที่ผู้สอนตรวจเอง |
-| — | unique_together | `(quiz, student, attempt_number)` |
+| `layout` | JSONB, default `{}` | 🆕 v2.12 — **ลำดับที่ผู้เรียนเห็นในครั้งนี้** สุ่มครั้งเดียวตอนเริ่มแล้วคงที่ (ขธ) เช่น `{"questions": [12, 10, 11], "choices": {"10": [41, 43, 42]}, "right": {"11": ["str", "int", "bool"]}}` — เก็บรายการรหัสตรง ๆ แทนเลขสุ่ม (seed) เพื่อเปิดดูได้และไม่พังถ้าวิธีสุ่มเปลี่ยน |
+| — | unique | `(quiz, student, attempt_number)` ; 🆕 **`(quiz, student)` เมื่อ `status = in_progress`** — กำลังทำได้ครั้งละ 1 ครั้ง (กันเปิด 2 แท็บกดเริ่มพร้อมกัน) |
 
 **การบังคับเวลาฝั่ง backend** (UC-16):
 - ก่อนเริ่ม → เช็คช่วงเวลาเปิด + จำนวนครั้ง (`max_attempts`) ; ครบแล้ว → ไม่อนุญาต
-- ระบบบันทึกคำตอบเป็นระยะ ; ทุกครั้งที่บันทึก/ส่ง → เช็ค `now() <= due_at` ; ถ้าเลย → ปฏิเสธคำตอบใหม่ แล้วส่งให้อัตโนมัติด้วยคำตอบที่มีอยู่ (`status=auto_submitted`)
+- ระบบบันทึกคำตอบทุกครั้งที่ตอบ (ขท1) ; ทุกครั้งที่บันทึก/ส่ง → เช็ค `now() <= due_at` ; ถ้าเลย → ปฏิเสธคำตอบใหม่ แล้วส่งให้อัตโนมัติด้วยคำตอบที่มีอยู่ (`status=auto_submitted`)
 - ผู้เรียนออกจากหน้าจอ/ปิดเบราว์เซอร์ → เวลายังนับต่อ ; attempt ที่ค้างเกินเวลา (`in_progress` และ `now() > due_at`) **finalize แบบ lazy ตอนมีการเข้าถึงเท่านั้น — ไม่ใช้ scheduled job** (เพื่อให้รันบน host ฟรีที่ไม่มี worker/cron ได้ — §11 v2.2)
   - **ทุกจุดที่อ่านผลแบบทดสอบต้อง finalize ก่อน** เช่น หน้าผล/หน้าตรวจของผู้สอน, หน้าคะแนนของผู้เรียน, สมุดคะแนน, ตอนผู้เรียนเปิดแบบทดสอบหรือเริ่มทำครั้งใหม่ — ใช้ฟังก์ชันเดียวร่วมกัน
   - finalize = `status=auto_submitted` ด้วยคำตอบที่บันทึกไว้แล้ว + **`submitted_at = due_at`** (ไม่ใช่เวลาที่ระบบตรวจเจอ) → ตรวจอัตโนมัติ + sync `Score` ตามปกติ
-- ส่งแล้วแก้คำตอบไม่ได้
+- ส่งแล้วแก้คำตอบไม่ได้ ; ผลออกทันทีหลังส่ง (ขฝ1)
 
 ### `Answer` (1 คำตอบต่อ 1 คำถาม ต่อ 1 attempt) — รายงานตาราง 4.12
 
@@ -280,10 +312,10 @@ backend/
 | `attempt` | FK → `QuizAttempt`, `CASCADE` | |
 | `question` | FK → `Question`, `PROTECT` | |
 | `response` | JSONB | คำตอบจริง — รูปแบบตามชนิดคำถาม (ตารางล่าง) |
-| `is_correct` | Bool, `null=True` | null = ยังไม่ตรวจ ; **`dropdown` = `True` เมื่อถูกครบทุกช่อง** |
-| `points_awarded` | Decimal, `null=True` | **`dropdown` คิดตามสัดส่วนช่องที่ตอบถูก** |
+| `is_correct` | Bool, `null=True` | null = ยังไม่ตรวจ ; **`dropdown` / `matching` = `True` เมื่อถูกครบทุกช่อง / คู่** |
+| `points_awarded` | Decimal(6,2), `null=True`, ≥ 0 | **`dropdown` / `matching` คิดตามสัดส่วนที่ตอบถูก** |
 | `feedback` | Text, blank | ความเห็นผู้สอน (คำถามอัตนัย) |
-| — | unique_together | `(attempt, question)` |
+| — | unique | `(attempt, question)` |
 
 **รูปแบบ `response` + การตรวจ:**
 
@@ -291,7 +323,7 @@ backend/
 |---|---|---|
 | `mcq`, `true_false` | `{"choice_id": 501}` | อัตโนมัติ — ถูก = ได้ `points` เต็ม |
 | `dropdown` | `{"blanks": {"1": 511, "2": 514}}` (ช่องที่ → รหัสตัวเลือก) | อัตโนมัติ — `points × (ช่องที่ถูก / ช่องทั้งหมด)` ปัด 2 ตำแหน่ง |
-| `matching` | `{"pairs": {"<left_id>": <right_id>, ...}}` | อัตโนมัติ — `points × (คู่ที่ถูก / คู่ทั้งหมด)` ปัด 2 ตำแหน่ง |
+| `matching` | `{"pairs": {"<id คู่>": "<ข้อความฝั่งขวาที่เลือก>"}}` (v2.12 — เก็บข้อความ ไม่เก็บรหัสคู่ เพราะคำตอบซ้ำแสดงเป็นตัวเลือกเดียว) | อัตโนมัติ — คู่ถูกเมื่อข้อความ (ตัดช่องว่างหัวท้าย) ตรงกับ `right_text` ของคู่นั้น ; `points × (คู่ที่ถูก / คู่ปกติทั้งหมด)` ปัด 2 ตำแหน่ง |
 | `short_answer` | `{"text": "คำตอบ"}` | **ผู้สอนตรวจเอง** — รอ `points_awarded` |
 
 ---
@@ -681,9 +713,24 @@ Course
 | คำบนหน้าจอ | 1 หน่วย = **"บท"** ("บทที่ 3", "4 บท") ; ปุ่ม / หน้าต่าง = "เพิ่มบทเรียน", "แก้ไขบทเรียน", "ลบบทเรียน" ; ส่วนรวมของเนื้อหาทั้งวิชา = "บทเรียน" | ใช่ — บทที่ 5 ข้อความบนหน้าจอจัดการเนื้อหา / บทเรียน (รายงานใช้ "หน่วยการเรียน") |
 | ชื่อในโค้ด / ฐานข้อมูล / comment | คงเดิม (`Module` = "บท" บนหน้าจอ) ; เอกสารฐานข้อมูลยังเรียกตาราง `module` ว่า "หน่วยการเรียน" ได้ | ไม่ต้อง |
 
+### v2.12 (2026-12-12) — ตารางแบบทดสอบ (ขั้น 5.2)
+
+ที่มา: wireframe ก้อน 5 ที่ผู้ใช้อนุมัติ 2026-11-23 + การตัดสินใจใน `decisions/block-5.md` ; ตาราง app `assessments` สร้างจริงใน migration `assessments/0001`
+
+| ประเด็น | ✅ สรุป | ต้องแก้รายงาน? |
+|---|---|---|
+| ตารางใหม่ `QuestionMedia` | ไฟล์ประกอบโจทย์ ข้อละ ≤ 3 (รูป / วิดีโอ / YouTube) — ขร3 + ขศ2 + ขล1 → **21 ตาราง** | ใช่ — เพิ่มตารางในบทที่ 4 (ตาราง 4.2 + ตารางรายละเอียด) |
+| รูปของตัวเลือก / ฝั่งซ้ายจับคู่ | `Choice.image_url` + `image_alt` ; `MatchingPair.left_image_url` + `left_image_alt` ; รูปที่ไม่มีข้อความต้องมีคำอธิบายรูป | ใช่ — ตาราง 4.9 / 4.10 |
+| ตัวหลอกของข้อจับคู่ | `MatchingPair.is_distractor` ; คำตอบฝั่งขวาซ้ำได้ (แสดงตัวเดียว) ; `Answer.response` ของจับคู่เก็บ**ข้อความ**ที่เลือก | ใช่ — ตาราง 4.10 / 4.12 |
+| ข้อเติมคำ | โจทย์เก็บ `{{1}}` `{{2}}` (เดิมรายงาน / v2.x ใช้ `[1]`) ; คำตอบ + ตัวหลอกอยู่ใน `Choice` (คจ1 — เฉลยไม่ปนในโจทย์) | ใช่ — ตาราง 4.8 |
+| การตั้งค่าใหม่ของ Quiz | `shuffle_questions`, `shuffle_choices`, `show_question_results` (ย้ายจาก §13), `published_at` (เคยเผยแพร่ไหม) | ใช่ — ตาราง 4.7 |
+| ลำดับที่สุ่มต่อการทำ | `QuizAttempt.layout` (JSONB) + กำลังทำได้ครั้งละ 1 ครั้ง (unique แบบมีเงื่อนไข) | ใช่ — ตาราง 4.11 |
+| หมวดคะแนน | `Quiz.grading_category` / `is_graded` ยังไม่สร้าง — เพิ่มในก้อน 7 (ขด1) | ไม่ต้อง |
+| ลำดับการทำงาน | ตารางรองรับครบ 5 ชนิด (คฌ1) แต่ API / หน้าจอของเติมคำ + อัตนัยแบบสั้นทำหลังก้อน D (คซ1) | ไม่ต้อง |
+
 ### Index ที่ต้องเพิ่มตอน implement
 
-`Course(academic_year, semester, code)` (unique) · `Enrollment(student, status)` · `Enrollment(course, status)` · `Content(module, order)` · `Module(course, order)` · `QuizAttempt(quiz, student)` · `AuditLog(content_type, object_id)` · `Score(grade_item)`
+`Course(academic_year, semester, code)` (unique) · `Enrollment(student, status)` · `Enrollment(course, status)` · `Content(module, order)` · `Module(course, order)` · `QuizAttempt(quiz, student)` + unique `(quiz, student)` เมื่อ `in_progress` · `Question(quiz, order)` · `AuditLog(content_type, object_id)` · `Score(grade_item)`
 
 ---
 
@@ -705,7 +752,7 @@ Course
 | **เก็บประวัติการส่งงานทุกครั้ง** | `Submission.attempt_number` + `is_latest` (เลิก unique `(assignment, student)`) | 🟡 กลาง |
 | **ข้อจำกัดไฟล์ต่องาน** | `Assignment.allowed_file_types`, `max_file_size_mb`, `max_files` | 🟢 ต่ำ |
 | **ตั้งเวลาปล่อยเนื้อหา** | `Content.available_from` | 🟢 ต่ำ |
-| **สลับข้อ/ตัวเลือก, ตั้งเวลาแสดงเฉลย, คำอธิบายเฉลย** | `Quiz.shuffle_questions`, `show_correct_answers` ; `Question.shuffle_choices`, `explanation` | 🟢 ต่ำ |
+| **แสดงเฉลย / ตั้งเวลาแสดงเฉลย, คำอธิบายเฉลย** (สลับข้อ / ตัวเลือก และแสดงถูก-ผิดรายข้อ ย้ายเข้าสเปกหลักแล้ว — v2.12) | `Quiz.show_correct_answers` ; `Question.explanation` | 🟢 ต่ำ |
 | **ตรวจอัตนัยแบบสั้นอัตโนมัติ** | `Question.accepted_answers` + normalize แบบ Thai-aware | 🟢 ต่ำ |
 | **น้ำหนักรายช่องในหมวด / เผยแพร่คะแนนเป็นรายช่อง** | `GradeItem.weight_within_category`, `is_published` | 🟢 ต่ำ |
 | **cache คะแนนรวม** | ตาราง `CourseGrade` ที่ refresh จากสูตร §9 | 🟢 ต่ำ |

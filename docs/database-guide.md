@@ -124,21 +124,23 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 - **เขียนโดย**: ผู้สอน (UC-10)
 - **อ่านโดย**: หน้าทำแบบทดสอบ, หน้าจัดการ, ตัวสร้าง GradeItem
 - **lifecycle**: draft → **เผยแพร่** (`is_graded` → สร้าง `GradeItem`) → มีคนทำ → **จำกัดการแก้ไข** → ผู้สอนตรวจอัตนัย → ปิด (`available_until` ผ่าน)
-- **field สำคัญ**: `time_limit_minutes` null = ไม่จับเวลา ; `max_attempts` 1 = ครั้งเดียว, > 1 / null = หลายครั้งเก็บสูงสุด
+- **field สำคัญ**: `time_limit_minutes` null = ไม่จับเวลา ; `max_attempts` 1 = ครั้งเดียว, > 1 / null = หลายครั้งเก็บสูงสุด ; `module` null = ไม่แสดงท้ายบท ; `shuffle_questions` / `shuffle_choices` / `show_question_results` (v2.12) ; `published_at` = เคยเผยแพร่ไหม
 - **invariant**: คะแนนเต็ม = Σ `Question.points` ; ลบได้เฉพาะที่ไม่เคยเผยแพร่ — เคยเผยแพร่แล้ว → ลบไม่ได้ (ยกเลิกเผยแพร่แทน) ; มีคนทำแล้ว → แก้ได้เฉพาะส่วนที่ไม่กระทบผลเดิม
 
 #### `Question`
 - **หน้าที่**: คำถาม 1 ข้อ — 5 ชนิด
 - **field ตามชนิด**:
   - `mcq` (4 ตัวเลือก) / `true_false` → `Choice`
-  - `dropdown` → `text` มีช่องว่าง `[1]`, `[2]`… + `Choice` แยกตาม `blank_no` (ถูก 1 ตัวต่อช่อง)
-  - `matching` → `MatchingPair`
+  - `dropdown` → `text` มีช่องว่าง `{{1}}`, `{{2}}`… + `Choice` แยกตาม `blank_no` (ถูก 1 ตัวต่อช่อง) — เฉลยไม่ปนในโจทย์ (คจ1)
+  - `matching` → `MatchingPair` (+ ตัวหลอก `is_distractor`)
+  - ทุกชนิดมีไฟล์ประกอบโจทย์ได้ข้อละ ≤ 3 → `QuestionMedia` (v2.12)
   - `short_answer` → ผู้สอนตรวจเองเสมอ
 - **เชื่อมกับ**: `Answer.question` = PROTECT
 
 #### `Choice` / `MatchingPair`
 - `Choice` — ตัวเลือก + `is_correct` ; หน้าทำแบบทดสอบซ่อน `is_correct` ; คำถามปรนัยต้องมีคำตอบที่ถูกก่อนบันทึก
-- `MatchingPair` — คู่ที่ถูก ; ตอนทำระบบสลับฝั่งขวา ; คะแนน = `points × คู่ถูก/คู่ทั้งหมด`
+- `Choice` ปรนัยมีรูปได้ตัวละ 1 รูป (`image_url` + `image_alt` บังคับถ้ามีแต่รูป)
+- `MatchingPair` — คู่ที่ถูก + ตัวหลอก ; ตัวเลือกของผู้เรียน = ข้อความฝั่งขวาที่ไม่ซ้ำ สุ่มเสมอ ; คะแนน = `points × คู่ถูก/คู่ปกติทั้งหมด`
 
 #### `QuizAttempt`
 - **หน้าที่**: การเข้าทำ 1 ครั้งของผู้เรียน 1 คน + สถานะ + คะแนนรวม
@@ -150,12 +152,12 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
   - ผู้สอน (ตรวจอัตนัยครบ) → `graded`, `graded_by`, `graded_at`
 - **อ่านโดย**: หน้าผลของผู้เรียน, signal sync → `Score`
 - **lifecycle**: `in_progress → submitted|auto_submitted → graded`
-- **invariant**: `(quiz, student, attempt_number)` unique ; ทุกการบันทึกคำตอบเช็ค `now() <= due_at` ; ทุกจุดที่อ่านผล finalize attempt ที่ค้างเกินเวลาก่อน
+- **invariant**: `(quiz, student, attempt_number)` unique ; **กำลังทำได้ครั้งละ 1 ครั้ง** (unique `(quiz, student)` เมื่อ `in_progress`) ; ลำดับที่สุ่มเก็บใน `layout` ตอนเริ่ม ; ทุกการบันทึกคำตอบเช็ค `now() <= due_at` ; ทุกจุดที่อ่านผล finalize attempt ที่ค้างเกินเวลาก่อน
 
 #### `Answer`
 - **หน้าที่**: คำตอบ 1 ข้อ ต่อ 1 attempt — `response` (JSONB)
 - **เขียนโดย**: ผู้เรียน (บันทึกเป็นระยะ) ; ตัวตรวจอัตโนมัติ (`is_correct`, `points_awarded`) ; ผู้สอน (อัตนัย: `points_awarded`, `feedback`)
-- **รูปแบบ `response`**: `{"choice_id": N}` / `{"blanks": {"1": N, "2": M}}` / `{"pairs": {left_id: right_id}}` / `{"text": "…"}`
+- **รูปแบบ `response`**: `{"choice_id": N}` / `{"blanks": {"1": N, "2": M}}` / `{"pairs": {"<id คู่>": "<ข้อความฝั่งขวา>"}}` / `{"text": "…"}`
 - **invariant**: `(attempt, question)` unique ; dropdown `is_correct=True` เมื่อถูกครบทุกช่อง
 
 ---
@@ -325,9 +327,9 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 4. ลบหน่วย / เนื้อหา → `AuditLog(action=delete)` + ลบไฟล์ตามหลังบันทึกเสร็จ (v2.7)
 
 ### W7 — สร้าง + เผยแพร่แบบทดสอบ → GradeItem (UC-10)
-1. `POST /courses/{id}/quizzes` → `Quiz(is_published=False, is_graded=True)` + หมวดคะแนน
+1. `POST /courses/{id}/quizzes` → `Quiz(is_published=False)` (`is_graded` + หมวดคะแนนเพิ่มในก้อน 7 — ขด1)
 2. เพิ่ม `Question` + `Choice` (dropdown: ตาม `blank_no`) / `MatchingPair` ; ตั้ง `time_limit_minutes`, `max_attempts`, ช่วงเวลา
-3. เผยแพร่ → `is_published=True` → ถ้า `is_graded` → สร้าง `GradeItem(quiz=<quiz>, max_score=Σpoints, category=<quiz.grading_category>)`
+3. เผยแพร่ → `is_published=True` + `published_at` (ครั้งแรก) → (ก้อน 7) ถ้า `is_graded` → สร้าง `GradeItem(quiz=<quiz>, max_score=Σpoints, category=<quiz.grading_category>)`
 
 ### W8 — ผู้เรียนทำแบบทดสอบจับเวลา → ตรวจ → Score (UC-16)
 1. "เริ่มทำ" → เช็คช่วงเวลา + จำนวนครั้ง → `QuizAttempt(in_progress, started_at=now, due_at=min(now+limit, available_until))`
@@ -438,5 +440,5 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 - [ ] อ่านไฟล์นี้ (§0–§3 อย่างน้อย)
 - [ ] เปิด `database.md` เมื่อต้องการ field/type/constraint ที่แน่นอน
 - [ ] ถ้าสงสัยว่าขัดกับรายงาน → **ยึดรายงานบทที่ 3–4**
-- [ ] จำ: 20 ตาราง, ไม่มี soft delete, 1 วิชา 1 ผู้สอน, ไม่มีสมัครเอง, คะแนนรวมคำนวณสด
+- [ ] จำ: 21 ตาราง (20 ตามรายงาน + `QuestionMedia`), ไม่มี soft delete, 1 วิชา 1 ผู้สอน, ไม่มีสมัครเอง, คะแนนรวมคำนวณสด
 - [ ] permission = ต่อวิชา (`Course.teacher` + `Enrollment`) ไม่ใช่แค่ `User.role`
