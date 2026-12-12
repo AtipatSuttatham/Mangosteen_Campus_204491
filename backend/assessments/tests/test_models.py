@@ -131,8 +131,11 @@ def test_deleting_module_keeps_quiz(course: Course) -> None:
 
 
 def test_question_type_and_points_rules(quiz: Quiz) -> None:
+    """ชนิดต้องอยู่ในรายการ ; คะแนนติดลบไม่ได้ แต่ 0 ได้ (ข้อไม่คิดคะแนน — คฏ2) ; ค่าเริ่มต้น 1"""
     assert violates(model=Question, quiz=quiz, question_type="essay", text="x")
-    assert violates(model=Question, quiz=quiz, question_type="mcq", text="x", points=0)
+    assert violates(model=Question, quiz=quiz, question_type="mcq", text="x", points=-1)
+    zero = Question.objects.create(quiz=quiz, question_type="mcq", text="x", points=0)
+    assert zero.points == 0
     question = Question.objects.create(quiz=quiz, question_type="mcq", text="x")
     assert question.points == Decimal("1.00")
 
