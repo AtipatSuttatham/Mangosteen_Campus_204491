@@ -106,12 +106,15 @@ export default function AppShell() {
         </Link>
       </header>
 
-      {/* เนื้อหาของหน้า (tabIndex -1: ให้ลิงก์ข้ามเมนูย้ายโฟกัสมาที่นี่ได้) */}
+      {/* เนื้อหาของหน้า (tabIndex -1: ให้ลิงก์ข้ามเมนูย้ายโฟกัสมาที่นี่ได้)
+          overflow-clip (ไม่ใช่ overflow-hidden): ตัดลายกลีบเลี้ยงที่ยื่นเลยกรอบออก โดยกรอบนี้เลื่อนไม่ได้เลย —
+          overflow-hidden ยังถูกเลื่อนได้เมื่อมีการย้ายโฟกัส / scrollIntoView (พบในขั้น 5.5 ก1: สร้างแบบทดสอบแล้ว
+          หน้าใหม่ถูกเลื่อนลง 150px เท่าลายที่ยื่น หัวหน้าหายไป และกดปุ่มแล้วหน้าเลื่อนข้าง 130px) */}
       <main
         id={MAIN_ID}
         tabIndex={-1}
         inert={menuOpen}
-        className="relative min-h-[calc(100dvh-60px)] min-w-0 flex-1 overflow-hidden px-5 py-7 outline-none lg:min-h-screen lg:px-14 lg:py-12"
+        className="relative min-h-[calc(100dvh-60px)] min-w-0 flex-1 overflow-clip px-5 py-7 outline-none lg:min-h-screen lg:px-14 lg:py-12"
       >
         {/* ลายกลีบเลี้ยงจางมุมขวาล่าง: มือถือ 400px / จอใหญ่ 520px (ตาม canvas) */}
         <CalyxPattern

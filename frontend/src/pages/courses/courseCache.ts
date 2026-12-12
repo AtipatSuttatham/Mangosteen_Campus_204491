@@ -32,6 +32,10 @@ export const candidatesKey = (courseId: number) => ['enrollment-candidates', cou
 export const modulesKey = (courseId: number) => ['modules', courseId] as const
 /** หน่วย + เนื้อหาที่เผยแพร่ของวิชา ฉบับผู้เรียน (หน้าบทเรียน — ขั้น 4.7 ก) — แยกจาก modulesKey เพราะคำตอบคนละรูปแบบ */
 export const studentModulesKey = (courseId: number) => ['student-modules', courseId] as const
+/** แบบทดสอบทุกชุดของวิชา ฉบับผู้สอน (แท็บแบบทดสอบ + เลขในแท็บ — ขั้น 5.5 ก1) */
+export const quizzesKey = (courseId: number) => ['quizzes', courseId] as const
+/** แบบทดสอบ 1 ชุด + คำถาม ฉบับผู้สอน (หน้าแบบทดสอบ — ขั้น 5.5 ก1) */
+export const quizKey = (courseId: number, quizId: number) => ['quiz', courseId, quizId] as const
 
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
 
@@ -82,4 +86,15 @@ export function refreshCourse(queryClient: QueryClient, courseId: number): Promi
 /** หลังแก้หน่วย / เนื้อหา (เพิ่ม แก้ ลบ เลื่อน เผยแพร่): โหลดรายการหน่วยของวิชานี้ใหม่ */
 export function refreshModules(queryClient: QueryClient, courseId: number): Promise<void> {
   return invalidate(queryClient, [modulesKey(courseId)])
+}
+
+/**
+ * หลังสร้าง / แก้ / เผยแพร่ / ลบแบบทดสอบ: รายการแบบทดสอบของวิชา (แท็บ + เลขในแท็บ) + แบบทดสอบชุดนั้น
+ * quizId ไม่ส่ง = ทุกชุดของวิชานี้ (เช่น หลังลบ — ชุดที่ลบไม่มีแล้ว ล้างทิ้งให้หมด)
+ */
+export function refreshQuizzes(queryClient: QueryClient, courseId: number, quizId?: number): Promise<void> {
+  return invalidate(queryClient, [
+    quizzesKey(courseId),
+    quizId === undefined ? ['quiz', courseId] : quizKey(courseId, quizId),
+  ])
 }

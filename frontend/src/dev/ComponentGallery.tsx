@@ -28,6 +28,7 @@ import {
   Select,
   StatusBadge,
   Switch,
+  DateTimeField,
   TextField,
 } from '../components/ui'
 
@@ -384,6 +385,24 @@ export default function ComponentGallery() {
       {/* สวิตช์เปิด / ปิด (ย้ายเป็นคอมโพเนนต์กลางในขั้น 4.6) — รหัสเข้าร่วม / ให้ผู้เรียนดาวน์โหลดได้ */}
       <Section title={t('devGallery.switches')}>
         <SwitchSamples />
+      </Section>
+
+      {/* ช่องเลือกวันเวลาแบบแยกช่อง ปี พ.ศ. (ขั้น 5.5 ก1 แบบ คต1) — ตั้งค่าแบบทดสอบ ; ตัวที่ 2 แสดงข้อความ error */}
+      <Section title={t('devGallery.dateTimeFields')}>
+        <div className="flex max-w-[640px] flex-col gap-5">
+          <DateTimeField
+            label={t('devGallery.dateTimeSample')}
+            hint={t('devGallery.dateTimeHint')}
+            defaultValue="2026-11-30T16:59:00Z"
+            onChange={() => {}}
+          />
+          <DateTimeField
+            label={t('devGallery.dateTimeSample')}
+            defaultValue={null}
+            error={t('devGallery.dateTimeError')}
+            onChange={() => {}}
+          />
+        </div>
       </Section>
 
       {/* ข้อความ Markdown (ขั้น 3.7) — คำอธิบายรายวิชา ; HTML ดิบไม่แสดง (บรรทัดสุดท้ายของตัวอย่าง) */}

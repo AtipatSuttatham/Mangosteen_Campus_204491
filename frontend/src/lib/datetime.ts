@@ -61,3 +61,43 @@ export function formatLongDate(value: Date | string): string {
 
   return `${parts.weekday}ที่ ${parts.day} ${parts.month} ${parts.year}`
 }
+
+// ---------- ช่องกรอกวันเวลาแบบแยกช่อง พ.ศ. (ขั้น 5.5 ก1 — ผู้ใช้เลือกแบบ คต1) ----------
+
+/**
+ * วันเวลา 1 ค่าแยกเป็นชิ้นตาม "เวลาประเทศไทย" — ปีเป็น พ.ศ. ; เดือน 1–12
+ * ใช้กับ DateTimeField (components/ui) ที่ให้ผู้สอนเลือกวัน / เดือน / ปี พ.ศ. / ชั่วโมง / นาที แยกช่อง
+ * (ไม่ใช้ช่อง datetime-local ของเบราว์เซอร์ เพราะใช้ปี ค.ศ. ตามเครื่อง — พิมพ์ 2569 แล้วได้ปีผิดไป 543 ปี)
+ */
+export type ThaiDateParts = { day: number; month: number; year: number; hour: number; minute: number }
+
+/** ประเทศไทยไม่มีเวลาออมแสง → ห่างจาก UTC คงที่ 7 ชั่วโมง (คำนวณเองได้ ไม่ต้องพึ่งข้อมูลเขตเวลาของเบราว์เซอร์) */
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000
+/** พ.ศ. = ค.ศ. + 543 */
+export const BUDDHIST_YEAR_OFFSET = 543
+
+/** แยกวันเวลาแบบ ISO (จาก API) เป็นชิ้นตามเวลาประเทศไทย */
+export function toThaiDateParts(value: string | Date): ThaiDateParts {
+  const date = typeof value === 'string' ? new Date(value) : value
+  const shifted = new Date(date.getTime() + BANGKOK_OFFSET_MS)
+  return {
+    day: shifted.getUTCDate(),
+    month: shifted.getUTCMonth() + 1,
+    year: shifted.getUTCFullYear() + BUDDHIST_YEAR_OFFSET,
+    hour: shifted.getUTCHours(),
+    minute: shifted.getUTCMinutes(),
+  }
+}
+
+/**
+ * ประกอบชิ้นเวลาประเทศไทยกลับเป็นข้อความ ISO (UTC) สำหรับส่ง API
+ * วันที่ไม่มีจริง (เช่น 31 ก.พ.) → null (ผู้เรียกแสดงข้อความ error)
+ */
+export function fromThaiDateParts(parts: ThaiDateParts): string | null {
+  const year = parts.year - BUDDHIST_YEAR_OFFSET
+  const utc = Date.UTC(year, parts.month - 1, parts.day, parts.hour, parts.minute) - BANGKOK_OFFSET_MS
+  // Date.UTC เลื่อนวันที่เกินไปเดือนถัดไปเอง (31 ก.พ. → 3 มี.ค.) → ตรวจว่ากลับมาได้ชิ้นเดิมไหม
+  const check = toThaiDateParts(new Date(utc))
+  if (check.day !== parts.day || check.month !== parts.month || check.year !== parts.year) return null
+  return new Date(utc).toISOString()
+}

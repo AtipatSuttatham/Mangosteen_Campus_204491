@@ -65,7 +65,7 @@ flowchart TB
 | `academics` | `Course` | รายวิชา / สถานะ / รหัสเข้าร่วม / หน้าของผู้ดูแลระบบ + **ตัวตรวจสิทธิ์ต่อรายวิชา** | 3 |
 | `enrollment` | `Enrollment` | รายชื่อผู้เรียน / เพิ่ม / ถอน / เข้าร่วมด้วยรหัส | 3 |
 | `content` | `Module`, `Content` | หน่วยการเรียน (บท) / เนื้อหา 6 ชนิด / ตรวจและเก็บไฟล์ / ลิงก์ชั่วคราว | 4 |
-| `assessments` | `Quiz`, `Question`, `QuestionMedia`, `Choice`, `MatchingPair`, `QuizAttempt`, `Answer` | แบบทดสอบ 5 ชนิดคำถาม / สื่อในโจทย์ / การทำแบบจับเวลา / คำตอบ (ขั้น 5.2 = ตาราง ; 5.3 = API ผู้สอน `access` → `services` / `question_services` → `serializers` → `views` / `question_views` แบบเดียวกับ `content` ; 5.4 = API ผู้เรียน `student_views` → `access` → `attempt_services` (+ `grading` ตรวจคะแนนตอนส่ง / หมดเวลา) → `student_serializers` (ฉบับไม่มีเฉลย) — `GET quizzes/` สลับฉบับตามบทบาทแบบหน้าบทเรียน ; หน้าจอขั้นถัดไป) — ใช้ตัวตรวจไฟล์และตัวตั้งชื่อไฟล์ของ `content` | 5 |
+| `assessments` | `Quiz`, `Question`, `QuestionMedia`, `Choice`, `MatchingPair`, `QuizAttempt`, `Answer` | แบบทดสอบ 5 ชนิดคำถาม / สื่อในโจทย์ / การทำแบบจับเวลา / คำตอบ (ขั้น 5.2 = ตาราง ; 5.3 = API ผู้สอน `access` → `services` / `question_services` → `serializers` → `views` / `question_views` แบบเดียวกับ `content` ; 5.4 = API ผู้เรียน `student_views` → `access` → `attempt_services` (+ `grading` ตรวจคะแนนตอนส่ง / หมดเวลา) → `student_serializers` (ฉบับไม่มีเฉลย) — `GET quizzes/` สลับฉบับตามบทบาทแบบหน้าบทเรียน ; 5.5 = หน้าจอผู้สอน `pages/courses/quizzes/`) — ใช้ตัวตรวจไฟล์และตัวตั้งชื่อไฟล์ของ `content` | 5 |
 | `common` | (ไม่มี) | ของที่ทุก app ใช้ร่วม | 0 |
 | `config` | (ไม่มี) | ตั้งค่า Django + รวมเส้นทาง | 0 |
 
@@ -112,7 +112,7 @@ flowchart TB
 | ที่อยู่ | `router.tsx`, `pages/courses/CourseRoutes.tsx` | ที่อยู่ → หน้า ; `/courses` สลับหน้าตามบทบาท (ผู้สอน / ผู้เรียน / ผู้ดูแลระบบ) |
 | ยาม | `auth/guards.tsx` | ยังไม่ login → หน้าเข้าสู่ระบบ ; บทบาทไม่ตรง → หน้าแรก (**แค่ซ่อนหน้า สิทธิ์จริงตรวจที่ backend**) |
 | โครงหน้าจอ | `components/layout/` | sidebar (จอใหญ่) / เมนูลิ้นชัก (มือถือ) ; รายการเมนูใน `navigation.ts` |
-| หน้าจอ | `pages/` | `LoginPage`, `HomePage`, `profile/`, `admin/users/`, `courses/` (+ `content/`, `lesson/`, `settings/`) |
+| หน้าจอ | `pages/` | `LoginPage`, `HomePage`, `profile/`, `admin/users/`, `courses/` (+ `content/`, `lesson/`, `settings/`, `quizzes/` — หน้าแบบทดสอบอยู่นอกหน้ารายวิชา `/courses/:id/quizzes/:quizId` มีแท็บย่อยของตัวเอง ส่งข้อมูลผ่าน `useQuizPage()` แบบ `useCoursePage()`) |
 | ชิ้นส่วนกลาง | `components/ui/`, `components/brand/` | ปุ่ม / ช่องกรอก / หน้าต่าง / ป้าย / Markdown — หน้าจอใหม่ต้องใช้ของในนี้ก่อน |
 | เรียก API | `api/*.ts` | 1 ไฟล์ต่อเรื่อง (`courses.ts`, `enrollments.ts`, `content.ts`, `adminUsers.ts`, `auth.ts`) — ชนิดข้อมูล TypeScript ใช้ชื่อ snake_case ตรงกับ JSON |
 | ตัวส่งคำขอ | `api/client.ts`, `api/upload.ts` | ต่อ `/api/v1`, แนบ token, ได้ 401 → แลกบัตรแล้วส่งซ้ำ, แปลง error เป็น `ApiError` |

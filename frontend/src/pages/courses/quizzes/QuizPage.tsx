@@ -1,0 +1,217 @@
+/**
+ * หน้าแบบทดสอบ 1 ชุดของผู้สอน /courses/:courseId/quizzes/:quizId (UC-10 — ขั้น 5.5 ก1)
+ * หน้าตาตาม board "ตั้งค่าแบบทดสอบ" แถวก้อน 5 ใน design canvas
+ *
+ *   ‹ Python พื้นฐาน                                   ← กลับแท็บแบบทดสอบของวิชา
+ *   ┌ [▣] ชื่อแบบทดสอบ [ร่าง (ผู้เรียนยังไม่เห็น)]          [เผยแพร่] ┐
+ *   │     บทที่ 3   6 ข้อ 10 คะแนน   จับเวลา 20 นาที   ทำได้ 3 ครั้ง     │
+ *   │ ตั้งค่า                                                    │  ← แท็บย่อย
+ *   └────────────────────────────────────────────────────┘
+ *   ✓ แถบข้อความหลังเผยแพร่ / ยกเลิก
+ *   <แท็บย่อย>                                          ← QuizSettingsTab ตรง <Outlet />
+ *
+ * - ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา — board ใช้ปุ่มกลับชื่อวิชาแทน) ; ข้อมูลวิชามาจากแคชชุดเดียวกับหน้ารายวิชา
+ * - แท็บย่อยแสดงเฉพาะที่ทำงานได้แล้ว (กติกา "เมนูแสดงเฉพาะสิ่งที่ทำงานได้"): ขั้น 5.5 ก1 มีแค่ "ตั้งค่า" ;
+ *   "คำถาม" เพิ่มใน ก2 (และเป็นแท็บแรก) ; "ผลการทำ" ในขั้น 5.7
+ * - ผู้ดูแลระบบ: แถบส้ม "กำลังจัดการแทนผู้สอน" + ดูอย่างเดียว ; วิชาที่ปิดแล้ว: ดูอย่างเดียว (backend ตรวจซ้ำ)
+ * - ไม่พบวิชา / แบบทดสอบ / ไม่มีสิทธิ์ → backend ตอบ 404 เหมือนกัน → "ไม่พบแบบทดสอบ"
+ */
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, NavLink, Outlet, useParams } from 'react-router'
+import { useAuth } from '../../../auth/AuthContext'
+import { ApiError } from '../../../api/client'
+import { fetchModules } from '../../../api/content'
+import { fetchCourse } from '../../../api/courses'
+import { errorMessage } from '../../../api/errors'
+import { fetchQuiz, runQuizAction, type QuizDetail } from '../../../api/quizzes'
+import { Button, Card, StatusBadge } from '../../../components/ui'
+import { ManagingBanner, Notice, StateMessage, type NoticeValue } from '../courseBits'
+import { courseKey, modulesKey, quizKey, refreshQuizzes } from '../courseCache'
+import { BackIcon } from '../icons'
+import { apiMessage } from '../settings/useSettingsActions'
+import { DraftIcon, PublishedIcon, QuizTile } from './quizIcons'
+import { attemptsLabel, moduleLabel, sizeLabel, timeLabel } from './quizLabels'
+import type { QuizPageContext } from './useQuizPage'
+
+/** แท็บย่อย: ขีดม่วงใต้แท็บที่เปิดอยู่ (แบบเดียวกับแท็บของหน้ารายวิชา) */
+const tabClass = ({ isActive }: { isActive: boolean }) =>
+  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-0.5 py-3 text-[15px] no-underline ' +
+  'focus-visible:outline-2 focus-visible:outline-accent ' +
+  (isActive ? 'border-brand font-semibold text-ink' : 'border-transparent text-ink-muted')
+
+export default function QuizPage() {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+  const params = useParams()
+  const courseId = Number(params.courseId)
+  const quizId = Number(params.quizId)
+  const validIds = [courseId, quizId].every((id) => Number.isInteger(id) && id > 0)
+  const queryClient = useQueryClient()
+  const [notice, setNotice] = useState<NoticeValue | null>(null)
+  const [running, setRunning] = useState(false)
+
+  const courseQuery = useQuery({
+    queryKey: courseKey(courseId),
+    queryFn: () => fetchCourse(courseId),
+    enabled: validIds,
+  })
+  const quizQuery = useQuery({
+    queryKey: quizKey(courseId, quizId),
+    queryFn: () => fetchQuiz(courseId, quizId),
+    enabled: validIds,
+  })
+  const { data: modules } = useQuery({
+    queryKey: modulesKey(courseId),
+    queryFn: () => fetchModules(courseId),
+    enabled: validIds,
+  })
+
+  const course = courseQuery.data
+  const quiz = quizQuery.data
+  const failed = courseQuery.error ?? quizQuery.error
+  const notFound = !validIds || (failed instanceof ApiError && failed.status === 404)
+  const isPending = validIds && (courseQuery.isPending || quizQuery.isPending)
+  const readOnly = isAdmin || !!course?.is_closed
+
+  /** เผยแพร่ / ยกเลิกเผยแพร่: ใช้ข้อมูลล่าสุดที่ backend ส่งกลับ + ให้แท็บแบบทดสอบโหลดใหม่ ; ไม่สำเร็จ = แถบแดงบอกเหตุผล */
+  async function togglePublish(current: QuizDetail) {
+    if (running) return
+    setRunning(true)
+    setNotice(null)
+    try {
+      const updated = await runQuizAction(courseId, quizId, current.is_published ? 'unpublish' : 'publish')
+      queryClient.setQueryData(quizKey(courseId, quizId), updated)
+      setNotice({
+        tone: 'ok',
+        text: updated.is_published ? t('quizzes.publishedNotice') : t('quizzes.unpublishedNotice'),
+      })
+    } catch (caught) {
+      setNotice({ tone: 'bad', text: t('quizzes.actionFailed', { reason: apiMessage(caught) }) })
+    } finally {
+      await refreshQuizzes(queryClient, courseId, quizId)
+      setRunning(false)
+    }
+  }
+
+  const context: QuizPageContext | null =
+    course && quiz ? { course, quiz, modules: modules ?? [], readOnly, isAdmin } : null
+
+  return (
+    <div className="flex flex-col gap-3.5 lg:gap-[18px]">
+      {isAdmin && !notFound && (isPending || context) && (
+        <ManagingBanner>{t('coursePage.managingBanner')}</ManagingBanner>
+      )}
+      <Link
+        to={validIds ? `/courses/${courseId}/quizzes` : '/courses'}
+        className={
+          '-ml-1.5 inline-flex h-9 w-fit items-center gap-1 rounded-control px-1.5 text-[14.5px] font-semibold ' +
+          'text-brand no-underline hover:bg-track focus-visible:outline-2 focus-visible:outline-accent'
+        }
+      >
+        <BackIcon />
+        {course?.name ?? t('coursePage.back')}
+      </Link>
+
+      {notFound ? (
+        <Card>
+          <StateMessage>
+            <div role="alert">
+              <p className="m-0 font-display text-xl font-semibold text-ink">{t('quizzes.notFoundTitle')}</p>
+              <p className="m-0 mt-1">{t('quizzes.notFoundBody')}</p>
+            </div>
+          </StateMessage>
+        </Card>
+      ) : isPending ? (
+        <Card>
+          <StateMessage>
+            <p className="m-0" role="status">
+              {t('quizzes.pageLoading')}
+            </p>
+          </StateMessage>
+        </Card>
+      ) : !context ? (
+        <Card>
+          <StateMessage>
+            <div role="alert">
+              <p className="m-0 font-semibold text-ink">{t('quizzes.loadFailed')}</p>
+              <p className="m-0">{errorMessage(failed instanceof ApiError ? failed.code : 'unknown')}</p>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void courseQuery.refetch()
+                void quizQuery.refetch()
+              }}
+            >
+              {t('quizzes.retry')}
+            </Button>
+          </StateMessage>
+        </Card>
+      ) : (
+        <>
+          <section className="overflow-hidden rounded-card border border-line bg-surface">
+            <div className="flex flex-col gap-3.5 px-4 pt-4 lg:flex-row lg:items-start lg:gap-[18px] lg:px-7 lg:pt-6">
+              <div className="flex min-w-0 grow items-start gap-3.5 lg:gap-[18px]">
+                <span className="max-lg:hidden">
+                  <QuizTile published={context.quiz.is_published} large />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <h1 className="m-0 font-display text-[22px] leading-[1.35] font-semibold lg:text-[26px]">
+                      {context.quiz.title}
+                    </h1>
+                    {context.quiz.is_published ? (
+                      <StatusBadge tone="ok" size="sm" icon={<PublishedIcon />}>
+                        {t('quizzes.published')}
+                      </StatusBadge>
+                    ) : (
+                      <StatusBadge tone="mute" size="sm" icon={<DraftIcon />}>
+                        {t('quizzes.draftLong')}
+                      </StatusBadge>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-ink-muted lg:text-[14.5px]">
+                    <span>{moduleLabel(t, context.quiz, modules)}</span>
+                    <span>{sizeLabel(t, context.quiz)}</span>
+                    <span>{timeLabel(t, context.quiz)}</span>
+                    <span>{attemptsLabel(t, context.quiz)}</span>
+                  </div>
+                </div>
+              </div>
+              {!readOnly && (
+                <Button
+                  variant={context.quiz.is_published ? 'secondary' : 'primary'}
+                  className="max-lg:w-full lg:shrink-0"
+                  disabled={running}
+                  onClick={() => void togglePublish(context.quiz)}
+                >
+                  {running
+                    ? context.quiz.is_published
+                      ? t('quizzes.unpublishing')
+                      : t('quizzes.publishing')
+                    : context.quiz.is_published
+                      ? t('quizzes.unpublish')
+                      : t('quizzes.publish')}
+                </Button>
+              )}
+            </div>
+            <nav
+              aria-label={t('quizzes.tabsLabel')}
+              className="mt-3 flex gap-5 overflow-x-auto border-t border-line-soft px-4 lg:mt-4 lg:gap-7 lg:px-7"
+            >
+              <NavLink to="settings" className={tabClass}>
+                {t('quizzes.tabSettings')}
+              </NavLink>
+            </nav>
+          </section>
+          {notice && <Notice notice={notice} />}
+          {/* key = รหัสแบบทดสอบ: เปลี่ยนชุดโดยตรง (ย้อนกลับ / พิมพ์ที่อยู่) → ฟอร์มในแท็บถูกสร้างใหม่ ค่าที่แก้ค้างไม่ติดไปชุดอื่น */}
+          <Outlet key={context.quiz.id} context={context} />
+        </>
+      )}
+    </div>
+  )
+}

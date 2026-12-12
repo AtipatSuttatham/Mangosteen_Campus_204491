@@ -10,6 +10,8 @@
  *   /courses          รายวิชาของฉัน (ผู้สอน — ขั้น 3.5 ; ผู้เรียน + เข้าร่วมด้วยรหัส — ขั้น 3.7)
  *   /courses/:id      หน้ารายวิชา: ผู้สอน / ผู้ดูแลระบบ = แท็บเนื้อหา (แท็บแรก — ขั้น 4.5 แบบ กช1) ;
  *                     ผู้เรียน = หัวรายวิชา + บทเรียน (ขั้น 3.7 / 4.7)
+ *   /courses/:id/quizzes   หน้ารายวิชา แท็บแบบทดสอบ (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.5 ก1)
+ *   /courses/:id/quizzes/:quizId/settings  หน้าแบบทดสอบ 1 ชุด แท็บตั้งค่า (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.5 ก1)
  *   /courses/:id/students  หน้ารายวิชา แท็บผู้เรียน (ขั้น 3.6 ; ย้ายจาก /courses/:id ในขั้น 4.5)
  *   /courses/:id/settings  หน้ารายวิชา แท็บตั้งค่า (ผู้สอน — ขั้น 3.6 ; ผู้เรียนเปิดแล้วได้ "ไม่พบรายวิชา")
  *                     (ไม่ใช้ /admin/... เพราะตอน deploy Django ใช้ /admin/ เป็นหน้า Django admin
@@ -39,6 +41,9 @@ import ProfilePage from './pages/profile/ProfilePage'
 import CsvImportPage from './pages/admin/users/import/CsvImportPage'
 import { CourseRoute, MyCoursesRoute } from './pages/courses/CourseRoutes'
 import ContentTab from './pages/courses/content/ContentTab'
+import QuizPage from './pages/courses/quizzes/QuizPage'
+import QuizSettingsTab from './pages/courses/quizzes/QuizSettingsTab'
+import QuizzesTab from './pages/courses/quizzes/QuizzesTab'
 import SettingsTab from './pages/courses/SettingsTab'
 import StudentsTab from './pages/courses/StudentsTab'
 import UsersPage from './pages/admin/users/UsersPage'
@@ -108,8 +113,22 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
       >
         {/* แท็บเนื้อหาเป็นแท็บแรก (กช1) ; แท็บผู้เรียนย้ายไป /students (ขั้น 4.5) */}
         <Route index element={<ContentTab />} />
+        <Route path="quizzes" element={<QuizzesTab />} />
         <Route path="students" element={<StudentsTab />} />
         <Route path="settings" element={<SettingsTab />} />
+      </Route>
+      {/* หน้าแบบทดสอบ 1 ชุดของผู้สอน / ผู้ดูแลระบบ (ขั้น 5.5 ก1) — ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา ตาม board)
+          แท็บย่อย: ตั้งค่า (ก1) ; "คำถาม" เพิ่มใน ก2 และจะเป็นหน้าเริ่มต้นแทน "ตั้งค่า" */}
+      <Route
+        path="/courses/:courseId/quizzes/:quizId"
+        element={
+          <RequireAuth roles={['admin', 'teacher']}>
+            <QuizPage />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Navigate to="settings" replace />} />
+        <Route path="settings" element={<QuizSettingsTab />} />
       </Route>
     </Route>
     {ComponentGallery && (

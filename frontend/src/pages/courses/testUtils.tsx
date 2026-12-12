@@ -9,6 +9,8 @@ import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import type { Course } from '../../api/courses'
 import type { AddStudentsResult, EnrolledStudent, Enrollment, Roster } from '../../api/enrollments'
+import type { QuizSummary } from '../../api/quizzes'
+import { quizzesKey } from './courseCache'
 import CoursePage from './CoursePage'
 import StudentsTab from './StudentsTab'
 
@@ -68,22 +70,38 @@ export const emptyResult: AddStudentsResult = { added: [], reactivated: [], alre
  * วาดหน้ารายวิชาในแผนที่หน้าเหมือนของจริง — ค่าเริ่มต้นเปิดแท็บผู้เรียน (/students — ขั้น 4.5)
  * ส่งเนื้อหาแท็บตั้งค่า / แท็บเนื้อหาเข้ามาเมื่อต้องทดสอบแท็บนั้น (ไม่ส่ง = แท็บว่าง) ;
  * isAdmin = ผู้ดูแลระบบจัดการแทนผู้สอน (แถบส้ม + แท็บเนื้อหาดูอย่างเดียว)
+ *
+ * แท็บแบบทดสอบ (ขั้น 5.5 ก1): หัวรายวิชาโหลดรายการแบบทดสอบเพื่อแสดงเลขบนแท็บ —
+ * ค่าเริ่มต้นใส่รายการไว้ในแคชก่อน (prefillQuizzes = [] → แท็บแสดง "แบบทดสอบ 0") และไม่โหลดซ้ำ
+ * (test ของแท็บอื่นจึงไม่ต้องปลอม API แบบทดสอบ และไม่ยิงคำขอจริง) ;
+ * ส่ง null + ปลอม api/quizzes เองเมื่อทดสอบแท็บแบบทดสอบ
  */
 export function renderCoursePage(
   path = '/courses/5/students',
   settings: ReactNode = null,
   content: ReactNode = null,
   isAdmin = false,
+  {
+    prefillQuizzes = [],
+    quizzes = null,
+  }: { prefillQuizzes?: QuizSummary[] | null; quizzes?: ReactNode } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (prefillQuizzes !== null) {
+    queryClient.setQueryData(quizzesKey(5), prefillQuizzes)
+    queryClient.setQueryDefaults(['quizzes'], { staleTime: Infinity })
+  }
   const router = createMemoryRouter(
     [
       { path: '/courses', element: <p>หน้ารายวิชาของฉัน</p> },
+      // ปลายทางหลังสร้างแบบทดสอบ (หน้าแบบทดสอบจริงทดสอบแยกใน QuizPage.test.tsx)
+      { path: '/courses/:courseId/quizzes/:quizId', element: <p>หน้าแบบทดสอบ</p> },
       {
         path: '/courses/:courseId',
         element: <CoursePage isAdmin={isAdmin} />,
         children: [
           { index: true, element: content },
+          { path: 'quizzes', element: quizzes },
           { path: 'students', element: <StudentsTab /> },
           { path: 'settings', element: settings },
         ],
