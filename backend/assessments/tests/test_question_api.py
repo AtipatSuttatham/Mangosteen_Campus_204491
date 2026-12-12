@@ -95,7 +95,7 @@ def test_mcq_accepts_two_to_six_choices(
             {"choices.1.text": ["choice_text_or_image_required"]},
         ),
         (
-            [{"text": "Print", "is_correct": True}, {"text": " print "}],
+            [{"text": "print", "is_correct": True}, {"text": " print "}],
             {"choices.1.text": ["choice_duplicate"]},
         ),
     ],
@@ -169,7 +169,7 @@ def test_matching_allows_repeated_answers(teacher_client: APIClient, course: Cou
             [
                 {"left_text": "5", "right_text": "int"},
                 {"left_text": "'5'", "right_text": "str"},
-                {"right_text": " Int", "is_distractor": True},
+                {"right_text": " int ", "is_distractor": True},
             ],
             {"pairs.2.right_text": ["distractor_matches_answer"]},
         ),
@@ -188,6 +188,29 @@ def test_matching_rules(
 
     assert response.status_code == 400
     assert response.data["fields"] == errors
+
+
+def test_text_comparison_is_case_sensitive(teacher_client: APIClient, course: Course) -> None:
+    """
+    ตัวพิมพ์เล็ก / ใหญ่นับว่าต่างกัน (block-5.md "จับคู่ — คำตอบซ้ำ" — ในโค้ด Python `True` ≠ `true`):
+    ตัวเลือกปรนัย `True` / `true` ไม่ซ้ำ ; ตัวหลอก `Int` ไม่ซ้ำกับคำตอบ `int`
+    (ขั้น 5.3 ข เคยเทียบแบบไม่สนตัวพิมพ์ — แก้ในขั้น 5.4 ข)
+    """
+    quiz = make_quiz(course)
+    choices = [{"text": "True", "is_correct": True}, {"text": "true"}]
+    assert (
+        teacher_client.post(create_url(course, quiz), mcq_payload(choices=choices)).status_code
+        == 201
+    )
+    pairs = [
+        {"left_text": "5", "right_text": "int"},
+        {"left_text": "'5'", "right_text": "str"},
+        {"right_text": "Int", "is_distractor": True},
+    ]
+    assert (
+        teacher_client.post(create_url(course, quiz), matching_payload(pairs=pairs)).status_code
+        == 201
+    )
 
 
 @pytest.mark.parametrize(
