@@ -144,7 +144,7 @@ erDiagram
         string   question_type "mcq|true_false|matching|dropdown|short_answer"
         text     text "dropdown ใช้ {{1}}, {{2}}"
         int      order
-        decimal  points "> 0"
+        decimal  points ">= 0"
     }
     QUESTION_MEDIA {
         bigint   id PK

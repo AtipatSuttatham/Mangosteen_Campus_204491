@@ -31,6 +31,8 @@ api_v1_patterns: list = [
     path("courses/", include(enrollment_urls.course_patterns)),
     # เนื้อหารายวิชา: หน่วยการเรียน + เนื้อหา (ก้อน 4)
     path("courses/", include("content.urls")),
+    # แบบทดสอบ: ตั้งค่า + คำถาม ฝั่งผู้สอน (ก้อน 5)
+    path("courses/", include("assessments.urls")),
     # ผู้เรียนเข้าร่วมรายวิชาด้วยรหัส /api/v1/enroll/ (ก้อน 3)
     path("", include(enrollment_urls.join_patterns)),
 ]

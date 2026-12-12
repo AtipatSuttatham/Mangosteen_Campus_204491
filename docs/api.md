@@ -88,6 +88,7 @@
 | `does_not_exist` | ช่องที่เลือกจากรายการ เช่น `teacher` | รหัสที่ส่งมาไม่มีอยู่ในระบบ (รหัสมาตรฐานของ DRF) | 3.3 |
 | `course_code_duplicate` | `code` | รหัสวิชาซ้ำกับวิชาอื่นในปีการศึกษา + ภาคเรียนเดียวกัน | 3.3 |
 | `teacher_not_assignable` | `teacher` | ผู้สอนที่เลือกไม่ใช่บัญชีผู้สอน หรือถูกระงับ | 3.3 |
+| `quiz_range_invalid` | `available_until` | แบบทดสอบ: เวลาปิดไม่อยู่หลังเวลาเปิด (§11) | 5.3 |
 
 ไม่ผ่านหลายกฎพร้อมกัน → ได้หลายรหัสในช่องเดียว เช่น `{"new_password": ["password_too_common", "password_entirely_numeric"]}`
 
@@ -133,6 +134,11 @@ raise ApiError("quiz_time_over", status_code=409)
 | `content_file_too_large` | 400 | อัปโหลดไฟล์เนื้อหา: เกิน 20 MB (วิดีโอ 100 MB) — แนบ `max_bytes` (§10.4) | 4 |
 | `content_file_empty` | 400 | อัปโหลดไฟล์เนื้อหา: ไฟล์ 0 ไบต์ (§10.4) | 4 |
 | `file_upload_failed` | 503 | อัปโหลดไฟล์: เก็บไฟล์ลงที่เก็บไฟล์ไม่ได้ (เช่น B2 เต็ม — กน1) (§10.4) | 4 |
+| `quiz_read_only` | 403 | แบบทดสอบ: ผู้ดูแลระบบสั่งสร้าง / แก้ / เผยแพร่ / ลบ — ดูได้อย่างเดียว (§11) | 5 |
+| `quiz_locked` | 409 | แบบทดสอบ: มีผู้เรียนทำแล้ว แต่สั่งเปลี่ยนตั้งค่าที่ล็อก (นอกจากชื่อ / คำอธิบาย / ช่วงเวลา) (§11) | 5 |
+| `quiz_was_published` | 409 | แบบทดสอบ: ลบชุดที่เคยเผยแพร่ (รวมที่ยกเลิกเผยแพร่แล้ว) (§11) | 5 |
+| `quiz_has_no_questions` | 409 | แบบทดสอบ: เผยแพร่ตอนยังไม่มีคำถาม (§11) | 5 |
+| `quiz_no_points` | 409 | แบบทดสอบ: เผยแพร่ตอนคะแนนเต็มทั้งชุดเป็น 0 (คฏ2) (§11) | 5 |
 
 > token ใช้ไม่ได้ทุกแบบ (หมดอายุ / ลายเซ็นผิด / ถูกยกเลิก / บัญชีถูกระงับระหว่างใช้งาน / ออกก่อนเปลี่ยนรหัสผ่าน) ตอบ `authentication_failed` (401) รหัสเดียว — รหัสย่อยของ Simple JWT (`token_not_valid`, `user_inactive` ฯลฯ) ถูกรวมใน `api_exception_handler`
 
@@ -455,3 +461,38 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - `student_content` = `{id, title, content_type, body, file_name, file_size, mime_type, file_link, download_link, external_url, youtube_id, allow_download, show_title}` — `show_title = false` → หน้าเว็บซ่อนหัวข้อจากสายตา (ยังส่ง `title` ให้โปรแกรมอ่านหน้าจอ — v2.10) ; **ไม่มี** สถานะเผยแพร่ / ลำดับ / หน่วย / เวลา
 - **ดาวน์โหลด (กฑ2)**: `allow_download = false` → `download_link = null` เสมอ (backend ไม่ส่งลิงก์ ไม่ใช่แค่ซ่อนปุ่ม) แต่ `file_link` ยังมีให้เปิดดู / เล่นในหน้า (บันทึกไฟล์ที่เปิดดูได้ยังทำได้ — ไม่ได้กันการคัดลอก 100%) ; ลิงก์ / YouTube = `null` ; ปิดได้เฉพาะไฟล์ที่เบราว์เซอร์เปิดดูได้ — ชนิดอื่น (Word / zip / .py ฯลฯ) ได้ลิงก์ดาวน์โหลดเสมอ เพราะเปิดดูก็คือดาวน์โหลด (กพ1)
 - คำสั่งฐานข้อมูลคงที่ไม่ว่ามีกี่หน่วย (ดึงเนื้อหาทุกหน่วยในคำสั่งเดียว)
+
+## 11. แบบทดสอบ — ผู้สอน (ก้อน 5 — UC-10)
+
+ตั้งค่าแบบทดสอบ (ขั้น 5.3 ก) ; คำถาม + สื่อเพิ่มในขั้น 5.3 ข ; ฉบับผู้เรียนในขั้น 5.4 — การตัดสินใจอยู่ใน `docs/decisions/block-5.md`
+
+- **สิทธิ์** (`assessments/access.py`): ดู = ผู้สอนเจ้าของวิชา + ผู้ดูแลระบบ ; แก้ = ผู้สอนเจ้าของเท่านั้น — ผู้ดูแลระบบได้ 403 `quiz_read_only` ; ผู้สอนวิชาอื่น / ผู้เรียน = 404 ; วิชาที่ปิดแล้วแก้ไม่ได้ (409 `course_closed`) ; รหัสแบบทดสอบของวิชาอื่น = 404
+- **ล็อกหลังมีผู้เรียนทำ** (มี `QuizAttempt` ≥ 1 แถว): แก้ได้เฉพาะ `title` / `description` / `available_from` / `available_until` — เปลี่ยนช่องอื่นได้ 409 `quiz_locked` (ส่งค่าเดิมของช่องที่ล็อกมาด้วยได้ เพราะฟอร์มส่งทุกช่อง) ; เหตุผล: กันคะแนนที่ได้ไปแล้วไม่ตรงกับแบบทดสอบที่เปลี่ยน
+- การแก้ทุกอย่างล็อกแถววิชา + แถวแบบทดสอบ (ขั้น 5.4 ตอนเริ่มทำล็อกแถวแบบทดสอบเดียวกัน — การตรวจล็อกกับการเริ่มทำจึงไม่สวนกัน)
+
+### 11.1 ที่อยู่ (ทั้งหมดขึ้นต้นด้วย `/api/v1/courses/{id}/`)
+
+| ที่อยู่ | ส่ง | ได้ | error |
+|---|---|---|---|
+| `GET quizzes/` | – | 200 `[quiz_summary]` ทุกสถานะ ตามลำดับที่สร้าง | 404 |
+| `POST quizzes/` | `{title, description?, module?, time_limit_minutes?, max_attempts?, available_from?, available_until?, shuffle_questions?, shuffle_choices?, show_question_results?}` | 201 `quiz_detail` ยังไม่เผยแพร่ | 400 / 403 / 404 / 409 |
+| `GET quizzes/{quiz_id}/` | – | 200 `quiz_detail` (มีคำตอบที่ถูก) | 404 |
+| `PATCH quizzes/{quiz_id}/` | ช่องเดียวกับ POST (ส่งเฉพาะที่แก้) | 200 `quiz_detail` | 400 / 403 / 404 / 409 `quiz_locked` / `course_closed` |
+| `POST quizzes/{quiz_id}/publish/` | – | 200 — ครั้งแรกตั้ง `published_at` ; เป็นอยู่แล้ว = 200 | 409 `quiz_has_no_questions` / `quiz_no_points` |
+| `POST quizzes/{quiz_id}/unpublish/` | – | 200 — `published_at` คงไว้ (ยังนับว่าเคยเผยแพร่) | 403 / 404 / 409 |
+| `DELETE quizzes/{quiz_id}/` | – | 204 — คำถาม / สื่อ + ไฟล์หายตาม | 409 `quiz_was_published` |
+
+ตรวจช่อง: `title` บังคับ ≤ 200 ตัว ; `time_limit_minutes` 1–1440 หรือ null (ไม่จับเวลา) ; `max_attempts` 1–100 หรือ null (ไม่จำกัด) ; `module` = บทของวิชานี้หรือ null (บทของวิชาอื่น → `does_not_exist`) ; เวลาปิดต้องหลังเวลาเปิด (เทียบกับค่าที่บันทึกไว้ด้วย) → `{"available_until": ["quiz_range_invalid"]}`
+
+### 11.2 รูปแบบข้อมูล
+
+- `quiz_summary` = `{id, title, description, module, module_title, time_limit_minutes, max_attempts, available_from, available_until, shuffle_questions, shuffle_choices, show_question_results, is_published, published_at, question_count, total_points, student_count, is_locked, can_delete, created_at, updated_at}` — `total_points` = ผลรวมคะแนนทุกข้อเป็นข้อความทศนิยม 2 ตำแหน่ง ; `student_count` = ผู้เรียนที่เริ่มทำแล้ว (นับคน) ; `is_locked` = `student_count > 0` ; `can_delete` = ไม่เคยเผยแพร่
+- `quiz_detail` = `quiz_summary` + `questions: [question]`
+- `question` = `{id, question_type, text, order, points, media: [{id, media_type, order, file_link, file_name, file_size, mime_type, external_url, youtube_id, alt_text}], choices: [{id, blank_no, text, image_link, image_alt, is_correct, order}], pairs: [{id, left_text, left_image_link, left_image_alt, right_text, is_distractor, order}]}`
+- คะแนนต่อข้อ 0 ได้ (ข้อไม่คิดคะแนน — คฏ2) แต่เผยแพร่ได้เมื่อ `total_points` > 0
+
+### 11.3 สิ่งที่จดลง AuditLog
+
+| การกระทำ | `action` | `object_repr` | `changes` |
+|---|---|---|---|
+| ลบแบบทดสอบ | `delete` | `แบบทดสอบท้ายบทที่ 3 (204111)` | `{"title": [..., null], "question_count": [5, null]}` |

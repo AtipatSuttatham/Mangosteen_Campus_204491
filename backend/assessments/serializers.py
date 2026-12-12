@@ -1,0 +1,203 @@
+"""
+ตัวแปลง / ตรวจข้อมูล (serializer) ของ API แบบทดสอบฝั่งผู้สอน (ขั้น 5.3) — อ้างอิง docs/api.md §11
+
+ขาออก (ผู้สอน / ผู้ดูแลระบบเท่านั้น — มีคำตอบที่ถูก ; ฉบับผู้เรียนที่ไม่มีเฉลยทำในขั้น 5.4):
+- QuizSummarySerializer: แบบทดสอบ 1 ชุด + สรุป (จำนวนข้อ, คะแนนเต็ม, ผู้เรียนที่ทำแล้ว, ล็อก, ลบได้ไหม)
+- QuizDetailSerializer: สรุป + คำถามทุกข้อ พร้อมสื่อ / ตัวเลือก / คู่
+ขาเข้า:
+- QuizWriteSerializer: สร้าง / แก้ตั้งค่า (แก้ส่งเฉพาะช่องที่แก้ได้)
+"""
+
+from django.db.models.fields.files import FieldFile
+from rest_framework import serializers
+
+from academics.models import Course
+from assessments.models import Choice, MatchingPair, Question, QuestionMedia, Quiz
+from content.models import Module
+from content.youtube import youtube_video_id
+
+# เพดานของตั้งค่า (Claude เลือก — แจ้งผู้ใช้แล้ว ; block-5.md): เวลาทำไม่เกิน 1 วัน, ทำได้ไม่เกิน 100 ครั้ง
+# (เลือกไม่จำกัดใช้ null) — กันพิมพ์ศูนย์เกินโดยไม่ตั้งใจ
+TIME_LIMIT_MAX_MINUTES = 1440
+MAX_ATTEMPTS_MAX = 100
+
+
+def file_link(field: FieldFile) -> str | None:
+    """ลิงก์ของไฟล์ (ตอนพัฒนา /media/… ; ตอน deploy ลิงก์ชั่วคราวของ B2) ; ไม่มีไฟล์ = null"""
+    return field.url if field else None
+
+
+class QuestionMediaSerializer(serializers.ModelSerializer):
+    """สื่อประกอบโจทย์ 1 ชิ้น"""
+
+    file_link = serializers.SerializerMethodField()
+    # รหัสวิดีโอ YouTube (หน้าเว็บฝังผ่าน youtube-nocookie.com แบบเนื้อหาก้อน 4) ; ไม่ใช่ YouTube = null
+    youtube_id = serializers.SerializerMethodField()
+
+    class Meta:
+        model = QuestionMedia
+        fields = [
+            "id",
+            "media_type",
+            "order",
+            "file_link",
+            "file_name",
+            "file_size",
+            "mime_type",
+            "external_url",
+            "youtube_id",
+            "alt_text",
+        ]
+
+    def get_file_link(self, media: QuestionMedia) -> str | None:
+        return file_link(media.file_url)
+
+    def get_youtube_id(self, media: QuestionMedia) -> str | None:
+        return youtube_video_id(media.external_url) if media.external_url else None
+
+
+class ChoiceSerializer(serializers.ModelSerializer):
+    """ตัวเลือก 1 ตัว (มี is_correct — ฉบับผู้สอนเท่านั้น)"""
+
+    image_link = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Choice
+        fields = ["id", "blank_no", "text", "image_link", "image_alt", "is_correct", "order"]
+
+    def get_image_link(self, choice: Choice) -> str | None:
+        return file_link(choice.image_url)
+
+
+class MatchingPairSerializer(serializers.ModelSerializer):
+    """คู่ของข้อจับคู่ 1 คู่ (หรือตัวหลอก — is_distractor)"""
+
+    left_image_link = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MatchingPair
+        fields = [
+            "id",
+            "left_text",
+            "left_image_link",
+            "left_image_alt",
+            "right_text",
+            "is_distractor",
+            "order",
+        ]
+
+    def get_left_image_link(self, pair: MatchingPair) -> str | None:
+        return file_link(pair.left_image_url)
+
+
+class QuestionSerializer(serializers.ModelSerializer):
+    """คำถาม 1 ข้อ + สื่อ / ตัวเลือก / คู่ (เรียงตามลำดับ — Meta.ordering ของแต่ละตาราง)"""
+
+    media = QuestionMediaSerializer(many=True, read_only=True)
+    choices = ChoiceSerializer(many=True, read_only=True)
+    pairs = MatchingPairSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Question
+        fields = ["id", "question_type", "text", "order", "points", "media", "choices", "pairs"]
+
+
+class QuizSummarySerializer(serializers.ModelSerializer):
+    """
+    แบบทดสอบ 1 ชุด + สรุปสำหรับแท็บแบบทดสอบ — ต้องได้ queryset จาก services.with_summary()
+    (question_count / total_points / student_count คำนวณในคำสั่ง SQL เดียว)
+    """
+
+    # บทที่แสดงท้ายบทเรียน ; null = ไม่แสดงท้ายบท (สวิตช์ปิด)
+    module = serializers.IntegerField(source="module_id", read_only=True)
+    module_title = serializers.CharField(source="module.title", read_only=True, default=None)
+    question_count = serializers.IntegerField(read_only=True)
+    # คะแนนเต็ม = ผลรวมคะแนนทุกข้อ (คำนวณ ไม่เก็บ) ; ยังไม่มีข้อ = "0.00"
+    total_points = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    # จำนวนผู้เรียนที่เริ่มทำแล้ว (นับคน ไม่นับครั้ง)
+    student_count = serializers.IntegerField(read_only=True)
+    # มีผู้เรียนทำแล้ว → แก้ได้เฉพาะชื่อ / คำอธิบาย / ช่วงเวลา ; คำถามถูกล็อก
+    is_locked = serializers.SerializerMethodField()
+    # ไม่เคยเผยแพร่ → ลบได้
+    can_delete = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Quiz
+        fields = [
+            "id",
+            "title",
+            "description",
+            "module",
+            "module_title",
+            "time_limit_minutes",
+            "max_attempts",
+            "available_from",
+            "available_until",
+            "shuffle_questions",
+            "shuffle_choices",
+            "show_question_results",
+            "is_published",
+            "published_at",
+            "question_count",
+            "total_points",
+            "student_count",
+            "is_locked",
+            "can_delete",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_is_locked(self, quiz: Quiz) -> bool:
+        return quiz.student_count > 0
+
+    def get_can_delete(self, quiz: Quiz) -> bool:
+        return quiz.published_at is None
+
+
+class QuizDetailSerializer(QuizSummarySerializer):
+    """สรุป + คำถามทุกข้อ (หน้าแก้แบบทดสอบของผู้สอน)"""
+
+    questions = QuestionSerializer(many=True, read_only=True)
+
+    class Meta(QuizSummarySerializer.Meta):
+        fields = [*QuizSummarySerializer.Meta.fields, "questions"]
+
+
+class QuizWriteSerializer(serializers.ModelSerializer):
+    """
+    สร้าง / แก้ตั้งค่าแบบทดสอบ — ต้องส่ง context={"course": วิชา}
+    - module: รหัสบทในวิชานี้ ; บทของวิชาอื่น / ไม่มีอยู่ → {"module": ["does_not_exist"]} ; null = ไม่แสดงท้ายบท
+    - time_limit_minutes 1–1440 / max_attempts 1–100 ; null = ไม่จับเวลา / ไม่จำกัด
+    - ช่วงเปิด-ปิดตรวจใน services (ต้องเทียบกับค่าเดิมตอนแก้)
+    """
+
+    module = serializers.PrimaryKeyRelatedField(
+        queryset=Module.objects.none(), allow_null=True, required=False
+    )
+    time_limit_minutes = serializers.IntegerField(
+        min_value=1, max_value=TIME_LIMIT_MAX_MINUTES, allow_null=True, required=False
+    )
+    max_attempts = serializers.IntegerField(
+        min_value=1, max_value=MAX_ATTEMPTS_MAX, allow_null=True, required=False
+    )
+
+    class Meta:
+        model = Quiz
+        fields = [
+            "title",
+            "description",
+            "module",
+            "time_limit_minutes",
+            "max_attempts",
+            "available_from",
+            "available_until",
+            "shuffle_questions",
+            "shuffle_choices",
+            "show_question_results",
+        ]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        course: Course = self.context["course"]
+        # เลือกได้เฉพาะบทของวิชานี้ (กันผูกแบบทดสอบกับบทของวิชาอื่น)
+        self.fields["module"].queryset = Module.objects.filter(course=course)
