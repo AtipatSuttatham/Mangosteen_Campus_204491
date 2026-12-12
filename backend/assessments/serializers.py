@@ -8,6 +8,8 @@
 - QuizWriteSerializer: สร้าง / แก้ตั้งค่า (แก้ส่งเฉพาะช่องที่แก้ได้)
 """
 
+from decimal import Decimal
+
 from django.db.models.fields.files import FieldFile
 from rest_framework import serializers
 
@@ -201,3 +203,105 @@ class QuizWriteSerializer(serializers.ModelSerializer):
         course: Course = self.context["course"]
         # เลือกได้เฉพาะบทของวิชานี้ (กันผูกแบบทดสอบกับบทของวิชาอื่น)
         self.fields["module"].queryset = Module.objects.filter(course=course)
+
+
+# ---------- ขาเข้า: คำถาม + สื่อ (ขั้น 5.3 ข) ----------
+
+# ชนิดคำถามที่สร้างผ่าน API ได้ตอนนี้ — เติมคำ / อัตนัยแบบสั้นเพิ่มใน "ก้อน 5 ส่วนที่ 2" (คซ1)
+CREATABLE_QUESTION_TYPES = [
+    Question.Type.MCQ,
+    Question.Type.TRUE_FALSE,
+    Question.Type.MATCHING,
+]
+# โจทย์ยาวไม่เกิน 5,000 ตัว (Claude เลือก — กันข้อความยาวผิดปกติ ; ตารางเป็น TextField)
+QUESTION_TEXT_MAX = 5000
+# เพดานจำนวนแถวที่รับในคำขอ (กันคำขอใหญ่ผิดปกติ) — กติกาจำนวนจริงตรวจใน question_services
+ROWS_MAX = 50
+
+
+class ChoiceRowSerializer(serializers.Serializer):
+    """ตัวเลือกปรนัย 1 แถว — id = แถวเดิม (ไม่ส่ง = สร้างใหม่) ; รูปแนบเป็นไฟล์ choice_image_<ลำดับ>"""
+
+    id = serializers.IntegerField(required=False)
+    text = serializers.CharField(max_length=500, allow_blank=True, default="")
+    image_alt = serializers.CharField(max_length=300, allow_blank=True, default="")
+    is_correct = serializers.BooleanField(default=False)
+    # True = เอารูปเดิมออก
+    remove_image = serializers.BooleanField(default=False)
+
+
+class PairRowSerializer(serializers.Serializer):
+    """คู่ 1 แถวของข้อจับคู่ (หรือตัวหลอก) — รูปฝั่งซ้ายแนบเป็นไฟล์ pair_image_<ลำดับ>"""
+
+    id = serializers.IntegerField(required=False)
+    left_text = serializers.CharField(max_length=500, allow_blank=True, default="")
+    left_image_alt = serializers.CharField(max_length=300, allow_blank=True, default="")
+    right_text = serializers.CharField(max_length=500)
+    is_distractor = serializers.BooleanField(default=False)
+    remove_image = serializers.BooleanField(default=False)
+
+
+class QuestionWriteSerializer(serializers.Serializer):
+    """
+    เพิ่มคำถาม / บันทึกทั้งข้อ — ต้องส่ง context={"question_type": ...} ตอนบันทึกข้อเดิม
+    (ชนิดเปลี่ยนไม่ได้ — ช่อง question_type ที่ส่งมาตอนบันทึกข้อเดิมถูกข้าม)
+    - mcq: choices (บังคับ) ; true_false: answer (บังคับ — true = ข้อความเป็นจริง) ; matching: pairs (บังคับ)
+    - points ≥ 0 ทศนิยม 2 ตำแหน่ง (0 = ไม่คิดคะแนน — คฏ2) ; ไม่ส่งตอนเพิ่ม = 1 ; ไม่ส่งตอนบันทึก = คงเดิม
+    """
+
+    question_type = serializers.ChoiceField(choices=CREATABLE_QUESTION_TYPES, required=False)
+    text = serializers.CharField(max_length=QUESTION_TEXT_MAX)
+    points = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=Decimal("0"), required=False
+    )
+    choices = ChoiceRowSerializer(many=True, required=False, max_length=ROWS_MAX)
+    pairs = PairRowSerializer(many=True, required=False, max_length=ROWS_MAX)
+    answer = serializers.BooleanField(required=False)
+
+    def validate(self, attrs: dict) -> dict:
+        question_type = self.context.get("question_type") or attrs.get("question_type")
+        if question_type is None:
+            raise serializers.ValidationError(
+                {"question_type": [serializers.ErrorDetail("Required.", code="required")]}
+            )
+        attrs["question_type"] = question_type
+        needed = {
+            Question.Type.MCQ: "choices",
+            Question.Type.TRUE_FALSE: "answer",
+            Question.Type.MATCHING: "pairs",
+        }[question_type]
+        if needed not in attrs:
+            raise serializers.ValidationError(
+                {needed: [serializers.ErrorDetail("Required.", code="required")]}
+            )
+        return attrs
+
+
+class MediaWriteSerializer(serializers.Serializer):
+    """
+    เพิ่มสื่อใต้โจทย์: file (multipart — รูป / วิดีโอ) หรือ url (ลิงก์ YouTube) อย่างใดอย่างหนึ่ง
+    alt_text = คำอธิบายสำหรับโปรแกรมอ่านหน้าจอ (ไม่บังคับ)
+    """
+
+    file = serializers.FileField(required=False)
+    url = serializers.CharField(max_length=500, required=False)
+    alt_text = serializers.CharField(max_length=300, allow_blank=True, default="")
+
+    def validate(self, attrs: dict) -> dict:
+        if ("file" in attrs) == ("url" in attrs):
+            raise serializers.ValidationError(
+                {"file": [serializers.ErrorDetail("Send a file or a url.", code="required")]}
+            )
+        return attrs
+
+
+class MediaUpdateSerializer(serializers.Serializer):
+    """แก้คำอธิบายสื่อ"""
+
+    alt_text = serializers.CharField(max_length=300, allow_blank=True)
+
+
+class MoveSerializer(serializers.Serializer):
+    """ทิศทางการเลื่อน ↑ ↓"""
+
+    direction = serializers.ChoiceField(choices=["up", "down"])

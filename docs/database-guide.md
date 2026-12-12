@@ -130,7 +130,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 #### `Question`
 - **หน้าที่**: คำถาม 1 ข้อ — 5 ชนิด
 - **field ตามชนิด**:
-  - `mcq` (4 ตัวเลือก) / `true_false` → `Choice`
+  - `mcq` (2–6 ตัวเลือก ถูก 1 — คฎ2) / `true_false` → `Choice`
   - `dropdown` → `text` มีช่องว่าง `{{1}}`, `{{2}}`… + `Choice` แยกตาม `blank_no` (ถูก 1 ตัวต่อช่อง) — เฉลยไม่ปนในโจทย์ (คจ1)
   - `matching` → `MatchingPair` (+ ตัวหลอก `is_distractor`)
   - ทุกชนิดมีไฟล์ประกอบโจทย์ได้ข้อละ ≤ 3 → `QuestionMedia` (v2.12)

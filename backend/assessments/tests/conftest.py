@@ -57,3 +57,46 @@ def make_attempt(quiz: Quiz, learner: User, number: int = 1, **fields) -> QuizAt
     return QuizAttempt.objects.create(
         quiz=quiz, student=learner, attempt_number=number, started_at=timezone.now(), **fields
     )
+
+
+def questions_url(target: Course, action: str = "") -> str:
+    """ที่อยู่คำถามของวิชา (+ ส่วนต่อท้าย เช่น "9/move/")"""
+    return f"/api/v1/courses/{target.pk}/questions/{action}"
+
+
+def media_url(target: Course, action: str = "") -> str:
+    """ที่อยู่สื่อประกอบโจทย์ของวิชา"""
+    return f"/api/v1/courses/{target.pk}/media/{action}"
+
+
+def mcq_payload(**overrides) -> dict:
+    """ข้อมูลข้อปรนัย 4 ตัวเลือกที่ถูกต้อง (ตัวที่ 2 ถูก)"""
+    payload = {
+        "question_type": "mcq",
+        "text": "`print(3 + 4)` พิมพ์อะไร",
+        "points": "2",
+        "choices": [
+            {"text": "34"},
+            {"text": "7", "is_correct": True},
+            {"text": "3 + 4"},
+            {"text": "error"},
+        ],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def matching_payload(**overrides) -> dict:
+    """ข้อจับคู่ 3 คู่ + ตัวหลอก 1 ตัว"""
+    payload = {
+        "question_type": "matching",
+        "text": "จับคู่ค่ากับชนิดข้อมูล",
+        "pairs": [
+            {"left_text": "5", "right_text": "int"},
+            {"left_text": "'5'", "right_text": "str"},
+            {"left_text": "5.0", "right_text": "float"},
+            {"right_text": "list", "is_distractor": True},
+        ],
+    }
+    payload.update(overrides)
+    return payload
