@@ -15,6 +15,7 @@ from academics.models import Course
 from academics.tests.conftest import (  # noqa: F401 — fixture ที่ pytest ค้นหาจากชื่อ
     admin,
     course,
+    enroll,
     make_course,
     other_teacher,
     student,
@@ -33,6 +34,15 @@ def admin_client(admin: User) -> APIClient:  # noqa: F811 — ชื่อพา
 @pytest.fixture
 def teacher_client(teacher: User) -> APIClient:  # noqa: F811 — ชื่อพารามิเตอร์ = fixture
     return client_for(teacher)
+
+
+@pytest.fixture
+def open_course(course: Course, student: User) -> Course:  # noqa: F811 — ชื่อพารามิเตอร์ = fixture
+    """วิชาที่เผยแพร่แล้ว + student กำลังเรียน (test ฝั่งผู้เรียน ขั้น 5.4)"""
+    course.is_published = True
+    course.save()
+    enroll(course, student)
+    return course
 
 
 @pytest.fixture

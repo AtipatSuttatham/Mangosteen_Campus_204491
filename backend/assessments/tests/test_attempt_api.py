@@ -24,15 +24,6 @@ pytestmark = pytest.mark.django_db
 # ---------- ตัวช่วย ----------
 
 
-@pytest.fixture
-def open_course(course: Course, student: User) -> Course:
-    """วิชาที่เผยแพร่แล้ว + student กำลังเรียน"""
-    course.is_published = True
-    course.save()
-    enroll(course, student)
-    return course
-
-
 def add_mcq(quiz: Quiz, points: str = "2") -> Question:
     """ข้อปรนัย 3 ตัวเลือก (ตัวที่ 2 ถูก)"""
     question = make_question(quiz, points=points, text="`print(3 + 4)` พิมพ์อะไร")

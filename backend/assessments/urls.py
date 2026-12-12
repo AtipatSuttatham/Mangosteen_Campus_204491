@@ -14,7 +14,7 @@ from assessments.question_views import (
     QuestionDetailView,
     QuestionMoveView,
 )
-from assessments.student_views import AnswerView, AttemptDetailView, AttemptStartView
+from assessments.student_views import AnswerView, AttemptDetailView, AttemptStartView, SubmitView
 from assessments.views import QuizActionView, QuizDetailView, QuizListView
 
 urlpatterns = [
@@ -61,6 +61,7 @@ urlpatterns = [
         name="attempt-start",
     ),
     path("<int:pk>/attempts/<int:attempt_id>/", AttemptDetailView.as_view(), name="attempt-detail"),
+    path("<int:pk>/attempts/<int:attempt_id>/submit/", SubmitView.as_view(), name="attempt-submit"),
     path(
         "<int:pk>/attempts/<int:attempt_id>/answers/<int:question_id>/",
         AnswerView.as_view(),
