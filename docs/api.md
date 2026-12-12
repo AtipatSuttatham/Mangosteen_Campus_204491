@@ -150,6 +150,12 @@ raise ApiError("quiz_time_over", status_code=409)
 | `quiz_image_type_not_allowed` | 400 | แบบทดสอบ: รูปตัวเลือก / ฝั่งซ้ายไม่ใช่รูป JPG / PNG / WebP / GIF (§11.5) | 5 |
 | `quiz_media_type_not_allowed` | 400 | แบบทดสอบ: สื่อใต้โจทย์ไม่ใช่รูปหรือวิดีโอ MP4 / WebM (§11.6) | 5 |
 | `quiz_media_limit` | 409 | แบบทดสอบ: สื่อใต้โจทย์เกิน 3 ชิ้นต่อข้อ (§11.6) | 5 |
+| `quiz_not_open` | 409 | ผู้เรียน: เริ่มทำก่อนเวลาเปิด (§12.2) | 5 |
+| `quiz_closed` | 409 | ผู้เรียน: เริ่มทำหลังเวลาปิด / วิชาปิดแล้ว (§12.2) | 5 |
+| `quiz_no_attempts_left` | 409 | ผู้เรียน: ทำครบจำนวนครั้งแล้ว (§12.2) | 5 |
+| `quiz_empty` | 409 | ผู้เรียน: แบบทดสอบไม่มีคำถาม (ผู้สอนลบจนหมดหลังเผยแพร่) (§12.2) | 5 |
+| `quiz_time_over` | 409 | ผู้เรียน: บันทึกคำตอบหลังหมดเวลา — การทำถูกปิดเป็น `auto_submitted` แล้ว (§12.3) | 5 |
+| `quiz_attempt_submitted` | 409 | ผู้เรียน: บันทึกคำตอบในการทำที่ส่งเองไปแล้ว (§12.3) | 5 |
 
 > token ใช้ไม่ได้ทุกแบบ (หมดอายุ / ลายเซ็นผิด / ถูกยกเลิก / บัญชีถูกระงับระหว่างใช้งาน / ออกก่อนเปลี่ยนรหัสผ่าน) ตอบ `authentication_failed` (401) รหัสเดียว — รหัสย่อยของ Simple JWT (`token_not_valid`, `user_inactive` ฯลฯ) ถูกรวมใน `api_exception_handler`
 
@@ -553,3 +559,41 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - ลิงก์ YouTube เก็บเป็นลิงก์มาตรฐาน `https://www.youtube.com/watch?v=<รหัส>` (แบบเนื้อหา §10) ; เปลี่ยนไฟล์ / ลิงก์ = ลบแล้วเพิ่มใหม่
 - `media` = `{id, media_type, order, file_link, file_name, file_size, mime_type, external_url, youtube_id, alt_text}`
 - ทุกที่อยู่ใน §11.4–11.6: ผู้ดูแลระบบ 403 `quiz_read_only` ; มีผู้เรียนทำแล้ว 409 `quiz_locked`
+
+## 12. แบบทดสอบ — ผู้เรียน (ก้อน 5 — UC-16)
+
+อ้างอิง: `docs/decisions/block-5.md` (การทำแบบทดสอบ / เวลา / คฒ1) ; โค้ด: `assessments/student_views.py` → `access.py` → `attempt_services.py` ; ตัวแปลงข้อมูล `student_serializers.py`
+
+**ขั้น 5.4 ก** (ข้อนี้) = รายการ / ก่อนเริ่ม / เริ่มทำ / ดูการทำ / บันทึกคำตอบ / ปิดเมื่อหมดเวลา — **ขั้น 5.4 ข** เพิ่มส่ง + ตรวจคะแนน + ผล
+
+### 12.1 สิทธิ์และกติการ่วม
+
+- ผู้เรียนต้อง **กำลังเรียน** ในวิชาที่ **เผยแพร่แล้ว** (ตัวเดียวกับหน้าบทเรียน §10) — ไม่ผ่าน / การทำของคนอื่น → 404
+- เห็นแบบทดสอบที่ **เผยแพร่อยู่** หรือ **เคยทำแล้ว** (ผู้สอนยกเลิกเผยแพร่ภายหลัง → คนที่ทำค้างอยู่ทำต่อ / ส่งได้, คนใหม่เริ่มไม่ได้ — ไม่ให้เสียงานกลางคัน)
+- วิชาที่ปิดแล้ว: ดูได้ เริ่มทำใหม่ไม่ได้ (`quiz_closed`)
+- **เวลามาจากเซิร์ฟเวอร์เท่านั้น** ; การทำที่เลย `due_at` ถูกปิดเป็น `auto_submitted` (เวลาส่ง = `due_at`) **ตอนมีคำขอที่แตะการทำนั้น** (รายการ / ก่อนเริ่ม / เริ่มทำ / ดูการทำ / บันทึกคำตอบ) — ไม่มีงานเบื้องหลัง (CLAUDE.md "ข้อควรระวัง" ข้อ 1)
+- **ข้อมูลฉบับผู้เรียนไม่มีเฉลยเด็ดขาด** — ไม่มี `is_correct`, `right_text`, `is_distractor` ; ลิงก์ไฟล์สื่อมีเฉพาะในการทำที่เริ่มแล้ว
+
+### 12.2 ที่อยู่ (ขึ้นต้นด้วย `/api/v1/courses/{id}/`)
+
+| ที่อยู่ | ส่ง | ได้ | error |
+|---|---|---|---|
+| `GET quizzes/` | – | 200 `[student_quiz]` เรียงตามที่สร้าง — **ที่อยู่เดียวกับผู้สอน** (§11) ผู้เรียนได้ฉบับนี้ | 404 |
+| `GET quizzes/{quiz_id}/` | – | 200 `student_quiz` + `attempts: [attempt_summary]` (ครั้งล่าสุดก่อน) — ไม่มีโจทย์ | 404 |
+| `POST quizzes/{quiz_id}/attempts/` | – | **201** `attempt` ใหม่ / **200** การทำที่ค้างอยู่ (กันเปิด 2 แท็บ — ล็อกแถวแบบทดสอบ) | 404 / 409 `quiz_not_open` / `quiz_closed` / `quiz_no_attempts_left` / `quiz_empty` |
+| `GET attempts/{attempt_id}/` | – | 200 `attempt` | 404 |
+| `PUT attempts/{attempt_id}/answers/{question_id}/` | `{response}` | 200 `{question, response}` — เขียนทับ ; `response` ว่าง (`null` / `{}`) = ลบคำตอบ | 400 `response: invalid` / 404 / 409 `quiz_time_over` / `quiz_attempt_submitted` |
+
+### 12.3 รูปแบบข้อมูล
+
+- `student_quiz` = `{id, title, description, module, module_title, time_limit_minutes, max_attempts, available_from, available_until, show_question_results, question_count, total_points, state, attempt_count, attempts_left, best_score, in_progress_attempt}`
+  - `state` (กลุ่มในแท็บแบบทดสอบ — ขภ2): `in_progress` (มีการทำค้าง — มาก่อนเสมอ) / `available` / `not_yet_open` / `done` (ครบจำนวนครั้ง) / `closed` (เลยเวลาปิด / วิชาปิด / ยกเลิกเผยแพร่)
+  - `attempts_left` = `null` เมื่อไม่จำกัด ; `best_score` = คะแนนสูงสุดของครั้งที่ตรวจแล้ว (ครั้งที่นับ) ; `in_progress_attempt` = id การทำที่ค้าง (ปุ่ม "ทำต่อ")
+- `attempt_summary` = `{id, attempt_number, status, started_at, due_at, submitted_at, score, graded_at}` — `status` = `in_progress` / `submitted` / `auto_submitted` ; ตรวจเสร็จดูจาก `graded_at` (คฒ1)
+- `attempt` = `attempt_summary` + `{quiz: {id, title, time_limit_minutes, show_question_results}, server_now, questions, answers}`
+  - `due_at` + `server_now` → หน้าเว็บนับถอยหลังด้วยผลต่าง (นาฬิกาเครื่องผู้เรียนอาจเพี้ยน) ; `due_at = null` = ไม่มีกำหนด
+  - `due_at` = เร็วกว่าระหว่าง `started_at + time_limit_minutes` กับ `available_until` — **ล็อกตอนเริ่ม** (ผู้สอนเลื่อนเวลาปิดภายหลังไม่กระทบคนที่เริ่มแล้ว)
+  - `questions` (เฉพาะตอน `in_progress`) เรียงตามลำดับที่สุ่มไว้ตอนเริ่ม (`QuizAttempt.layout` — คงที่ตลอดการทำ) : `{id, question_type, text, points, media, choices: [{id, text, image_link, image_alt}], pairs: [{id, left_text, left_image_link, left_image_alt}], options: [ข้อความฝั่งขวา]}`
+    - ปรนัยสุ่มตัวเลือกเมื่อเปิด `shuffle_choices` ; ถูก/ผิด "ถูก" ก่อนเสมอ ; จับคู่ `pairs` = เฉพาะคู่ปกติ, `options` = ฝั่งขวาไม่ซ้ำ (คำตอบซ้ำรวมเป็นตัวเดียว + ตัวหลอก) สุ่มเสมอ (ขผ4)
+  - `answers` = `{"<question_id>": response}`
+- `response`: ปรนัย / ถูก-ผิด `{"choice": <id ตัวเลือกของข้อนี้>}` ; จับคู่ `{"pairs": {"<id คู่ปกติ>": "<ข้อความใน options>"}}` (ตอบบางคู่ได้)

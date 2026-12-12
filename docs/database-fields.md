@@ -158,7 +158,7 @@
 | `quiz` | ทำแบบทดสอบไหน |
 | `student` | ใครทำ |
 | `attempt_number` | ครั้งที่เท่าไหร่ (1, 2, 3…) |
-| `status` | `in_progress` / `submitted` / `auto_submitted` / `graded` (กำลังทำได้ครั้งละ 1 ครั้ง) |
+| `status` | `in_progress` / `submitted` / `auto_submitted` — จบแบบไหน (กำลังทำได้ครั้งละ 1 ครั้ง) ; ตรวจเสร็จหรือยังดูจาก `graded_at` (คฒ1) |
 | `started_at` | เริ่มทำเมื่อไหร่ (เซิร์ฟเวอร์บันทึก) |
 | `due_at` | ต้องส่งก่อนเวลานี้ (บันทึกตอนเริ่ม = min(started_at + เวลาจำกัด, available_until)) |
 | `submitted_at` | ส่งเมื่อไหร่ |

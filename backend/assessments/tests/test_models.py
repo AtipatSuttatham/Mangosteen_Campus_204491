@@ -272,6 +272,12 @@ def test_submitted_at_matches_status(quiz: Quiz, student: User) -> None:
         make_attempt(quiz, student, 1, submitted_at=timezone.now())
 
 
+def test_attempt_status_has_no_graded(quiz: Quiz, student: User) -> None:
+    """คฒ1: status บอกแค่ว่าจบแบบไหน — ไม่มี "graded" (ตรวจเสร็จดูจาก graded_at)"""
+    with pytest.raises(IntegrityError), transaction.atomic():
+        make_attempt(quiz, student, 1, status="graded", submitted_at=timezone.now())
+
+
 def test_quiz_with_attempts_cannot_be_deleted(quiz: Quiz, student: User) -> None:
     """มีผู้เรียนทำแล้วลบแบบทดสอบไม่ได้ (PROTECT — FK เข้าสู่คะแนน)"""
     make_attempt(quiz, student)

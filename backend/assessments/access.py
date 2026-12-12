@@ -13,10 +13,10 @@
 from rest_framework import status
 from rest_framework.exceptions import NotFound
 
-from academics.access import can_manage, ensure_not_closed, is_admin
+from academics.access import can_manage, ensure_not_closed, get_enrolled_course, is_admin
 from academics.models import Course
 from accounts.models import User
-from assessments.models import Question, QuestionMedia, Quiz
+from assessments.models import Question, QuestionMedia, Quiz, QuizAttempt
 from common.exceptions import ApiError
 
 
@@ -81,3 +81,44 @@ def get_media(course: Course, media_id: int) -> QuestionMedia:
     if media is None:
         raise NotFound()
     return media
+
+
+# ---------- ผู้เรียน (ขั้น 5.4) ----------
+
+
+def get_course_for_student(user: User, course_id: int) -> Course:
+    """
+    วิชาที่ผู้เรียนเข้าถึงแบบทดสอบได้: กำลังเรียน + วิชาเผยแพร่แล้ว (วิชาที่ปิดแล้วดูผลย้อนหลังได้ —
+    เริ่มทำใหม่ไม่ได้ ตรวจใน attempt_services) ; ไม่ผ่าน → 404 (ตัวเดียวกับหน้าบทเรียน ก้อน 4)
+    """
+    return get_enrolled_course(user, course_id)
+
+
+def get_student_quiz(course: Course, student: User, quiz_id: int, *, lock: bool = False) -> Quiz:
+    """
+    แบบทดสอบที่ผู้เรียนเห็น: เผยแพร่อยู่ หรือเคยทำแล้ว (ผู้สอนยกเลิกเผยแพร่ภายหลัง — ทำต่อ / ดูผลได้)
+    ไม่ผ่าน → 404 ; lock=True ล็อกแถวแบบทดสอบ (เริ่มทำ — แถวเดียวกับที่ผู้สอนล็อกตอนแก้)
+    """
+    quizzes = Quiz.objects.all()
+    if lock:
+        quizzes = quizzes.select_for_update()
+    quiz = quizzes.filter(pk=quiz_id, course=course).first()
+    if quiz is None or not (quiz.is_published or quiz.attempts.filter(student=student).exists()):
+        raise NotFound()
+    return quiz
+
+
+def get_my_attempt(
+    course: Course, student: User, attempt_id: int, *, lock: bool = False
+) -> QuizAttempt:
+    """
+    การทำของผู้เรียนคนนี้ในวิชานี้ ; ของคนอื่น / วิชาอื่น → 404
+    lock=True ล็อกแถวการทำ (บันทึกคำตอบ / ส่ง — กันสองอย่างนี้สวนกัน)
+    """
+    attempts = QuizAttempt.objects.select_related("quiz")
+    if lock:
+        attempts = attempts.select_for_update(of=("self",))
+    attempt = attempts.filter(pk=attempt_id, student=student, quiz__course=course).first()
+    if attempt is None:
+        raise NotFound()
+    return attempt

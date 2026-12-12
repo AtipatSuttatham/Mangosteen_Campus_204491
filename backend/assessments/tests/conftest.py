@@ -1,5 +1,5 @@
 """
-ของใช้ร่วมของ test API แบบทดสอบ (ขั้น 5.3)
+ของใช้ร่วมของ test API แบบทดสอบ (ขั้น 5.3 ผู้สอน + 5.4 ผู้เรียน)
 ใช้ผู้ใช้สมมติ / ตัวสร้างวิชาชุดเดียวกับ test API รายวิชา (academics/tests/conftest.py) และตัวสร้างเครื่อง
 ที่ส่ง JSON ของ content/tests/conftest.py ; ข้อมูลทั้งหมดเป็นข้อมูลสมมติ (@example.com)
 (test_models.py / test_admin.py มี fixture ชื่อซ้ำของตัวเอง — pytest ใช้ของในไฟล์นั้นก่อน)
@@ -33,6 +33,11 @@ def admin_client(admin: User) -> APIClient:  # noqa: F811 — ชื่อพา
 @pytest.fixture
 def teacher_client(teacher: User) -> APIClient:  # noqa: F811 — ชื่อพารามิเตอร์ = fixture
     return client_for(teacher)
+
+
+@pytest.fixture
+def student_client(student: User) -> APIClient:  # noqa: F811 — ชื่อพารามิเตอร์ = fixture
+    return client_for(student)
 
 
 def quizzes_url(target: Course, action: str = "") -> str:

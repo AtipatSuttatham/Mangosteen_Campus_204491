@@ -1,0 +1,166 @@
+"""
+ตัวแปลงข้อมูลฉบับผู้เรียน (ขั้น 5.4) — อ้างอิง docs/api.md §12 และ docs/decisions/block-5.md (ขถ1)
+
+**กติกาสำคัญ: ฉบับนี้ไม่มีเฉลยเด็ดขาด** — ไม่มี is_correct ของตัวเลือก, ไม่บอกว่าคู่ไหนเป็นตัวหลอก,
+ไม่มีฝั่งขวาที่ถูกของแต่ละคู่ (ฝั่งขวาส่งเป็นรายการไม่ซ้ำแยกต่างหาก) — กันผู้เรียนเปิดดูข้อมูลดิบในเบราว์เซอร์
+ลิงก์ไฟล์สื่อมีเฉพาะในการทำที่เริ่มแล้ว (block-5.md: ผู้เรียนได้ลิงก์ไฟล์หลังเริ่มทำเท่านั้น)
+
+- StudentQuizSerializer: แบบทดสอบ 1 ชุดในแท็บแบบทดสอบ / หน้าก่อนเริ่ม (+ สถานะของฉัน) — ไม่มีโจทย์
+- AttemptSummarySerializer: การทำ 1 ครั้งแบบย่อ (ประวัติการทำในหน้าก่อนเริ่ม)
+- attempt_payload(): การทำ 1 ครั้งพร้อมโจทย์ตามลำดับที่สุ่มไว้ + คำตอบที่บันทึกแล้ว
+"""
+
+from typing import Any
+
+from django.utils import timezone
+from rest_framework import serializers
+
+from assessments.attempt_services import attempts_left
+from assessments.models import Question, Quiz, QuizAttempt
+from assessments.serializers import QuestionMediaSerializer, file_link
+
+
+class AttemptSummarySerializer(serializers.ModelSerializer):
+    """การทำ 1 ครั้งแบบย่อ — score = null จนกว่าตรวจเสร็จ (คฒ1: ดูว่าตรวจแล้วจาก graded_at)"""
+
+    class Meta:
+        model = QuizAttempt
+        fields = [
+            "id",
+            "attempt_number",
+            "status",
+            "started_at",
+            "due_at",
+            "submitted_at",
+            "score",
+            "graded_at",
+        ]
+
+
+class StudentQuizSerializer(serializers.ModelSerializer):
+    """
+    แบบทดสอบ 1 ชุดฉบับผู้เรียน — ต้องได้ queryset จาก attempt_services.visible_quizzes()
+    และเรียก annotate_mine() แล้ว (สถานะ / จำนวนครั้ง / คะแนนที่นับของผู้เรียนคนนี้)
+    """
+
+    module = serializers.IntegerField(source="module_id", read_only=True)
+    module_title = serializers.CharField(source="module.title", read_only=True, default=None)
+    question_count = serializers.IntegerField(read_only=True)
+    total_points = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    # กลุ่มในแท็บแบบทดสอบ: available / in_progress / not_yet_open / done / closed
+    state = serializers.CharField(source="my_state", read_only=True)
+    attempt_count = serializers.IntegerField(source="my_attempt_count", read_only=True)
+    attempts_left = serializers.SerializerMethodField()
+    # คะแนนที่นับ = ครั้งที่ได้สูงสุด ; ยังไม่มีครั้งที่ตรวจแล้ว = null
+    best_score = serializers.DecimalField(
+        source="my_best_score", max_digits=8, decimal_places=2, read_only=True
+    )
+    # การทำที่ค้างอยู่ (ปุ่ม "ทำต่อ") ; ไม่มี = null
+    in_progress_attempt = serializers.IntegerField(source="my_in_progress", read_only=True)
+
+    class Meta:
+        model = Quiz
+        fields = [
+            "id",
+            "title",
+            "description",
+            "module",
+            "module_title",
+            "time_limit_minutes",
+            "max_attempts",
+            "available_from",
+            "available_until",
+            "show_question_results",
+            "question_count",
+            "total_points",
+            "state",
+            "attempt_count",
+            "attempts_left",
+            "best_score",
+            "in_progress_attempt",
+        ]
+
+    def get_attempts_left(self, quiz: Quiz) -> int | None:
+        return attempts_left(quiz)
+
+
+def question_payload(question: Question, layout: dict[str, Any]) -> dict[str, Any]:
+    """คำถาม 1 ข้อฉบับผู้เรียน — ตัวเลือก / ฝั่งขวาเรียงตามที่สุ่มไว้ ; ไม่มีเฉลย"""
+    key = str(question.pk)
+    data: dict[str, Any] = {
+        "id": question.pk,
+        "question_type": question.question_type,
+        "text": question.text,
+        "points": f"{question.points:.2f}",
+        "media": QuestionMediaSerializer(question.media.all(), many=True).data,
+        "choices": [],
+        "pairs": [],
+        "options": [],
+    }
+    if question.question_type == Question.Type.MATCHING:
+        # เฉพาะคู่ปกติ (ตัวหลอกไม่มีฝั่งซ้าย) — ฝั่งขวาที่ถูกไม่ส่ง
+        data["pairs"] = [
+            {
+                "id": pair.pk,
+                "left_text": pair.left_text,
+                "left_image_link": file_link(pair.left_image_url),
+                "left_image_alt": pair.left_image_alt,
+            }
+            for pair in question.pairs.all()
+            if not pair.is_distractor
+        ]
+        data["options"] = layout.get("right", {}).get(key, [])
+    else:
+        by_id = {choice.pk: choice for choice in question.choices.all()}
+        data["choices"] = [
+            {
+                "id": by_id[choice_id].pk,
+                "text": by_id[choice_id].text,
+                "image_link": file_link(by_id[choice_id].image_url),
+                "image_alt": by_id[choice_id].image_alt,
+            }
+            for choice_id in layout.get("choices", {}).get(key, [])
+            if choice_id in by_id
+        ]
+    return data
+
+
+def attempt_payload(attempt: QuizAttempt) -> dict[str, Any]:
+    """
+    การทำ 1 ครั้ง: ข้อมูลเวลา (server_now ให้หน้าเว็บนับถอยหลังตามนาฬิกาเซิร์ฟเวอร์) +
+    ระหว่างทำ = โจทย์ตามลำดับที่สุ่มไว้ + คำตอบที่บันทึกแล้ว (answers: {รหัสข้อ: response})
+    ส่งแล้ว = ข้อมูลย่อ (ผลรายข้อเพิ่มในขั้น 5.4 ข)
+    """
+    quiz = attempt.quiz
+    data: dict[str, Any] = {
+        **AttemptSummarySerializer(attempt).data,
+        "quiz": {
+            "id": quiz.pk,
+            "title": quiz.title,
+            "time_limit_minutes": quiz.time_limit_minutes,
+            "show_question_results": quiz.show_question_results,
+        },
+        "server_now": serializers.DateTimeField().to_representation(timezone.now()),
+        "questions": [],
+        "answers": {},
+    }
+    if attempt.status != QuizAttempt.Status.IN_PROGRESS:
+        return data
+    order = attempt.layout.get("questions", [])
+    questions = {
+        question.pk: question
+        for question in Question.objects.filter(pk__in=order).prefetch_related(
+            "media", "choices", "pairs"
+        )
+    }
+    data["questions"] = [
+        question_payload(questions[qid], attempt.layout) for qid in order if qid in questions
+    ]
+    data["answers"] = {str(answer.question_id): answer.response for answer in attempt.answers.all()}
+    return data
+
+
+class AnswerWriteSerializer(serializers.Serializer):
+    """บันทึกคำตอบ 1 ข้อ — response ว่าง (null / {}) = ลบคำตอบ ; รูปแบบตรวจใน attempt_services"""
+
+    response = serializers.JSONField(allow_null=True)
