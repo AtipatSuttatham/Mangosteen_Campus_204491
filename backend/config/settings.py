@@ -66,6 +66,8 @@ INSTALLED_APPS = [
     "enrollment",
     # app ของโปรเจกต์: หน่วยการเรียน Module + เนื้อหา Content (ก้อน 4)
     "content",
+    # app ของโปรเจกต์: แบบทดสอบ Quiz / คำถาม / การทำ / คำตอบ (ก้อน 5)
+    "assessments",
 ]
 
 # ใช้ตารางผู้ใช้ของเราเอง (accounts.User) แทนตารางผู้ใช้สำเร็จรูปของ Django

@@ -3,7 +3,7 @@
 > ประกอบกับ [`database.md`](./database.md) — แยก diagram ตามกลุ่มเดียวกับรายงานภาพที่ 4.1–4.6
 > GitHub render Mermaid ในไฟล์ `.md` ได้โดยตรง
 
-## ภาพรวมความสัมพันธ์หลัก (20 ตาราง)
+## ภาพรวมความสัมพันธ์หลัก (21 ตาราง — `QuestionMedia` อยู่ในกลุ่มแบบทดสอบ)
 
 ```mermaid
 erDiagram
@@ -13,13 +13,13 @@ erDiagram
     COURSE      ||--o{ MODULE            : "มี"
     MODULE      ||--o{ CONTENT           : "มี"
     COURSE      ||--o{ QUIZ              : ""
-    MODULE      |o--o{ QUIZ              : "แบบทดสอบท้ายบท (ไม่บังคับ)"
+    MODULE      |o--o{ QUIZ              : "แสดงท้ายบท (ไม่บังคับ)"
     COURSE      ||--o{ ASSIGNMENT        : ""
     MODULE      |o--o{ ASSIGNMENT        : "(ไม่บังคับ)"
     COURSE      ||--o{ GRADING_CATEGORY  : ""
     COURSE      ||--o{ GRADE_ITEM        : ""
     COURSE      ||--o{ ANNOUNCEMENT      : ""
-    QUIZ        ||--o| GRADE_ITEM        : "auto-create (is_graded)"
+    QUIZ        ||--o| GRADE_ITEM        : "auto-create (is_graded — ก้อน 7)"
     ASSIGNMENT  ||--o| GRADE_ITEM        : "auto-create (is_graded)"
     GRADING_CATEGORY ||--o{ GRADE_ITEM   : "จัดหมวด"
     GRADE_ITEM  ||--o{ SCORE             : ""
@@ -115,36 +115,56 @@ erDiagram
 
 ## 3. กลุ่มแบบทดสอบ
 
+> `grading_category_id` / `is_graded` เพิ่มในก้อน 7 (ขด1) ; `QUESTION_MEDIA` เป็นตารางใหม่ (v2.12)
+
 ```mermaid
 erDiagram
     QUIZ {
         bigint   id PK
         bigint   course_id FK
-        bigint   module_id FK "nullable"
-        bigint   grading_category_id FK "nullable"
+        bigint   module_id FK "nullable = ไม่แสดงท้ายบท"
+        bigint   grading_category_id FK "nullable (ก้อน 7)"
         string   title
         text     description
-        bool     is_graded "default true"
+        bool     is_graded "default true (ก้อน 7)"
         int      time_limit_minutes "nullable = ไม่จับเวลา"
         int      max_attempts "1=ครั้งเดียว, >1=เก็บสูงสุด, null=ไม่จำกัด"
         datetime available_from "nullable"
         datetime available_until "nullable"
+        bool     shuffle_questions
+        bool     shuffle_choices
+        bool     show_question_results
         bool     is_published
+        datetime published_at "nullable = ไม่เคยเผยแพร่"
         bigint   created_by FK "nullable"
     }
     QUESTION {
         bigint   id PK
         bigint   quiz_id FK
         string   question_type "mcq|true_false|matching|dropdown|short_answer"
-        text     text "dropdown ใช้ [1], [2]"
+        text     text "dropdown ใช้ {{1}}, {{2}}"
         int      order
-        decimal  points
+        decimal  points "> 0"
+    }
+    QUESTION_MEDIA {
+        bigint   id PK
+        bigint   question_id FK
+        string   media_type "image|video|youtube"
+        int      order
+        string   file_url "blank = youtube"
+        string   file_name
+        bigint   file_size "nullable"
+        string   mime_type
+        string   external_url "youtube"
+        string   alt_text
     }
     CHOICE {
         bigint   id PK
         bigint   question_id FK
         int      blank_no "nullable (dropdown)"
-        string   text
+        string   text "blank ได้ถ้ามีรูป"
+        string   image_url "blank"
+        string   image_alt
         bool     is_correct
         int      order
     }
@@ -152,7 +172,10 @@ erDiagram
         bigint   id PK
         bigint   question_id FK
         string   left_text
+        string   left_image_url "blank"
+        string   left_image_alt
         string   right_text
+        bool     is_distractor
         int      order
     }
     QUIZ_ATTEMPT {
@@ -167,23 +190,25 @@ erDiagram
         decimal  score "nullable"
         datetime graded_at "nullable"
         bigint   graded_by FK "nullable"
+        jsonb    layout "ลำดับที่สุ่มไว้"
     }
     ANSWER {
         bigint   id PK
         bigint   attempt_id FK
-        bigint   question_id FK
+        bigint   question_id FK "PROTECT"
         jsonb    response
         bool     is_correct "nullable"
         decimal  points_awarded "nullable"
         text     feedback
     }
 
-    QUIZ         ||--o{ QUESTION      : ""
-    QUESTION     ||--o{ CHOICE        : "mcq/true_false/dropdown"
-    QUESTION     ||--o{ MATCHING_PAIR : "matching"
-    QUIZ         ||--o{ QUIZ_ATTEMPT  : ""
-    QUIZ_ATTEMPT ||--o{ ANSWER        : ""
-    QUESTION     ||--o{ ANSWER        : ""
+    QUIZ         ||--o{ QUESTION       : ""
+    QUESTION     ||--o{ QUESTION_MEDIA : "ข้อละ ≤ 3"
+    QUESTION     ||--o{ CHOICE         : "mcq/true_false/dropdown"
+    QUESTION     ||--o{ MATCHING_PAIR  : "matching (+ ตัวหลอก)"
+    QUIZ         ||--o{ QUIZ_ATTEMPT   : ""
+    QUIZ_ATTEMPT ||--o{ ANSWER         : ""
+    QUESTION     ||--o{ ANSWER         : ""
 ```
 
 ## 4. กลุ่มงานที่มอบหมาย
