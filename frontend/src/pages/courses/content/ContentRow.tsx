@@ -2,7 +2,7 @@
  * แถวเนื้อหา 1 ชิ้นในหน่วยที่เปิดอยู่ (ตาม board "แท็บเนื้อหา (ผู้สอน)" — ขั้น 4.5)
  *
  *   จอใหญ่:  [ไอคอน] สไลด์: while และ for loop        [ยังไม่เผยแพร่]  ↑ ↓ │ แก้ไข เผยแพร่ ลบ
- *                   PDF  2.1 MB  ปิดการดาวน์โหลด
+ *                   PDF  2.1 MB  ปิดการดาวน์โหลด  ซ่อนหัวข้อ
  *   มือถือ:  ไอคอน + ชื่อ + รายละเอียด แล้วปุ่มขึ้นบรรทัดใหม่ (ตาม board มือถือ)
  *
  * - ไอคอนชนิด + คำกำกับชนิดเสมอ (แยกชนิดได้โดยไม่พึ่งรูปอย่างเดียว)
@@ -61,7 +61,8 @@ export function ContentRow({
   const { t } = useTranslation()
   const previewId = useId()
   const draft = !content.is_published
-  const meta = contentMeta(content, t)
+  // ซ่อนหัวข้อจากผู้เรียน → บอกต่อท้ายรายละเอียด แบบเดียวกับ "ปิดการดาวน์โหลด" (ซ่อนหัวข้อ — block-4.md)
+  const meta = [...contentMeta(content, t), ...(content.show_title ? [] : [t('content.titleHidden')])]
   // ผู้เรียนยังไม่เห็นรายการนี้ (ตัวรายการ / หน่วย / รายวิชายังไม่เผยแพร่)
   const hiddenFromStudents = draft || parentHidden
 

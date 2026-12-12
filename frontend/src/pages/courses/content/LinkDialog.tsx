@@ -7,6 +7,7 @@
  *   │             ▶ วิดีโอจาก YouTube · ผู้เรียนดูได้ในหน้าบทเรียนเลย │
  *   │ ชื่อหัวข้อ (ไม่บังคับ) [______________________]    │
  *   │ เว้นว่างได้ ระบบตั้งชื่อเป็น …                       │
+ *   │ (สวิตช์) แสดงหัวข้อให้ผู้เรียนเห็น                   │  ← ซ่อนหัวข้อ (block-4.md)
  *   │ ⓘ ลิงก์ YouTube เล่นในหน้า … เนื้อหาใหม่ยังไม่เผยแพร่ │
  *   │                          [ยกเลิก] [เพิ่มลิงก์]     │
  *   └─────────────────────────────────────────────────┘
@@ -28,7 +29,7 @@ import { refreshModules } from '../courseCache'
 import { InfoIcon } from '../icons'
 import { useCoursePage } from '../useCoursePage'
 import { youtubeVideoId } from './contentLabels'
-import { DialogNote, FormError } from './contentForm'
+import { DialogNote, FormError, ShowTitleSwitch } from './contentForm'
 
 type LinkDialogProps = {
   /** หน่วยที่กดปุ่ม "เพิ่มลิงก์" */
@@ -59,6 +60,7 @@ export function LinkDialog({ module, number, onClose, onSaved }: LinkDialogProps
   const titleId = useId()
   const firstFieldRef = useRef<HTMLInputElement | null>(null)
   const [formError, setFormError] = useState<string>()
+  const [showTitle, setShowTitle] = useState(true)
 
   const {
     register,
@@ -77,6 +79,7 @@ export function LinkDialog({ module, number, onClose, onSaved }: LinkDialogProps
       const saved = await createLinkContent(course.id, module.id, {
         url: values.url.trim(),
         ...(title ? { title } : {}),
+        show_title: showTitle,
       })
       await refreshModules(queryClient, course.id)
       onSaved(saved)
@@ -148,6 +151,7 @@ export function LinkDialog({ module, number, onClose, onSaved }: LinkDialogProps
             hint={t('content.linkTitleHint')}
             {...register('title')}
           />
+          <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
           <DialogNote icon={<InfoIcon />}>{t('content.linkNote')}</DialogNote>
           <FormError message={formError} />
         </DialogBody>

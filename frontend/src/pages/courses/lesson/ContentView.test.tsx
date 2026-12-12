@@ -68,6 +68,14 @@ describe('หน้าตาแต่ละชนิด', () => {
     expect(screen.getByText('score = 72')).toBeInTheDocument()
   })
 
+  it('ผู้สอนซ่อนหัวข้อ: หัวข้อยังเป็น h4 ให้โปรแกรมอ่านหน้าจอ แต่ซ่อนจากสายตา (sr-only — ซ่อนหัวข้อ)', () => {
+    renderView(item({ body: 'เนื้อความ', show_title: false }))
+
+    const heading = screen.getByRole('heading', { level: 4, name: 'บทเรียนทดลอง' })
+    expect(heading).toHaveClass('sr-only')
+    expect(screen.getByText('เนื้อความ')).toBeVisible()
+  })
+
   it('วิดีโอ YouTube: เล่นในหน้าผ่าน youtube-nocookie + ปุ่มขยาย / ย่อบอกชื่อเนื้อหา', async () => {
     const user = renderView(
       item({

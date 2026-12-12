@@ -89,7 +89,8 @@ describe('บทเรียนของผู้เรียน', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { level: 2, name: 'บทเรียน' })).toBeInTheDocument()
-    expect(screen.getByText('2 หน่วย')).toBeInTheDocument()
+    // ผู้เรียนเห็นจำนวนเป็น "บท" (ผู้สอนยังเห็น "หน่วย" — ดู ContentTab.test.tsx)
+    expect(screen.getByText('2 บท')).toBeInTheDocument()
     const first = moduleButton(/ก้าวแรกกับ Python/)
     expect(first).toHaveAttribute('aria-expanded', 'false')
     expect(first).toHaveTextContent('2 รายการ')

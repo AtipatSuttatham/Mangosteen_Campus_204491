@@ -5,7 +5,8 @@
  *   ┌ แก้ไขเนื้อหา                                               ✕ ┐
  *   │ หน่วยที่ 3 โครงสร้างควบคุมทิศทาง                               │
  *   │ ชนิดเนื้อหา  [เอกสาร]  ระบบตั้งจากไฟล์ เปลี่ยนภายหลังไม่ได้        │
- *   │ ชื่อหัวข้อ / คำอธิบาย (ไม่บังคับ) / อยู่ในหน่วย                   │
+ *   │ ชื่อหัวข้อ / (สวิตช์) แสดงหัวข้อให้ผู้เรียนเห็น                     │  ← ซ่อนหัวข้อ (block-4.md)
+ *   │ คำอธิบาย (ไม่บังคับ) / อยู่ในหน่วย                               │
  *   │ ไฟล์  ┌ while-for-loop.pdf  2.1 MB          [เปลี่ยนไฟล์] ┐    │  ← ลิงก์ / YouTube: ช่อง "ลิงก์" แทน
  *   │       └ ไฟล์ใหม่ต้องเป็นเอกสารเหมือนเดิม … ไฟล์เดิมจะถูกลบ ┘    │
  *   │ (สวิตช์) ให้ผู้เรียนดาวน์โหลดได้                                │  ← หรือ "ไฟล์ชนิดนี้ผู้เรียนต้องดาวน์โหลดเพื่อเปิด"
@@ -47,7 +48,14 @@ import {
 import { refreshModules } from '../courseCache'
 import { useCoursePage } from '../useCoursePage'
 import { formatFileSize } from './contentLabels'
-import { FieldHint, FormError, KindField, MarkdownTextarea, ModuleField } from './contentForm'
+import {
+  FieldHint,
+  FormError,
+  KindField,
+  MarkdownTextarea,
+  ModuleField,
+  ShowTitleSwitch,
+} from './contentForm'
 import { fileProblemMessage, uploadErrorMessage } from './contentNames'
 import { acceptFor, checkFile, type FileKind } from './fileRules'
 
@@ -113,6 +121,7 @@ export function ContentEditDialog({
    */
   const [sent, setSent] = useState(false)
   const [allowDownload, setAllowDownload] = useState(content.allow_download)
+  const [showTitle, setShowTitle] = useState(content.show_title)
   const [formError, setFormError] = useState<string>()
 
   const fileKind = fileKindOfContent(current)
@@ -168,6 +177,7 @@ export function ContentEditDialog({
     if (dirtyFields.body) changes.body = values.body
     if (dirtyFields.module) changes.module = Number(values.module)
     if (isLink && dirtyFields.url) changes.url = values.url.trim()
+    if (showTitle !== current.show_title) changes.show_title = showTitle
     if (current.can_disable_download && allowDownload !== current.allow_download) {
       changes.allow_download = allowDownload
     }
@@ -269,6 +279,7 @@ export function ContentEditDialog({
               firstFieldRef.current = element
             }}
           />
+          <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
           <MarkdownTextarea
             label={t('content.contentDescriptionLabel')}
             hint={isLink ? t('content.contentDescriptionLinkHint') : t('content.contentDescriptionFileHint')}

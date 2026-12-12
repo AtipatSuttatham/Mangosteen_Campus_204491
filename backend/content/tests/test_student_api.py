@@ -134,7 +134,23 @@ def test_response_has_no_internal_fields(student_client: APIClient, live_course:
         "external_url",
         "youtube_id",
         "allow_download",
+        "show_title",
     }
+
+
+def test_hidden_title_is_still_sent(student_client: APIClient, live_course: Course) -> None:
+    """
+    ผู้สอนซ่อนหัวข้อ (show_title=False) → ยังส่ง title มาด้วย พร้อม show_title=False
+    เพราะหน้าเว็บซ่อนแค่จากสายตา โปรแกรมอ่านหน้าจอยังอ่านหัวข้อ (ซ่อนหัวข้อ — block-4.md)
+    """
+    module = make_module(live_course, is_published=True)
+    make_text(module, "แสดง", order=0, is_published=True)
+    make_text(module, "ซ่อน", order=1, is_published=True, show_title=False)
+
+    shown, hidden = student_client.get(modules_url(live_course)).data[0]["contents"]
+
+    assert (shown["title"], shown["show_title"]) == ("แสดง", True)
+    assert (hidden["title"], hidden["show_title"]) == ("ซ่อน", False)
 
 
 def test_youtube_video_has_id(student_client: APIClient, live_course: Course) -> None:

@@ -21,6 +21,7 @@ export function makeContent(id: number, overrides: Partial<Content> = {}): Conte
     youtube_id: null,
     allow_download: true,
     can_disable_download: false,
+    show_title: true,
     created_at: '2026-11-15T03:00:00Z',
     updated_at: '2026-11-15T03:00:00Z',
     ...overrides,

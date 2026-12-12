@@ -5,7 +5,7 @@
 - ContentSerializer: เนื้อหา 1 ชิ้น (+ รหัส YouTube, ลิงก์ดูไฟล์, ลิงก์ดาวน์โหลด)
 - ModuleSerializer: หน่วย 1 หน่วย + เนื้อหาทุกชิ้นในหน่วย (ผู้สอน / ผู้ดูแลระบบเห็นทุกสถานะ)
 - StudentContentSerializer / StudentModuleSerializer: ฉบับของผู้เรียน (ขั้น 4.4) — เฉพาะที่จำเป็น,
-  ลิงก์ดาวน์โหลดตาม allow_download
+  ลิงก์ดาวน์โหลดตาม allow_download ; show_title บอกหน้าเว็บว่าซ่อนหัวข้อจากสายตาไหม
 ขาเข้า:
 - ModuleWriteSerializer: เพิ่ม / แก้หน่วย
 - TextWriteSerializer / LinkWriteSerializer: เพิ่มเนื้อหาแบบข้อความ / ลิงก์
@@ -68,6 +68,7 @@ class ContentSerializer(serializers.ModelSerializer):
             "youtube_id",
             "allow_download",
             "can_disable_download",
+            "show_title",
             "created_at",
             "updated_at",
         ]
@@ -124,6 +125,8 @@ class StudentContentSerializer(serializers.ModelSerializer):
             "external_url",
             "youtube_id",
             "allow_download",
+            # False = หน้าบทเรียนซ่อนหัวข้อจากสายตา (ยังส่ง title เพราะโปรแกรมอ่านหน้าจอยังอ่าน — ซ่อนหัวข้อ)
+            "show_title",
         ]
         read_only_fields = fields
 
@@ -164,6 +167,8 @@ class TextWriteSerializer(serializers.Serializer):
 
     title = serializers.CharField(max_length=TITLE_MAX)
     body = serializers.CharField(required=False, allow_blank=True)
+    # แสดงหัวข้อให้ผู้เรียนเห็นไหม (ไม่ส่ง = แสดง — ซ่อนหัวข้อ)
+    show_title = serializers.BooleanField(required=False)
 
 
 class HttpUrlField(serializers.CharField):
@@ -181,6 +186,8 @@ class LinkWriteSerializer(serializers.Serializer):
     url = HttpUrlField()
     title = serializers.CharField(max_length=TITLE_MAX, required=False, allow_blank=True)
     body = serializers.CharField(required=False, allow_blank=True)
+    # แสดงหัวข้อให้ผู้เรียนเห็นไหม (ไม่ส่ง = แสดง — ซ่อนหัวข้อ)
+    show_title = serializers.BooleanField(required=False)
 
 
 class ContentUpdateSerializer(serializers.Serializer):
@@ -189,6 +196,8 @@ class ContentUpdateSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=TITLE_MAX, required=False)
     body = serializers.CharField(required=False, allow_blank=True)
     allow_download = serializers.BooleanField(required=False)
+    # สวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" — ใช้ได้กับเนื้อหาทุกชนิด
+    show_title = serializers.BooleanField(required=False)
     url = HttpUrlField(required=False)
     module = serializers.IntegerField(required=False, min_value=1)
 

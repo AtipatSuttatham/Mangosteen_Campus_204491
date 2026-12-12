@@ -94,6 +94,10 @@ class Content(TimeStampedModel):
     external_url = models.URLField("external_url", max_length=500, blank=True)
     # ให้ผู้เรียนดาวน์โหลดไฟล์ได้ไหม (กฑ2) — ใช้กับเนื้อหาที่มีไฟล์ ; ปิด = ไม่ส่งลิงก์ดาวน์โหลดให้ผู้เรียน
     allow_download = models.BooleanField("allow_download", default=True)
+    # แสดงหัวข้อ (title) ให้ผู้เรียนเห็นไหม (ผู้ใช้เลือก 2026-12-01 — docs/decisions/block-4.md "ซ่อนหัวข้อ")
+    # ปิด = หน้าบทเรียนซ่อนหัวข้อจากสายตา แต่โปรแกรมอ่านหน้าจอยังอ่านได้ (ลำดับหัวข้อของหน้าไม่พัง) ;
+    # หัวข้อยังบังคับกรอกเหมือนเดิม เพราะผู้สอนใช้แยกรายการในแท็บเนื้อหา + ใช้เป็นชื่อปุ่มขยาย / ตัวเล่น
+    show_title = models.BooleanField("show_title", default=True)
 
     class Meta:
         # ชื่อในหน้า /admin/ = "ชื่อ model (ชื่อตารางจริง)" ให้เทียบกับ docs/database.md และ psql ได้

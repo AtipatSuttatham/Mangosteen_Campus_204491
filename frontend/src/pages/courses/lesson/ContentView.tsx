@@ -11,6 +11,8 @@
  *   ลิงก์             ปุ่ม "เปิดลิงก์ <ชื่อเว็บ>" แท็บใหม่
  *
  * - ชนิดอื่นที่ไม่ใช่ข้อความ: ผู้สอนเขียนคำอธิบายไว้ (body) → แสดงเป็น Markdown ใต้หัวข้อ
+ * - ผู้สอนซ่อนหัวข้อ (show_title = false — ซ่อนหัวข้อ, block-4.md) → หัวข้อยังอยู่ในหน้าแต่ซ่อนจากสายตา (sr-only)
+ *   ไม่ถอดออก เพราะโปรแกรมอ่านหน้าจอใช้หัวข้อ h4 กระโดดไปทีละเนื้อหา และใช้รู้ว่าตัวเล่น / ไฟล์ถัดไปเป็นของอะไร
  * - รับข้อมูลแบบ StudentContent — ข้อมูลของผู้สอน (Content) ส่งเข้ามาได้เลยเพราะมีช่องครบ
  * - ไม่จัดการสิทธิ์เอง: backend ส่งเฉพาะสิ่งที่ผู้ใช้คนนั้นเห็นได้
  */
@@ -42,7 +44,15 @@ export function ContentView({ content, showTitle = true, headingLevel = 5 }: Con
   return (
     <article className="flex flex-col gap-2">
       {showTitle && (
-        <h4 className="m-0 font-display text-lg leading-[1.4] font-semibold break-words">{content.title}</h4>
+        <h4
+          className={
+            content.show_title
+              ? 'm-0 font-display text-lg leading-[1.4] font-semibold break-words'
+              : 'sr-only'
+          }
+        >
+          {content.title}
+        </h4>
       )}
       {/* หัวข้อในข้อความของผู้สอนอยู่ใต้หัวข้อที่ครอบอยู่ (หน้าบทเรียน h4 → เริ่ม h5) ไม่แทรกลำดับหัวข้อของหน้า */}
       {description && <Markdown text={description} headingLevel={headingLevel} className="text-ink-muted" />}

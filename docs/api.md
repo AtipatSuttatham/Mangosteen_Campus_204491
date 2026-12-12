@@ -402,11 +402,11 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | `DELETE modules/{module_id}/` | – | 204 — เนื้อหาในหน่วย + ไฟล์หายตาม | 403 / 404 / 409 |
 | `POST modules/{module_id}/publish/` · `unpublish/` | – | 200 `module` (เป็นอยู่แล้ว = 200 เหมือนกัน) | 403 / 404 / 409 |
 | `POST modules/{module_id}/move/` | `{direction: "up" \| "down"}` | 200 `module` — สลับกับตัวข้างเคียงแล้วจัดลำดับใหม่ 0, 1, 2, … ; ตัวแรก ↑ / ตัวสุดท้าย ↓ = ไม่เปลี่ยน | 400 (`invalid_choice`) / 403 / 404 / 409 |
-| `POST modules/{module_id}/contents/text/` | `{title, body?}` — หัวข้อบังคับ | 201 `content` ชนิด `text` ต่อท้ายหน่วย ยังไม่เผยแพร่ | 400 / 403 / 404 / 409 |
-| `POST modules/{module_id}/contents/link/` | `{url, title?, body?}` — `url` http / https ≤ 500 ตัว | 201 `content` — **YouTube → ชนิด `video`** (ลิงก์เก็บเป็น `https://www.youtube.com/watch?v=<รหัส>`) ; อื่น ๆ → `link` ; ไม่กรอกหัวข้อ → "วิดีโอจาก YouTube" / ชื่อเว็บไซต์ (เช่น `docs.python.org`) | 400 (`url`: `invalid` / `blank`) / 403 / 404 / 409 |
+| `POST modules/{module_id}/contents/text/` | `{title, body?, show_title?}` — หัวข้อบังคับ ; `show_title` ไม่ส่ง = `true` | 201 `content` ชนิด `text` ต่อท้ายหน่วย ยังไม่เผยแพร่ | 400 / 403 / 404 / 409 |
+| `POST modules/{module_id}/contents/link/` | `{url, title?, body?, show_title?}` — `url` http / https ≤ 500 ตัว | 201 `content` — **YouTube → ชนิด `video`** (ลิงก์เก็บเป็น `https://www.youtube.com/watch?v=<รหัส>`) ; อื่น ๆ → `link` ; ไม่กรอกหัวข้อ → "วิดีโอจาก YouTube" / ชื่อเว็บไซต์ (เช่น `docs.python.org`) | 400 (`url`: `invalid` / `blank`) / 403 / 404 / 409 |
 | `POST modules/{module_id}/contents/file/` | **multipart**: `file` (บังคับ), `title?`, `body?` — 1 ไฟล์ต่อคำขอ (หน้าเว็บอัปโหลดหลายไฟล์ = ส่งทีละไฟล์ — กญ1) | 201 `content` — **ระบบตั้งชนิดจากไฟล์** ; ไม่กรอกหัวข้อ → ชื่อไฟล์ตัดนามสกุล ; ยังไม่เผยแพร่ ; ดาวน์โหลดได้ | 400 (`file`: `required` / รหัสไฟล์ §10.4) / 403 / 404 / 409 / 503 `file_upload_failed` |
 | `POST contents/{content_id}/file/` | **multipart**: `file` | 200 `content` — เปลี่ยนไฟล์ **ชนิดเดิมเท่านั้น** ; **หัวข้อเดิมคงไว้** (กธ1) ; ไฟล์เก่าถูกลบหลังบันทึกเสร็จ | 400 / 403 / 404 / 409 `content_kind_mismatch` / 503 |
-| `PATCH contents/{content_id}/` | `{title?, body?, allow_download?, url?, module?}` — `module` = ย้ายไปต่อท้ายหน่วยนั้น ; `url` = แก้ลิงก์ (ชนิดต้องเดิม) | 200 `content` | 400 (`title` ว่าง ฯลฯ) / 403 / 404 (รวมหน่วยของวิชาอื่น) / 409 `course_closed` / 409 `content_kind_mismatch` |
+| `PATCH contents/{content_id}/` | `{title?, body?, allow_download?, show_title?, url?, module?}` — `show_title` = สวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" (ทุกชนิด) ; `module` = ย้ายไปต่อท้ายหน่วยนั้น ; `url` = แก้ลิงก์ (ชนิดต้องเดิม) | 200 `content` | 400 (`title` ว่าง ฯลฯ) / 403 / 404 (รวมหน่วยของวิชาอื่น) / 409 `course_closed` / 409 `content_kind_mismatch` |
 | `DELETE contents/{content_id}/` | – | 204 — ไฟล์หายตามหลังบันทึกเสร็จ | 403 / 404 / 409 |
 | `POST contents/{content_id}/publish/` · `unpublish/` · `move/` | `move`: `{direction}` | 200 `content` | 400 / 403 / 404 / 409 |
 
@@ -414,7 +414,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 ### 10.2 รูปแบบข้อมูล
 
 - `module` = `{id, title, description, order, is_published, contents: [content]}`
-- `content` = `{id, module, title, content_type, body, order, is_published, file_name, file_size, mime_type, file_link, download_link, external_url, youtube_id, allow_download, can_disable_download, created_at, updated_at}`
+- `content` = `{id, module, title, content_type, body, order, is_published, file_name, file_size, mime_type, file_link, download_link, external_url, youtube_id, allow_download, can_disable_download, show_title, created_at, updated_at}`
   - `allow_download` = **ค่าที่มีผลจริง** ; `can_disable_download` = หน้าต่างแก้ไขแสดงสวิตช์ดาวน์โหลดไหม — `true` เฉพาะไฟล์ที่เบราว์เซอร์เปิดดูได้ (PDF / รูป / เสียง / วิดีโอ / .txt) ; Word / PowerPoint / Excel / zip / .py / ข้อความ / ลิงก์ = `false` → ส่ง `allow_download: false` มา ระบบไม่สนใจ (200 ค่าคงเปิด — กพ1) ; เปลี่ยนไฟล์เป็นชนิดที่ปิดไม่ได้ → กลับเป็นเปิด
   - `content_type`: `text` / `file` / `image` / `video` / `audio` / `link` — **ระบบตั้งเอง เปลี่ยนภายหลังไม่ได้**
   - `body`: ชนิด `text` = เนื้อความ ; ชนิดอื่น = คำอธิบายเหนือไฟล์ / ลิงก์ (Markdown, ว่างได้)
@@ -452,6 +452,6 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - **ใครดูได้**: ผู้เรียนที่**กำลังเรียน** (`Enrollment` active) ในวิชาที่**เผยแพร่แล้ว** (`academics.access.get_enrolled_course`) — วิชาที่ปิดแล้วดูย้อนหลังได้ ; ไม่ได้เรียน / ถูกถอน / วิชายังไม่เผยแพร่ = 404
 - **เห็นอะไร**: เฉพาะหน่วยที่เผยแพร่ + เนื้อหาที่เผยแพร่ในหน่วยนั้น เรียงตามลำดับ — เนื้อหาที่เผยแพร่แต่อยู่ในหน่วยที่ยังไม่เผยแพร่ **ไม่เห็น** ; หน่วยที่เผยแพร่แต่ยังไม่มีเนื้อหาเผยแพร่ **ยังแสดง** (`contents: []` — กฝ1)
 - `student_module` = `{id, title, description, contents: [student_content]}`
-- `student_content` = `{id, title, content_type, body, file_name, file_size, mime_type, file_link, download_link, external_url, youtube_id, allow_download}` — **ไม่มี** สถานะเผยแพร่ / ลำดับ / หน่วย / เวลา
+- `student_content` = `{id, title, content_type, body, file_name, file_size, mime_type, file_link, download_link, external_url, youtube_id, allow_download, show_title}` — `show_title = false` → หน้าเว็บซ่อนหัวข้อจากสายตา (ยังส่ง `title` ให้โปรแกรมอ่านหน้าจอ — v2.10) ; **ไม่มี** สถานะเผยแพร่ / ลำดับ / หน่วย / เวลา
 - **ดาวน์โหลด (กฑ2)**: `allow_download = false` → `download_link = null` เสมอ (backend ไม่ส่งลิงก์ ไม่ใช่แค่ซ่อนปุ่ม) แต่ `file_link` ยังมีให้เปิดดู / เล่นในหน้า (บันทึกไฟล์ที่เปิดดูได้ยังทำได้ — ไม่ได้กันการคัดลอก 100%) ; ลิงก์ / YouTube = `null` ; ปิดได้เฉพาะไฟล์ที่เบราว์เซอร์เปิดดูได้ — ชนิดอื่น (Word / zip / .py ฯลฯ) ได้ลิงก์ดาวน์โหลดเสมอ เพราะเปิดดูก็คือดาวน์โหลด (กพ1)
 - คำสั่งฐานข้อมูลคงที่ไม่ว่ามีกี่หน่วย (ดึงเนื้อหาทุกหน่วยในคำสั่งเดียว)

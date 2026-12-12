@@ -109,9 +109,33 @@ describe('เขียนข้อความ', () => {
     api.createTextContent.mockResolvedValue(makeContent(20, { module: 3, title: 'สรุปบท' }))
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
-    expect(api.createTextContent).toHaveBeenCalledWith(5, 3, { title: 'สรุปบท', body: 'เงื่อนไข **สำคัญ**' })
+    // ไม่ได้แตะสวิตช์ซ่อนหัวข้อ → ส่ง show_title: true (ค่าเริ่มต้น แสดงหัวข้อ)
+    expect(api.createTextContent).toHaveBeenCalledWith(5, 3, {
+      title: 'สรุปบท',
+      body: 'เงื่อนไข **สำคัญ**',
+      show_title: true,
+    })
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(api.fetchModules).toHaveBeenCalledTimes(2)
+  })
+
+  it('ปิดสวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" → ส่ง show_title: false (ซ่อนหัวข้อ — block-4.md)', async () => {
+    const { user } = renderTab()
+    await openModule(user, 'ฟังก์ชัน')
+    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในหน่วยที่ 3' }))
+    const dialog = await screen.findByRole('dialog', { name: 'เขียนข้อความ' })
+
+    const toggle = within(dialog).getByRole('switch', { name: 'แสดงหัวข้อให้ผู้เรียนเห็น' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+    await user.type(within(dialog).getByLabelText('ชื่อหัวข้อ'), 'โจทย์')
+    api.createTextContent.mockResolvedValue(makeContent(20, { module: 3, title: 'โจทย์', show_title: false }))
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
+
+    expect(api.createTextContent).toHaveBeenCalledWith(5, 3, { title: 'โจทย์', body: '', show_title: false })
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
   })
 })
 
@@ -140,12 +164,32 @@ describe('เพิ่มลิงก์', () => {
     expect(await within(dialog).findByText('รูปแบบไม่ถูกต้อง')).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'เพิ่มลิงก์' }))
-    expect(api.createLinkContent).toHaveBeenLastCalledWith(5, 2, { url: 'https://youtu.be/Zp5MuPOtsSY' })
+    expect(api.createLinkContent).toHaveBeenLastCalledWith(5, 2, {
+      url: 'https://youtu.be/Zp5MuPOtsSY',
+      show_title: true,
+    })
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
   })
 })
 
 describe('แก้ไขเนื้อหา', () => {
+  it('ซ่อนหัวข้อ: สวิตช์ตั้งตามค่าเดิม → ปิดแล้วส่งเฉพาะ show_title (ซ่อนหัวข้อ — block-4.md)', async () => {
+    const { user } = renderTab()
+    await openModule(user, 'โครงสร้างควบคุมทิศทาง')
+    await user.click(screen.getByRole('button', { name: 'แก้ไข เอกสาร Python' }))
+    const dialog = await screen.findByRole('dialog', { name: 'แก้ไขเนื้อหา' })
+
+    const toggle = within(dialog).getByRole('switch', { name: 'แสดงหัวข้อให้ผู้เรียนเห็น' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    await user.click(toggle)
+
+    api.updateContent.mockResolvedValue({ ...LINK, show_title: false })
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(api.updateContent).toHaveBeenCalledWith(5, 15, { show_title: false })
+  })
+
   it('ไม่ได้แก้อะไร → ปิดหน้าต่างโดยไม่ส่งคำขอ', async () => {
     const { user } = renderTab()
     await openModule(user, 'ก้าวแรกกับ Python')
@@ -214,7 +258,7 @@ describe('แก้ไขเนื้อหา', () => {
     await openModule(user, 'โครงสร้างควบคุมทิศทาง')
     await user.click(screen.getByRole('button', { name: 'แก้ไข ใบงาน' }))
     const dialog = await screen.findByRole('dialog', { name: 'แก้ไขเนื้อหา' })
-    expect(within(dialog).queryByRole('switch')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('switch', { name: 'ให้ผู้เรียนดาวน์โหลดได้' })).not.toBeInTheDocument()
     expect(within(dialog).getByText('ไฟล์ชนิดนี้ผู้เรียนต้องดาวน์โหลดเพื่อเปิด')).toBeInTheDocument()
 
     chooseFile(dialog, new File(['x'], 'ใบงานใหม่.xlsx'))
@@ -305,7 +349,7 @@ describe('แก้ไขเนื้อหา', () => {
     const dialog = await screen.findByRole('dialog', { name: 'แก้ไขเนื้อหา' })
     const url = within(dialog).getByLabelText('ลิงก์')
     expect(url).toHaveValue('https://docs.python.org/3/')
-    expect(within(dialog).queryByRole('switch')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('switch', { name: 'ให้ผู้เรียนดาวน์โหลดได้' })).not.toBeInTheDocument()
 
     await user.clear(url)
     await user.type(url, 'https://youtu.be/Zp5MuPOtsSY')
