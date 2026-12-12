@@ -1,0 +1,13 @@
+﻿email,student_or_staff_id,first_name,last_name,role
+s691000001@example.com,691000001,กมลชนก,ตั้งใจเรียน,student
+s691000002@example.com,691000002,ธนากร,รักดี,student
+s691000003@example.com,691000003,พิมพ์ชนก,สุขใจ,student
+s691000004@example.com,691000004,วรเชษฐ์,มั่นคง,student
+s691000005@example.com,691000005,ศิริพร,แก้วใส,student
+s691000006@example.com,691000006,อนุชา,พากเพียร,student
+s691000007@example.com,691000007,ปวีณา,ใฝ่รู้,student
+s691000008@example.com,691000008,ณัฐวุฒิ,ขยันดี,student
+s691000009@example.com,691000009,ชลธิชา,เรียนเก่ง,student
+s691000010@example.com,691000010,กิตติพัฒน์,ใจกว้าง,student
+s691000011@example.com,691000011,สุดารัตน์,ทดลองระงับ,student
+demo.teacher@example.com,T91001,อาจารย์,ตัวอย่าง,teacher

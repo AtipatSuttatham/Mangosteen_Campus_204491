@@ -1,0 +1,5 @@
+﻿email,student_or_staff_id,first_name,last_name,role
+imp01-a@example.com,694000001,ปภาวี,ใจงาม,student
+imp01-b@example.com,694000002,ธีรเดช,มีสุข,student
+imp01-c@example.com,694000003,นันทิชา,ศรีสวัสดิ์,student
+imp01-t@example.com,T94001,วิภาวรรณ,สอนดี,teacher

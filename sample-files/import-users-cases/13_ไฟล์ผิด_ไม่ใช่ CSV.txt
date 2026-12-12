@@ -1,0 +1,2 @@
+﻿email,student_or_staff_id,first_name,last_name,role
+imp13-a@example.com,694000131,ชื่อ,ไฟล์txt,student
