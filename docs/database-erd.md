@@ -107,6 +107,7 @@ erDiagram
         string   mime_type "nullable"
         string   external_url "nullable (link / YouTube)"
         bool     allow_download "ผู้เรียนดาวน์โหลดได้ไหม (v2.7)"
+        bool     show_title "แสดงหัวข้อให้ผู้เรียนเห็นไหม (v2.10)"
     }
     COURSE ||--o{ MODULE  : ""
     MODULE ||--o{ CONTENT : ""

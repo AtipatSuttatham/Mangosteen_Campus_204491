@@ -6,6 +6,7 @@
  *   │ ชนิดเนื้อหา  [ข้อความ]  ชนิดเนื้อหาเปลี่ยนหลังสร้างแล้วไม่ได้ │  ← เฉพาะตอนแก้
  *   │ ชื่อหัวข้อ    [_____________________________]          │
  *   │ อยู่ในหน่วย  [3. โครงสร้างควบคุมทิศทาง ▾]               │  ← เฉพาะตอนแก้
+ *   │ (สวิตช์) แสดงหัวข้อให้ผู้เรียนเห็น                      │  ← ซ่อนหัวข้อ (block-4.md)
  *   │ เนื้อความ                         [เขียน][ดูตัวอย่าง]   │
  *   │ [______________________________________________]      │
  *   │ ใช้ Markdown ได้ …                                    │
@@ -34,7 +35,7 @@ import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, TextField } fro
 import { refreshModules } from '../courseCache'
 import { InfoIcon } from '../icons'
 import { useCoursePage } from '../useCoursePage'
-import { DialogNote, FormError, KindField, MarkdownEditor, ModuleField } from './contentForm'
+import { DialogNote, FormError, KindField, MarkdownEditor, ModuleField, ShowTitleSwitch } from './contentForm'
 
 type TextContentDialogProps = {
   /** หน่วยที่เนื้อหาอยู่ (ตอนเขียนใหม่ = หน่วยที่กดปุ่ม) */
@@ -66,6 +67,8 @@ export function TextContentDialog({
   const titleId = useId()
   const firstFieldRef = useRef<HTMLInputElement | null>(null)
   const [formError, setFormError] = useState<string>()
+  // สวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" — เก็บนอก React Hook Form เหมือนสวิตช์ดาวน์โหลด (ไม่ใช่ช่องกรอก)
+  const [showTitle, setShowTitle] = useState(content?.show_title ?? true)
   const editing = content !== undefined
 
   const {
@@ -90,6 +93,7 @@ export function TextContentDialog({
         if (dirtyFields.title) changes.title = values.title.trim()
         if (dirtyFields.body) changes.body = values.body
         if (dirtyFields.module) changes.module = Number(values.module)
+        if (showTitle !== content.show_title) changes.show_title = showTitle
         if (Object.keys(changes).length === 0) {
           onClose()
           return
@@ -99,6 +103,7 @@ export function TextContentDialog({
         saved = await createTextContent(course.id, module.id, {
           title: values.title.trim(),
           body: values.body,
+          show_title: showTitle,
         })
       }
       await refreshModules(queryClient, course.id)
@@ -151,6 +156,8 @@ export function TextContentDialog({
               firstFieldRef.current = element
             }}
           />
+          {/* อยู่ใต้ช่องหัวข้อ เพราะเป็นตัวเลือกของหัวข้อ */}
+          <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
           {editing && <ModuleField modules={modules} disabled={isSubmitting} {...register('module')} />}
           <MarkdownEditor
             label={t('content.bodyLabel')}

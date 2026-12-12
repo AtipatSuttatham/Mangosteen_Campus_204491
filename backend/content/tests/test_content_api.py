@@ -37,6 +37,23 @@ def test_create_text_appends_unpublished(teacher_client: APIClient, course: Cour
     assert response.data["is_published"] is False
     assert response.data["body"] == "# เงื่อนไข"
     assert response.data["file_link"] is None
+    # ไม่ส่ง show_title = แสดงหัวข้อ (ค่าเริ่มต้น)
+    assert response.data["show_title"] is True
+
+
+@pytest.mark.parametrize("kind", ["text", "link"])
+def test_create_can_hide_title(teacher_client: APIClient, course: Course, kind: str) -> None:
+    """ตอนเพิ่มข้อความ / ลิงก์ ผู้สอนเลือกซ่อนหัวข้อจากผู้เรียนได้ (ซ่อนหัวข้อ — block-4.md)"""
+    module = make_module(course)
+    data = {"title": "สรุป", "show_title": False}
+    if kind == "link":
+        data["url"] = "https://docs.python.org/3/"
+
+    response = teacher_client.post(create_url(course, module, kind), data, format="json")
+
+    assert response.status_code == 201
+    assert response.data["show_title"] is False
+    assert Content.objects.get().show_title is False
 
 
 def test_create_text_requires_title(teacher_client: APIClient, course: Course) -> None:
@@ -113,6 +130,23 @@ def test_update_fields(teacher_client: APIClient, course: Course) -> None:
     assert response.status_code == 200
     content.refresh_from_db()
     assert (content.title, content.body, content.allow_download) == ("ใหม่", "ใหม่", True)
+
+
+def test_update_show_title(teacher_client: APIClient, course: Course) -> None:
+    """สวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" ปิด / เปิดได้ และไม่แตะช่องอื่น"""
+    content = make_text(make_module(course), "เดิม", body="เดิม")
+    url = contents_url(course, f"{content.pk}/")
+
+    response = teacher_client.patch(url, {"show_title": False}, format="json")
+
+    assert response.status_code == 200
+    assert response.data["show_title"] is False
+    content.refresh_from_db()
+    assert (content.title, content.body, content.show_title) == ("เดิม", "เดิม", False)
+
+    teacher_client.patch(url, {"show_title": True}, format="json")
+    content.refresh_from_db()
+    assert content.show_title is True
 
 
 def test_update_rejects_blank_title(teacher_client: APIClient, course: Course) -> None:

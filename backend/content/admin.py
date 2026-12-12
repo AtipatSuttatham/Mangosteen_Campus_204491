@@ -54,7 +54,7 @@ class ContentAdmin(ReadOnlyAdmin):
         "file_size_display",
     )
     list_display_links = ("id", "title")
-    list_filter = ("content_type", "is_published", "allow_download")
+    list_filter = ("content_type", "is_published", "allow_download", "show_title")
     search_fields = ("title", "file_name", "module__title", "module__course__code")
     list_select_related = ("module",)
     fields = (
@@ -70,6 +70,7 @@ class ContentAdmin(ReadOnlyAdmin):
         "mime_type",
         "external_url",
         "allow_download",
+        "show_title",
         "created_at",
         "updated_at",
     )

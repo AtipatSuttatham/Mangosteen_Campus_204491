@@ -6,12 +6,13 @@
  * - MarkdownTextarea: ช่องข้อความยาว (ใช้ Markdown ได้) + คำแนะนำใต้ช่อง
  * - MarkdownEditor: เนื้อความของข้อความ + แท็บ "เขียน / ดูตัวอย่าง" (ผู้ใช้เลือกแบบ กร1)
  * - FormError: ข้อความ error รวมเหนือปุ่ม (แบบเดียวกับหน้าต่างหน่วย)
+ * - ShowTitleSwitch: สวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" (ซ่อนหัวข้อ — docs/decisions/block-4.md)
  * (ข้อความที่ใช้หลายหน้าต่าง — contentKindName / fileProblemMessage — อยู่ใน contentNames.ts)
  */
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Content, Module } from '../../../api/content'
-import { Markdown, Select } from '../../../components/ui'
+import { Markdown, Select, Switch } from '../../../components/ui'
 import { contentKindName } from './contentNames'
 
 /** หน้าตาของช่องข้อความยาว (เหมือนช่องคำอธิบายในหน้าต่างหน่วย) */
@@ -212,5 +213,42 @@ export function FormError({ message }: { message: string | undefined }) {
     <p role="alert" className="m-0 text-[14.5px] leading-[1.55] text-danger">
       {message}
     </p>
+  )
+}
+
+/**
+ * สวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" (ซ่อนหัวข้อ — ผู้ใช้เลือก 2026-12-01 ; docs/decisions/block-4.md)
+ * ใช้ในหน้าต่างเขียนข้อความ / เพิ่มลิงก์ / แก้ไขเนื้อหา (ไม่มีในหน้าต่างอัปโหลดหลายไฟล์ — ไฟล์ส่งทันทีที่เลือก
+ * จึงไม่มีจังหวะให้ตั้งก่อน ; ผู้สอนปิดภายหลังในหน้าต่างแก้ไขได้ และเนื้อหาใหม่ยังไม่เผยแพร่อยู่แล้ว)
+ * หน้าตาแบบเดียวกับสวิตช์ดาวน์โหลดใน ContentEditDialog: สวิตช์ซ้าย + ป้ายตัวหนา + คำแนะนำสีรอง
+ */
+export function ShowTitleSwitch({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled?: boolean
+  onChange: (value: boolean) => void
+}) {
+  const { t } = useTranslation()
+  const labelId = useId()
+  const hintId = useId()
+  return (
+    <div className="flex items-start gap-3.5">
+      <Switch
+        checked={checked}
+        labelledBy={labelId}
+        describedBy={hintId}
+        disabled={disabled}
+        onChange={() => onChange(!checked)}
+      />
+      <div>
+        <span id={labelId} className="block text-[15px] font-semibold">
+          {t('content.showTitleSwitch')}
+        </span>
+        <FieldHint id={hintId}>{t('content.showTitleSwitchHint')}</FieldHint>
+      </div>
+    </div>
   )
 }

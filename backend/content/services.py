@@ -121,13 +121,14 @@ def move_module(course: Course, module: Module, direction: Direction) -> None:
 # ---------- เนื้อหา ----------
 
 
-def create_text(module: Module, *, title: str, body: str = "") -> Content:
-    """เนื้อหาแบบข้อความ (Markdown) ต่อท้ายหน่วย"""
+def create_text(module: Module, *, title: str, body: str = "", show_title: bool = True) -> Content:
+    """เนื้อหาแบบข้อความ (Markdown) ต่อท้ายหน่วย ; show_title = แสดงหัวข้อให้ผู้เรียนเห็นไหม"""
     return Content.objects.create(
         module=module,
         title=title,
         content_type=Content.Kind.TEXT,
         body=body,
+        show_title=show_title,
         order=next_order(module.contents.all()),
     )
 
@@ -140,8 +141,13 @@ def link_kind_and_url(url: str) -> tuple[str, str]:
     return Content.Kind.LINK, url.strip()
 
 
-def create_link(module: Module, *, url: str, title: str = "", body: str = "") -> Content:
-    """เพิ่มลิงก์ — ระบบรู้เองว่าเป็น YouTube ; ไม่กรอกหัวข้อ → "วิดีโอจาก YouTube" / ชื่อเว็บไซต์"""
+def create_link(
+    module: Module, *, url: str, title: str = "", body: str = "", show_title: bool = True
+) -> Content:
+    """
+    เพิ่มลิงก์ — ระบบรู้เองว่าเป็น YouTube ; ไม่กรอกหัวข้อ → "วิดีโอจาก YouTube" / ชื่อเว็บไซต์
+    show_title = แสดงหัวข้อให้ผู้เรียนเห็นไหม (ระบบตั้งหัวข้อให้เสมอ แม้ซ่อน — ใช้ในแท็บผู้สอน / ชื่อตัวเล่น)
+    """
     kind, stored_url = link_kind_and_url(url)
     if not title:
         title = YOUTUBE_DEFAULT_TITLE if kind == Content.Kind.VIDEO else site_name(stored_url)
@@ -151,18 +157,20 @@ def create_link(module: Module, *, url: str, title: str = "", body: str = "") ->
         content_type=kind,
         body=body,
         external_url=stored_url,
+        show_title=show_title,
         order=next_order(module.contents.all()),
     )
 
 
 def update_content(content: Content, data: dict[str, Any], *, new_module: Module | None) -> None:
     """
-    แก้เนื้อหา (เฉพาะช่องที่ส่งมา): หัวข้อ, เนื้อความ / คำอธิบาย, ให้ดาวน์โหลด, ลิงก์, ย้ายหน่วย
+    แก้เนื้อหา (เฉพาะช่องที่ส่งมา): หัวข้อ, แสดงหัวข้อ, เนื้อความ / คำอธิบาย, ให้ดาวน์โหลด, ลิงก์, ย้ายหน่วย
     - ลิงก์ (url): ใช้ได้กับเนื้อหาที่เป็นลิงก์อยู่แล้ว และชนิดต้องไม่เปลี่ยน
     - new_module: หน่วยปลายทาง (ตรวจแล้วว่าอยู่วิชาเดียวกัน) → ไปต่อท้ายหน่วยนั้น
     """
     fields: list[str] = []
-    for name in ("title", "body"):
+    # show_title ใช้ได้กับทุกชนิด (ต่างจาก allow_download ที่มีเงื่อนไขด้านล่าง)
+    for name in ("title", "body", "show_title"):
         if name in data:
             setattr(content, name, data[name])
             fields.append(name)

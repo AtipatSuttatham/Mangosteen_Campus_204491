@@ -55,7 +55,8 @@ const MODULES: Module[] = [
   makeModule(2, {
     title: 'โครงสร้างควบคุมทิศทาง',
     description: 'เงื่อนไข **if**',
-    contents: [makeContent(13, { title: 'สรุป' }), PDF, YOUTUBE],
+    // สรุป: ผู้สอนซ่อนหัวข้อจากผู้เรียน (ซ่อนหัวข้อ — block-4.md)
+    contents: [makeContent(13, { title: 'สรุป', show_title: false }), PDF, YOUTUBE],
   }),
   makeModule(3, { title: 'ลิสต์และดิกชันนารี', is_published: false }),
 ]
@@ -118,6 +119,10 @@ describe('แท็บและรายการหน่วย', () => {
     expect(within(card).getByText('2.1 MB')).toBeInTheDocument()
     expect(within(card).getByText('ปิดการดาวน์โหลด')).toBeInTheDocument()
     expect(within(card).getByText('วิดีโอจาก YouTube')).toBeInTheDocument()
+    // ซ่อนหัวข้อ → รายละเอียดของแถวนั้นบอก "ซ่อนหัวข้อ" (แถวอื่นไม่มี)
+    const hiddenTitleRow = within(card).getByText('สรุป').closest('li') as HTMLElement
+    expect(within(hiddenTitleRow).getByText('ซ่อนหัวข้อ')).toBeInTheDocument()
+    expect(within(card).getAllByText('ซ่อนหัวข้อ')).toHaveLength(1)
     // เนื้อหาร่างมีป้าย "ยังไม่เผยแพร่"
     const draftRow = within(card).getByText('วิดีโอ: if, elif, else').closest('li') as HTMLElement
     expect(within(draftRow).getByText('ยังไม่เผยแพร่')).toBeInTheDocument()

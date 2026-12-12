@@ -184,7 +184,8 @@ class ContentCreateView(APIView):
 
 class ContentDetailView(APIView):
     """
-    PATCH  …/contents/{id}/   แก้ {title?, body?, allow_download?, url?, module?} → 200 เนื้อหา
+    PATCH  …/contents/{id}/   แก้ {title?, body?, allow_download?, show_title?, url?, module?}
+           → 200 เนื้อหา
            module = ย้ายไปต่อท้ายหน่วยนั้น (ต้องอยู่วิชาเดียวกัน ไม่งั้น 404)
            url = แก้ลิงก์ (ชนิดต้องไม่เปลี่ยน ไม่งั้น 409 content_kind_mismatch)
     DELETE …/contents/{id}/   ลบ (ไฟล์หายตาม) → 204 + AuditLog delete

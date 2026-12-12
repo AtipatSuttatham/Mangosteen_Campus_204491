@@ -39,6 +39,11 @@ export type Content = {
   allow_download: boolean
   /** หน้าต่างแก้ไขแสดงสวิตช์ดาวน์โหลดไหม (เฉพาะไฟล์ที่เบราว์เซอร์เปิดดูได้) */
   can_disable_download: boolean
+  /**
+   * แสดงหัวข้อให้ผู้เรียนเห็นไหม (ซ่อนหัวข้อ — docs/decisions/block-4.md)
+   * false = หน้าบทเรียนซ่อนหัวข้อจากสายตา แต่โปรแกรมอ่านหน้าจอยังอ่าน (title ยังส่งมาเสมอ)
+   */
+  show_title: boolean
   created_at: string
   updated_at: string
 }
@@ -72,6 +77,7 @@ export type StudentContent = Pick<
   | 'external_url'
   | 'youtube_id'
   | 'allow_download'
+  | 'show_title'
 >
 
 /** หน่วยการเรียนที่ผู้เรียนเห็น (`student_module`) — เฉพาะหน่วยที่เผยแพร่ ; ไม่มีเนื้อหาเผยแพร่ = contents ว่าง (กฝ1) */
@@ -164,15 +170,16 @@ export function moveContent(courseId: number, contentId: number, direction: Move
   })
 }
 
-/** ข้อมูลที่ส่งตอนเขียนข้อความใหม่ (หัวข้อบังคับ) */
-export type TextContentInput = { title: string; body: string }
+/** ข้อมูลที่ส่งตอนเขียนข้อความใหม่ (หัวข้อบังคับ) ; show_title ไม่ส่ง = แสดงหัวข้อ */
+export type TextContentInput = { title: string; body: string; show_title?: boolean }
 
 /** ข้อมูลที่ส่งตอนเพิ่มลิงก์ — ไม่กรอกหัวข้อ ระบบตั้งเป็น "วิดีโอจาก YouTube" / ชื่อเว็บไซต์ */
-export type LinkContentInput = { url: string; title?: string }
+export type LinkContentInput = { url: string; title?: string; show_title?: boolean }
 
 /**
  * ช่องที่แก้ได้ในหน้าต่างแก้ไขเนื้อหา (ส่งเฉพาะช่องที่เปลี่ยน)
  * - module = ย้ายไปต่อท้ายหน่วยนั้น ; url = แก้ลิงก์ (ชนิดต้องเดิม) ; allow_download = สวิตช์ดาวน์โหลด
+ * - show_title = สวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" (ทุกชนิด)
  */
 export type ContentChanges = Partial<{
   title: string
@@ -180,6 +187,7 @@ export type ContentChanges = Partial<{
   module: number
   url: string
   allow_download: boolean
+  show_title: boolean
 }>
 
 const moduleContentsPath = (courseId: number, moduleId: number) =>
