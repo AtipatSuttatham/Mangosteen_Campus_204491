@@ -1,0 +1,53 @@
+/**
+ * ไอคอนของหน้าแบบทดสอบฝั่งผู้สอน (รูปทรงจาก board แถวก้อน 5 ใน design canvas — ขั้น 5.5 ก1)
+ * ตกแต่งอย่างเดียว (aria-hidden ผ่าน LineIcon) — ความหมายอยู่ในข้อความข้าง ๆ เสมอ
+ */
+import { LineIcon } from '../icons'
+
+/** กระดานหนีบกระดาษ + ✓ (ช่องสี่เหลี่ยมหน้าแถวแบบทดสอบ — .qtile ใน board) */
+export function QuizIcon({ size = 24 }: { size?: number }) {
+  return (
+    <LineIcon size={size} strokeWidth={1.8}>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4V3h6v1M9 12.5l2 2 4-4" />
+    </LineIcon>
+  )
+}
+
+/** ดินสอ (ป้าย "ร่าง") */
+export function DraftIcon() {
+  return (
+    <LineIcon size={15} strokeWidth={2}>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </LineIcon>
+  )
+}
+
+/** ✓ (ป้าย "เผยแพร่แล้ว") */
+export function PublishedIcon() {
+  return (
+    <LineIcon size={15} strokeWidth={2}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </LineIcon>
+  )
+}
+
+/**
+ * ช่องสี่เหลี่ยมหน้าแถว / หัวหน้าแบบทดสอบ: เผยแพร่แล้ว = พื้นม่วงทึบ ; ร่าง = พื้นจาง (.qtile / .qtile.lite)
+ * size: 46px ในแถว / 52px บนหัวหน้าแบบทดสอบ
+ */
+export function QuizTile({ published, large = false }: { published: boolean; large?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={
+        'flex shrink-0 items-center justify-center rounded-[12px] ' +
+        (large ? 'size-[52px] ' : 'size-[46px] ') +
+        (published ? 'bg-brand text-surface' : 'bg-canvas text-brand')
+      }
+    >
+      <QuizIcon />
+    </span>
+  )
+}

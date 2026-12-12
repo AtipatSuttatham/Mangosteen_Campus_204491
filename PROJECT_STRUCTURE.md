@@ -212,7 +212,7 @@ Mangosteen_Campus_204491/
 │   └── src/                  โค้ดของแอป
 │       ├── main.tsx          จุดเริ่มต้น: เปิดระบบข้อความ แล้ววาด <Root /> ลงในหน้า HTML
 │       ├── Root.tsx          โครงนอกสุด: QueryClientProvider → AuthProvider → RouterProvider (data router — ขั้น 2.7)
-│       ├── router.tsx        แผนที่ของหน้าทั้งหมด appRoutes (/login, /, /profile, /users, /users/import, /courses, /dev/...) + ยามหน้าประตู ; ที่อยู่อื่น → หน้าแรก ; createAppRouter()
+│       ├── router.tsx        แผนที่ของหน้าทั้งหมด appRoutes (/login, /, /profile, /users, /users/import, /courses (+ แท็บ quizzes), /courses/:id/quizzes/:quizId/settings, /dev/...) + ยามหน้าประตู ; ที่อยู่อื่น → หน้าแรก ; createAppRouter()
 │       ├── index.css         CSS หลัก: โหลด Tailwind + ธีมของระบบ (@theme: สี 20 ค่า, ฟอนต์, มุมโค้ง, ภาพเคลื่อนไหวเมนูลิ้นชัก — ตรงกับ canvas)
 │       ├── auth/             ระบบเข้าสู่ระบบฝั่งหน้าเว็บ (docs/api.md §6.3)
 │       │   ├── session.ts    ที่เก็บ access token (ในหน่วยความจำ) + ตัวแลกบัตรครั้งเดียวต่อรอบ (กันหลายแท็บด้วย Web Locks)
@@ -288,6 +288,21 @@ Mangosteen_Campus_204491/
 │       │   │   │   ├── lessonIcons.tsx         ไอคอนขยาย / ย่อ / ดาวน์โหลด / เปิด / ลิงก์ภายนอก / ปิดดาวน์โหลด
 │       │   │   │   ├── ContentView.test.tsx    test ส่วนแสดงผล: ทุกชนิด, ขยาย / ย่อ, ปิดดาวน์โหลด, ปุ่มเปิด, ลิงก์หมดอายุ (เปิด / ดาวน์โหลด / วิดีโอ / รูป)
 │       │   │   │   └── StudentLessons.test.tsx test หน้าบทเรียน: พับ / เปิดหน่วย, หน่วยว่าง, ไม่มีหน่วย, โหลดไม่สำเร็จ, ขอลิงก์ใหม่ผ่านแคชจริง + รวมคำขอ
+│       │   │   ├── quizzes/                แบบทดสอบของผู้สอน (ขั้น 5.5 ก1 — ตาม board แถวก้อน 5 "ผู้สอนสร้างแบบทดสอบ")
+│       │   │   │   ├── QuizzesTab.tsx          แท็บแบบทดสอบ /courses/{id}/quizzes: หัวข้อ + สรุป + ปุ่มสร้าง + รายการ + หน้าต่างยืนยันลบ ; ผู้ดูแลระบบ / วิชาที่ปิด = ดูอย่างเดียว
+│       │   │   │   ├── QuizRow.tsx             แถวแบบทดสอบ 1 ชุด: ช่องไอคอน + ชื่อ + ป้าย + บท / ข้อ / เวลา / ทำแล้ว + ปุ่ม แก้ไข / เผยแพร่ / ลบ (จอใหญ่ 1 แถว ; มือถือเรียงลง)
+│       │   │   │   ├── CreateQuizDialog.tsx    หน้าต่างสร้างแบบทดสอบ (คด1): ชื่อ + สวิตช์แสดงท้ายบท + บท → สร้างแล้วพาไปหน้าแบบทดสอบ
+│       │   │   │   ├── useQuizActions.ts       กติกากลางของปุ่มในแท็บ: ล็อกปุ่มร่วมกัน, โหลดรายการใหม่, แถบแดง / ข้อความในหน้าต่าง (แบบ useContentActions)
+│       │   │   │   ├── QuizPage.tsx            หน้าแบบทดสอบ /courses/{id}/quizzes/{quizId}: ปุ่มกลับชื่อวิชา + หัว (ชื่อ / สถานะ / สรุป / ปุ่มเผยแพร่) + แท็บย่อย (ก1 มีแค่ "ตั้งค่า")
+│       │   │   │   ├── useQuizPage.ts          ข้อมูลที่หน้าแบบทดสอบส่งให้แท็บย่อย (วิชา / แบบทดสอบ / บท / ดูอย่างเดียว)
+│       │   │   │   ├── QuizSettingsTab.tsx     แท็บตั้งค่า …/settings: ข้อมูลทั่วไป / เวลาและจำนวนครั้ง / ลำดับและการแสดงผล + บันทึก + ถามก่อนออกจากหน้า ; ล็อกช่องเมื่อมีคนทำแล้ว
+│       │   │   │   ├── quizSettingsForm.ts     ส่วนคำนวณของฟอร์มตั้งค่า: ค่าเริ่มต้น / ตรวจ / หาช่องที่เปลี่ยน (แปลงสวิตช์ + ตัวเลือก ↔ ค่าของ API)
+│       │   │   │   ├── quizLabels.ts           ข้อความสรุปที่แถวกับหัวหน้าใช้ร่วม: "บทที่ 3" / "6 ข้อ 10 คะแนน" / "จับเวลา 20 นาที" / "ทำได้ 3 ครั้ง"
+│       │   │   │   ├── quizIcons.tsx           ไอคอนกระดานหนีบ + ช่องสี่เหลี่ยมหน้าแถว (QuizTile) + ไอคอนป้ายร่าง / เผยแพร่
+│       │   │   │   ├── QuizzesTab.test.tsx     test แท็บแบบทดสอบ: รายการ / ลบเฉพาะที่ไม่เคยเผยแพร่ / เผยแพร่ไม่ได้ / ดูอย่างเดียว / สร้าง
+│       │   │   │   ├── QuizPage.test.tsx       test หน้าแบบทดสอบ + แท็บตั้งค่า: หัวหน้า / เผยแพร่ / ส่งเฉพาะช่องที่แก้ / ตรวจในหน้า / วันเวลา พ.ศ. / ล็อก / ถามก่อนออก
+│       │   │   │   ├── quizSettingsForm.test.ts test การแปลงค่าฟอร์ม ↔ API
+│       │   │   │   └── testData.ts             ข้อมูลสมมติของ test (makeQuiz)
 │       │   │   ├── StudentsTab.tsx         แท็บผู้เรียน /courses/{id}/students (ย้ายจาก /courses/{id} ในขั้น 4.5): ตัวกรองในที่อยู่ของหน้า + ตาราง / การ์ด + ถอน + เพิ่มกลับ
 │       │   │   ├── AddStudentsDialog.tsx   หน้าต่างเพิ่มผู้เรียน 2 แท็บ (กว้าง 640 / ตาราง 880px)
 │       │   │   ├── AddBySearch.tsx         แท็บค้นหาทีละคน
@@ -355,6 +370,7 @@ Mangosteen_Campus_204491/
 │       │   ├── adminUsers.ts ชนิดข้อมูล AdminUser / Paginated + fetchAdminUsers() รายชื่อ (ขั้น 2.5) + create / update / suspend / activate / resetPassword (ขั้น 2.6) + validateUserImport / importUsers / csvInvalidReport (ขั้น 2.7)
 │       │   ├── adminUsers.test.ts  test การแปลงตัวกรองเป็น query string + method/ที่อยู่/ข้อมูลที่ส่งของฟังก์ชันขั้น 2.6
 │       │   ├── content.ts    API เนื้อหารายวิชา: ชนิด Module / Content + ดูรายการ, เพิ่ม / แก้ / ลบ / เลื่อน / เผยแพร่หน่วย, ลบ / เลื่อน / เผยแพร่เนื้อหา (ขั้น 4.5) + เขียนข้อความ / เพิ่มลิงก์ / แก้เนื้อหา / เปลี่ยนไฟล์ (ขั้น 4.6 ก — docs/api.md §10)
+│       │   ├── quizzes.ts    API แบบทดสอบฝั่งผู้สอน (docs/api.md §11): ชนิด QuizSummary / QuizDetail + รายการ / ดู / สร้าง / แก้ตั้งค่า / เผยแพร่ / ยกเลิก / ลบ (ขั้น 5.5 ก1 ; คำถามเพิ่มใน ก2)
 │       │   ├── enrollments.ts  API การลงทะเบียน: รายชื่อ, ค้นหา, ตรวจรายการ, เพิ่ม, ถอน (ขั้น 3.6)
 │       │   ├── courses.ts    ชนิดข้อมูล Course / StudentCourse + courseState() + fetchMyCourses() / createCourse() (ขั้น 3.5 — docs/api.md §8) ; ผู้เรียน: fetchMyStudentCourses() / fetchStudentCourse() / joinCourse() (ขั้น 3.7)
 │       │   ├── auth.ts       ชนิดข้อมูล User/Role + login() / logout() / fetchMe() / updateProfile() / changePassword() / uploadAvatar() / deleteAvatar()
@@ -390,6 +406,8 @@ Mangosteen_Campus_204491/
 │       │       ├── Card.tsx        การ์ดพื้นขาว ขอบ line มุม 14px
 │       │       ├── StatusBadge.tsx ป้ายสถานะวงรี: warn / ok / bad / mute ; ขนาด md / sm
 │       │       ├── Select.tsx      ช่องเลือก (dropdown) ลูกศรวาดเอง (ขั้น 2.5)
+│       │       ├── DateTimeField.tsx  ช่องเลือกวันเวลาแยกช่อง วัน / เดือน / ปี พ.ศ. / ชั่วโมง / นาที (คต1 — ไม่ใช้ datetime-local เพราะปี ค.ศ.) ; เวลาไทยเสมอ
+│       │       ├── DateTimeField.test.tsx  test ค่าเดิมเป็นเวลาไทย พ.ศ. / เลือกไม่ครบ / วันที่ไม่มีจริง / ล้าง
 │       │       ├── Switch.tsx      สวิตช์เปิด / ปิด (role=switch) — ย้ายจากแท็บตั้งค่าในขั้น 4.6 ใช้ทั้งรหัสเข้าร่วมและสวิตช์ดาวน์โหลด
 │       │       ├── SearchInput.tsx ช่องค้นหา type=search ไม่มีป้ายในตัว (ขั้น 2.5)
 │       │       ├── Pagination.tsx  แถบ ก่อนหน้า / หน้า X จาก Y / ถัดไป + ข้อความสรุป (ขั้น 2.5 — ใช้ซ้ำได้)
@@ -409,7 +427,7 @@ Mangosteen_Campus_204491/
 │       │   ├── HealthPage.tsx        /dev/health ทดสอบสุขภาพระบบ: ป้ายสถานะ + JSON จาก /api/health/ (เดิมคือ App.tsx)
 │       │   └── HealthPage.test.tsx   test ของหน้าทดสอบ (กำลังตรวจ / ปกติ / ฐานข้อมูลไม่พร้อม / ติดต่อไม่ได้ / ไม่ใช่ JSON)
 │       ├── lib/              ฟังก์ชันช่วยที่ใช้ร่วมกันทั้งแอป
-│       │   ├── datetime.ts   formatDateTime(): "25 ก.ค. 2569 23:59" ; formatLongDate(): "วันอาทิตย์ที่ 11 ตุลาคม 2569" (เวลาไทยเสมอ)
+│       │   ├── datetime.ts   formatDateTime(): "25 ก.ค. 2569 23:59" ; formatLongDate(): "วันอาทิตย์ที่ 11 ตุลาคม 2569" (เวลาไทยเสมอ) ; toThaiDateParts() / fromThaiDateParts(): แยก / ประกอบวันเวลาไทย ปี พ.ศ. ↔ ISO (ช่อง DateTimeField — ขั้น 5.5 ก1)
 │       │   ├── datetime.test.ts  test ของการแสดงวันที่ (พ.ศ., ข้ามวัน, ข้ามปี, เติม 0, แบบเต็ม)
 │       │   ├── names.ts      initials(): ตัวอักษรย่อจากชื่อ (ข้ามสระหน้า เ แ โ ใ ไ)
 │       │   ├── names.test.ts test ของตัวอักษรย่อ

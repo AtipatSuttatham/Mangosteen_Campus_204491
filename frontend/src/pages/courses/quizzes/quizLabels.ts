@@ -1,0 +1,48 @@
+/**
+ * ข้อความสรุปของแบบทดสอบ 1 ชุด ที่ใช้ทั้งแถวในแท็บแบบทดสอบและหัวหน้าแบบทดสอบ (ขั้น 5.5 ก1)
+ * เช่น "บทที่ 3" · "6 ข้อ 10 คะแนน" · "จับเวลา 20 นาที" · "ทำได้ 3 ครั้ง"
+ * รวมไว้ที่เดียวเพื่อให้ 2 ที่พูดเหมือนกันเสมอ (ข้อความอยู่ใน th.ts กลุ่ม quizzes)
+ */
+import type { TFunction } from 'i18next'
+import type { Module } from '../../../api/content'
+import type { QuizSummary } from '../../../api/quizzes'
+
+/**
+ * คะแนนแบบอ่านง่าย: "10.00" → "10" ; "2.50" → "2.5" (backend ส่งทศนิยม 2 ตำแหน่งเสมอ)
+ * ใช้ตัวเลขอารบิกแบบที่ทั้งระบบใช้ (toLocaleString th-TH ให้เลขอารบิก)
+ */
+export function formatPoints(points: string): string {
+  return Number(points).toLocaleString('th-TH', { maximumFractionDigits: 2 })
+}
+
+/**
+ * บทที่แบบทดสอบแสดงท้าย: "บทที่ 3" (ลำดับบทในแท็บเนื้อหา) ; ยังไม่รู้ลำดับ (รายการบทยังโหลดไม่เสร็จ /
+ * โหลดไม่ได้) → "ท้ายบท <ชื่อบท>" ; ไม่ผูกบท → "ไม่อยู่ในบทใด"
+ */
+export function moduleLabel(t: TFunction, quiz: QuizSummary, modules: Module[] | undefined): string {
+  if (quiz.module === null) return t('quizzes.noModule')
+  const index = modules?.findIndex((module) => module.id === quiz.module) ?? -1
+  if (index >= 0) return t('quizzes.moduleNumber', { number: index + 1 })
+  return t('quizzes.moduleTitle', { title: quiz.module_title ?? '' })
+}
+
+/** "6 ข้อ 10 คะแนน" (ยังไม่มีข้อ = "0 ข้อ" ตาม board "ยังไม่มีคำถาม") */
+export function sizeLabel(t: TFunction, quiz: QuizSummary): string {
+  return quiz.question_count === 0
+    ? t('quizzes.questionsOnly', { count: 0 })
+    : t('quizzes.questionsPoints', { count: quiz.question_count, points: formatPoints(quiz.total_points) })
+}
+
+/** "จับเวลา 20 นาที" / "ไม่จับเวลา" */
+export function timeLabel(t: TFunction, quiz: QuizSummary): string {
+  return quiz.time_limit_minutes === null
+    ? t('quizzes.noTimeLimit')
+    : t('quizzes.timeLimit', { minutes: quiz.time_limit_minutes })
+}
+
+/** "ทำได้ 3 ครั้ง" / "ทำได้ครั้งเดียว" / "ทำได้ไม่จำกัดครั้ง" */
+export function attemptsLabel(t: TFunction, quiz: QuizSummary): string {
+  if (quiz.max_attempts === null) return t('quizzes.attemptsUnlimited')
+  if (quiz.max_attempts === 1) return t('quizzes.attemptsOnce')
+  return t('quizzes.attempts', { count: quiz.max_attempts })
+}

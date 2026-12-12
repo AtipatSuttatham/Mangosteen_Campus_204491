@@ -4,22 +4,31 @@
  *   จอใหญ่:  [ป้ายรหัสวิชา] ชื่อ [สถานะ]                │ รหัสเข้าร่วม
  *            ปีการศึกษา 2569 ภาคเรียนที่ 1  ผู้สอน …     │ K7Q2XM9A [คัดลอก]
  *            ─────────────────────────────────────────
- *            เนื้อหา │ ผู้เรียน 42 │ ตั้งค่า   (แท็บเนื้อหาเป็นแท็บแรก — ขั้น 4.5 แบบ กช1)
+ *            เนื้อหา │ แบบทดสอบ 4 │ ผู้เรียน 42 │ ตั้งค่า   (แท็บเนื้อหาเป็นแท็บแรก — ขั้น 4.5 แบบ กช1 ;
+ *                                                  แท็บแบบทดสอบ — ขั้น 5.5 ก1)
  *   มือถือ:  ป้าย + ชื่อ / กล่องรหัสเข้าร่วม / แท็บ เรียงลงมา ไม่มีการ์ดครอบ
  *
  * รหัสเข้าร่วมแสดงเฉพาะตอนเปิดใช้และวิชายังไม่ปิด (ผู้สอนคัดลอกไปแจกได้เลย)
+ *
+ * เลขในแท็บแบบทดสอบมาจากรายการแบบทดสอบ (quizzesKey) ชุดเดียวกับที่แท็บแบบทดสอบใช้ — Claude เลือกในขั้น 5.5 ก1
+ * แทนการเพิ่มช่อง quiz_count ในข้อมูลวิชา: backend ไม่ต้องแก้ และเปิดแท็บแบบทดสอบแล้วไม่ต้องโหลดซ้ำ
+ * (ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = ไม่แสดงเลข แท็บยังกดได้ตามปกติ)
+ * มือถือ 320px แท็บ 4 อันยาวเกินจอ → เลื่อนแถบแท็บไปทางข้างได้ (overflow-x-auto) + ระยะห่างแคบลง
  */
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
 import { courseState, type Course } from '../../api/courses'
+import { fetchQuizzes } from '../../api/quizzes'
 import { CourseBadge, StatusBadge } from '../../components/ui'
 import { CopyButton } from '../admin/users/CopyButton'
 import { CountPill } from './courseBits'
+import { quizzesKey } from './courseCache'
 import { EyeIcon, EyeOffIcon, LockIcon } from './icons'
 
 /** แท็บ 1 อัน: ขีดม่วงใต้แท็บที่เปิดอยู่ */
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  'inline-flex items-center gap-2 border-b-2 px-0.5 py-3 text-[15px] no-underline ' +
+  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-0.5 py-3 text-[15px] no-underline ' +
   'focus-visible:outline-2 focus-visible:outline-accent ' +
   (isActive ? 'border-brand font-semibold text-ink' : 'border-transparent text-ink-muted')
 
@@ -28,6 +37,10 @@ export function CourseHeader({ course }: { course: Course }) {
   const state = courseState(course)
   const teacher = `${course.teacher.first_name} ${course.teacher.last_name}`
   const showCode = course.join_code_enabled && course.join_code && !course.is_closed
+  const { data: quizzes } = useQuery({
+    queryKey: quizzesKey(course.id),
+    queryFn: () => fetchQuizzes(course.id),
+  })
 
   return (
     <section className="flex flex-col gap-3.5 lg:gap-0 lg:overflow-hidden lg:rounded-card lg:border lg:border-line lg:bg-surface">
@@ -85,10 +98,14 @@ export function CourseHeader({ course }: { course: Course }) {
       </div>
       <nav
         aria-label={t('coursePage.tabsLabel')}
-        className="flex gap-7 border-b border-line lg:mt-[18px] lg:border-t lg:border-b-0 lg:border-line-soft lg:px-7"
+        className="flex gap-5 overflow-x-auto border-b border-line lg:mt-[18px] lg:gap-7 lg:border-t lg:border-b-0 lg:border-line-soft lg:px-7"
       >
         <NavLink to={`/courses/${course.id}`} end className={tabClass}>
           {t('coursePage.tabContent')}
+        </NavLink>
+        <NavLink to={`/courses/${course.id}/quizzes`} className={tabClass}>
+          {t('coursePage.tabQuizzes')}
+          {quizzes && <CountPill>{quizzes.length.toLocaleString('th-TH')}</CountPill>}
         </NavLink>
         <NavLink to={`/courses/${course.id}/students`} className={tabClass}>
           {t('coursePage.tabStudents')}
