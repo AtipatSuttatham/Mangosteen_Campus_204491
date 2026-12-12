@@ -69,7 +69,7 @@ beforeEach(() => {
   api.fetchModules.mockResolvedValue(MODULES)
 })
 
-/** การ์ดหน่วยที่มีชื่อนี้ (ค้นจากปุ่มหัวหน่วย) */
+/** การ์ดบทที่มีชื่อนี้ (ค้นจากปุ่มหัวหน่วย) */
 async function moduleCard(title: string) {
   const toggle = await screen.findByRole('button', { name: new RegExp(title) })
   return { toggle, card: toggle.closest('li') as HTMLElement }
@@ -89,9 +89,9 @@ describe('แท็บและรายการหน่วย', () => {
   it('แสดงหน่วยเรียงตามลำดับ + สถิติ + ป้ายสถานะ ; เริ่มต้นพับทุกหน่วย', async () => {
     renderTab()
 
-    expect(await screen.findByText('3 หน่วย')).toBeInTheDocument()
-    expect(screen.getByText('เผยแพร่แล้ว 2 หน่วย')).toBeInTheDocument()
-    const list = screen.getByRole('list', { name: 'หน่วยการเรียน' })
+    expect(await screen.findByText('3 บท')).toBeInTheDocument()
+    expect(screen.getByText('เผยแพร่แล้ว 2 บท')).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'บทเรียน' })
     const titles = within(list)
       .getAllByRole('button', { expanded: false })
       .map((button) => button.textContent)
@@ -137,17 +137,17 @@ describe('จัดการหน่วย', () => {
     const created = makeModule(4, { title: 'ฟังก์ชัน', is_published: false })
     api.createModule.mockResolvedValue(created)
     const { user } = renderTab()
-    await user.click(await screen.findByRole('button', { name: 'เพิ่มหน่วยการเรียน' }))
+    await user.click(await screen.findByRole('button', { name: 'เพิ่มบทเรียน' }))
 
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText(/หน่วยใหม่ต่อท้ายรายการและยังไม่เผยแพร่/)).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'บันทึกหน่วยการเรียน' }))
+    expect(within(dialog).getByText(/บทใหม่ต่อท้ายรายการและยังไม่เผยแพร่/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึกบทเรียน' }))
     expect(await within(dialog).findByText('กรุณากรอกข้อมูลช่องนี้')).toBeInTheDocument()
     expect(api.createModule).not.toHaveBeenCalled()
 
     api.fetchModules.mockResolvedValue([...MODULES, created])
-    await user.type(within(dialog).getByLabelText('ชื่อหน่วยการเรียน'), '  ฟังก์ชัน ')
-    await user.click(within(dialog).getByRole('button', { name: 'บันทึกหน่วยการเรียน' }))
+    await user.type(within(dialog).getByLabelText('ชื่อบทเรียน'), '  ฟังก์ชัน ')
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึกบทเรียน' }))
 
     expect(api.createModule).toHaveBeenCalledWith(5, { title: 'ฟังก์ชัน', description: '' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -158,14 +158,14 @@ describe('จัดการหน่วย', () => {
   it('แก้หน่วย: ส่งเฉพาะช่องที่เปลี่ยน', async () => {
     api.updateModule.mockResolvedValue(makeModule(1, { title: 'ก้าวแรก' }))
     const { user } = renderTab()
-    await user.click(await screen.findByRole('button', { name: 'แก้ไข หน่วยที่ 1' }))
+    await user.click(await screen.findByRole('button', { name: 'แก้ไข บทที่ 1' }))
 
-    const dialog = screen.getByRole('dialog', { name: 'แก้ไขหน่วยการเรียน' })
-    const title = within(dialog).getByLabelText('ชื่อหน่วยการเรียน')
+    const dialog = screen.getByRole('dialog', { name: 'แก้ไขบทเรียน' })
+    const title = within(dialog).getByLabelText('ชื่อบทเรียน')
     expect(title).toHaveValue('ก้าวแรกกับ Python')
     await user.clear(title)
     await user.type(title, 'ก้าวแรก')
-    await user.click(within(dialog).getByRole('button', { name: 'บันทึกหน่วยการเรียน' }))
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึกบทเรียน' }))
 
     await waitFor(() => expect(api.updateModule).toHaveBeenCalledWith(5, 1, { title: 'ก้าวแรก' }))
   })
@@ -174,9 +174,9 @@ describe('จัดการหน่วย', () => {
     api.moveModule.mockResolvedValue(makeModule(1))
     const { user } = renderTab()
 
-    expect(await screen.findByRole('button', { name: 'เลื่อน หน่วยที่ 1 ขึ้น' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'เลื่อน หน่วยที่ 3 ลง' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'เลื่อน หน่วยที่ 1 ลง' }))
+    expect(await screen.findByRole('button', { name: 'เลื่อน บทที่ 1 ขึ้น' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'เลื่อน บทที่ 3 ลง' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'เลื่อน บทที่ 1 ลง' }))
 
     expect(api.moveModule).toHaveBeenCalledWith(5, 1, 'down')
     await waitFor(() => expect(api.fetchModules).toHaveBeenCalledTimes(2))
@@ -187,19 +187,19 @@ describe('จัดการหน่วย', () => {
     api.moveModule.mockReturnValue(new Promise((resolve) => (finishMove = resolve)))
     const { user } = renderTab()
 
-    const down = await screen.findByRole('button', { name: 'เลื่อน หน่วยที่ 1 ลง' })
+    const down = await screen.findByRole('button', { name: 'เลื่อน บทที่ 1 ลง' })
     await user.click(down)
     expect(down).toHaveFocus()
     expect(down).toHaveAttribute('aria-disabled', 'true')
-    const publish = screen.getByRole('button', { name: 'เผยแพร่ หน่วยที่ 3' })
+    const publish = screen.getByRole('button', { name: 'เผยแพร่ บทที่ 3' })
     expect(publish).toHaveAttribute('aria-disabled', 'true')
     await user.click(publish)
     expect(api.runModuleAction).not.toHaveBeenCalled()
 
-    // backend ตอบ → โหลดรายการใหม่ได้ลำดับ 2, 1, 3 → ปุ่มเดิม (element เดิม) กลายเป็นของ "หน่วยที่ 2"
+    // backend ตอบ → โหลดรายการใหม่ได้ลำดับ 2, 1, 3 → ปุ่มเดิม (element เดิม) กลายเป็นของ "บทที่ 2"
     api.fetchModules.mockResolvedValue([MODULES[1], MODULES[0], MODULES[2]] as Module[])
     finishMove(makeModule(1))
-    await waitFor(() => expect(down).toHaveAccessibleName('เลื่อน หน่วยที่ 2 ลง'))
+    await waitFor(() => expect(down).toHaveAccessibleName('เลื่อน บทที่ 2 ลง'))
     await waitFor(() => expect(down).not.toHaveAttribute('aria-disabled'))
     expect(down).toHaveFocus()
   })
@@ -208,8 +208,8 @@ describe('จัดการหน่วย', () => {
     api.moveModule.mockResolvedValue(makeModule(2))
     const { user } = renderTab()
     const { card } = await moduleCard('โครงสร้างควบคุมทิศทาง')
-    const up = within(card).getByRole('button', { name: 'เลื่อน หน่วยที่ 2 ขึ้น' })
-    const down = within(card).getByRole('button', { name: 'เลื่อน หน่วยที่ 2 ลง' })
+    const up = within(card).getByRole('button', { name: 'เลื่อน บทที่ 2 ขึ้น' })
+    const down = within(card).getByRole('button', { name: 'เลื่อน บทที่ 2 ลง' })
 
     api.fetchModules.mockResolvedValue([MODULES[1], MODULES[0], MODULES[2]] as Module[])
     await user.click(up)
@@ -217,16 +217,16 @@ describe('จัดการหน่วย', () => {
     expect(api.moveModule).toHaveBeenCalledWith(5, 2, 'up')
     await waitFor(() => expect(up).toBeDisabled())
     await waitFor(() => expect(down).toHaveFocus())
-    expect(down).toHaveAccessibleName('เลื่อน หน่วยที่ 1 ลง')
+    expect(down).toHaveAccessibleName('เลื่อน บทที่ 1 ลง')
   })
 
   it('เผยแพร่ / ยกเลิกเผยแพร่ตามสถานะของหน่วย', async () => {
     api.runModuleAction.mockResolvedValue(makeModule(1))
     const { user } = renderTab()
 
-    await user.click(await screen.findByRole('button', { name: 'ยกเลิกเผยแพร่ หน่วยที่ 1' }))
+    await user.click(await screen.findByRole('button', { name: 'ยกเลิกเผยแพร่ บทที่ 1' }))
     await waitFor(() => expect(api.runModuleAction).toHaveBeenCalledWith(5, 1, 'unpublish'))
-    await user.click(screen.getByRole('button', { name: 'เผยแพร่ หน่วยที่ 3' }))
+    await user.click(screen.getByRole('button', { name: 'เผยแพร่ บทที่ 3' }))
     await waitFor(() => expect(api.runModuleAction).toHaveBeenCalledWith(5, 3, 'publish'))
   })
 
@@ -234,7 +234,7 @@ describe('จัดการหน่วย', () => {
     api.runModuleAction.mockRejectedValue(new ApiError(409, 'course_closed'))
     const { user } = renderTab()
 
-    await user.click(await screen.findByRole('button', { name: 'ยกเลิกเผยแพร่ หน่วยที่ 1' }))
+    await user.click(await screen.findByRole('button', { name: 'ยกเลิกเผยแพร่ บทที่ 1' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'ทำรายการไม่สำเร็จ: รายวิชานี้ปิดแล้ว แก้ไขไม่ได้',
@@ -244,42 +244,42 @@ describe('จัดการหน่วย', () => {
   it('ลบหน่วย: ยืนยันก่อน (บอกจำนวนเนื้อหาที่หายตาม + แนะนำยกเลิกเผยแพร่) → แถบเขียว', async () => {
     api.deleteModule.mockResolvedValue(undefined)
     const { user } = renderTab()
-    await user.click(await screen.findByRole('button', { name: 'ลบ หน่วยที่ 2' }))
+    await user.click(await screen.findByRole('button', { name: 'ลบ บทที่ 2' }))
 
-    const dialog = screen.getByRole('alertdialog', { name: 'ลบหน่วยการเรียน "โครงสร้างควบคุมทิศทาง"?' })
-    expect(within(dialog).getByText(/เนื้อหา 3 รายการในหน่วยนี้จะถูกลบไปด้วย/)).toBeInTheDocument()
+    const dialog = screen.getByRole('alertdialog', { name: 'ลบบทเรียน "โครงสร้างควบคุมทิศทาง"?' })
+    expect(within(dialog).getByText(/เนื้อหา 3 รายการในบทนี้จะถูกลบไปด้วย/)).toBeInTheDocument()
     expect(within(dialog).getByText(/ให้กดยกเลิกเผยแพร่แทน/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'ยกเลิก' })).toHaveFocus()
-    await user.click(within(dialog).getByRole('button', { name: 'ลบหน่วยการเรียน' }))
+    await user.click(within(dialog).getByRole('button', { name: 'ลบบทเรียน' }))
 
     expect(api.deleteModule).toHaveBeenCalledWith(5, 2)
-    expect(await screen.findByText('ลบหน่วยการเรียน "โครงสร้างควบคุมทิศทาง" แล้ว')).toHaveAttribute(
+    expect(await screen.findByText('ลบบทเรียน "โครงสร้างควบคุมทิศทาง" แล้ว')).toHaveAttribute(
       'role',
       'status',
     )
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
-  it('ลบสำเร็จ → โฟกัสหัวข้อ "หน่วยการเรียน" (ปุ่มลบหายไปพร้อมแถว — กภ1)', async () => {
+  it('ลบสำเร็จ → โฟกัสหัวข้อ "บทเรียน" (ปุ่มลบหายไปพร้อมแถว — กภ1)', async () => {
     api.deleteModule.mockResolvedValue(undefined)
     const { user } = renderTab()
-    await user.click(await screen.findByRole('button', { name: 'ลบ หน่วยที่ 3' }))
+    await user.click(await screen.findByRole('button', { name: 'ลบ บทที่ 3' }))
 
     api.fetchModules.mockResolvedValue(MODULES.slice(0, 2))
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ลบหน่วยการเรียน' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ลบบทเรียน' }))
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'หน่วยการเรียน' })).toHaveFocus())
-    expect(screen.queryByRole('button', { name: 'ลบ หน่วยที่ 3' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'บทเรียน' })).toHaveFocus())
+    expect(screen.queryByRole('button', { name: 'ลบ บทที่ 3' })).not.toBeInTheDocument()
   })
 
   it('ลบไม่สำเร็จ → ข้อความในหน้าต่าง หน้าต่างยังเปิด', async () => {
     api.deleteModule.mockRejectedValue(new ApiError(409, 'course_closed'))
     const { user } = renderTab()
-    await user.click(await screen.findByRole('button', { name: 'ลบ หน่วยที่ 3' }))
+    await user.click(await screen.findByRole('button', { name: 'ลบ บทที่ 3' }))
 
     const dialog = screen.getByRole('alertdialog')
-    expect(within(dialog).getByText('หน่วยนี้ยังไม่มีเนื้อหา')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'ลบหน่วยการเรียน' }))
+    expect(within(dialog).getByText('บทนี้ยังไม่มีเนื้อหา')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'ลบบทเรียน' }))
 
     expect(await within(dialog).findByText('รายวิชานี้ปิดแล้ว แก้ไขไม่ได้')).toBeInTheDocument()
   })
@@ -313,9 +313,9 @@ describe('จัดการแถวเนื้อหา', () => {
 
     expect(screen.getByRole('button', { name: 'แก้ไข สรุป' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'แก้ไข สไลด์: while และ for loop' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'เขียนข้อความในหน่วยที่ 2' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'เพิ่มลิงก์ในหน่วยที่ 2' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในหน่วยที่ 2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'เขียนข้อความในบทที่ 2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'เพิ่มลิงก์ในบทที่ 2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในบทที่ 2' })).toBeInTheDocument()
   })
 })
 
@@ -324,7 +324,7 @@ describe('ดูอย่างเดียว / ว่าง', () => {
     const { user } = renderTab(true)
 
     expect(await screen.findByText(/ผู้ดูแลระบบดูเนื้อหาได้อย่างเดียว/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'เพิ่มหน่วยการเรียน' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'เพิ่มบทเรียน' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^ลบ / })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^เลื่อน / })).not.toBeInTheDocument()
     await user.click((await moduleCard('โครงสร้างควบคุมทิศทาง')).toggle)
@@ -339,15 +339,15 @@ describe('ดูอย่างเดียว / ว่าง', () => {
     renderTab()
 
     expect(await screen.findByText('รายวิชานี้ปิดแล้ว ดูเนื้อหาได้อย่างเดียว')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'เพิ่มหน่วยการเรียน' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'เพิ่มบทเรียน' })).not.toBeInTheDocument()
   })
 
   it('ยังไม่มีหน่วย: ข้อความชวนเพิ่ม + ปุ่มเพิ่ม (ผู้ดูแลระบบไม่มีปุ่ม)', async () => {
     api.fetchModules.mockResolvedValue([])
     renderTab()
 
-    expect(await screen.findByText('ยังไม่มีหน่วยการเรียน')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'เพิ่มหน่วยการเรียน' })).toBeInTheDocument()
+    expect(await screen.findByText('ยังไม่มีบทเรียน')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'เพิ่มบทเรียน' })).toBeInTheDocument()
   })
 
   it('โหลดไม่สำเร็จ → ข้อความ + ปุ่มลองอีกครั้ง', async () => {
@@ -356,7 +356,7 @@ describe('ดูอย่างเดียว / ว่าง', () => {
 
     expect(await screen.findByText('โหลดเนื้อหาไม่สำเร็จ')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'ลองอีกครั้ง' }))
-    expect(await screen.findByText('3 หน่วย')).toBeInTheDocument()
+    expect(await screen.findByText('3 บท')).toBeInTheDocument()
   })
 })
 
@@ -427,7 +427,7 @@ describe('ตัวอย่างที่ผู้เรียนจะเห�
     await user.click(titleButton('ลิสต์เบื้องต้น'))
     const draftModule = previewOf('ลิสต์เบื้องต้น')!
     expect(draftModule).toHaveAccessibleName('ตัวอย่างที่ผู้เรียนจะเห็นเมื่อเผยแพร่')
-    // แท็บนี้มีแค่ h2 "หน่วยการเรียน" → หัวข้อในข้อความเริ่มที่ h3 (หน้าบทเรียนเริ่ม h5 — แก้หลังตรวจขั้น 4.7)
+    // แท็บนี้มีแค่ h2 "บทเรียน" → หัวข้อในข้อความเริ่มที่ h3 (หน้าบทเรียนเริ่ม h5 — แก้หลังตรวจขั้น 4.7)
     expect(within(draftModule).getByRole('heading', { name: 'ส่วนแรก' }).tagName).toBe('H3')
   })
 
@@ -453,7 +453,7 @@ describe('ตัวอย่างที่ผู้เรียนจะเห�
     await user.click(titleButton('สรุป'))
     expect(previewOf('สรุป')).not.toBeNull()
 
-    // โหลดรายการใหม่ (หลังกดเผยแพร่รายการอื่น) แล้ว "สรุป" อยู่หน่วยที่ 1
+    // โหลดรายการใหม่ (หลังกดเผยแพร่รายการอื่น) แล้ว "สรุป" อยู่บทที่ 1
     api.fetchModules.mockResolvedValue([
       makeModule(1, {
         title: 'ก้าวแรกกับ Python',
@@ -486,12 +486,12 @@ describe('ตัวอย่างที่ผู้เรียนจะเห�
     await user.click((await moduleCard('โครงสร้างควบคุมทิศทาง')).toggle)
     await user.click(titleButton('สรุป'))
 
-    // ย้ายไปหน่วยที่ 1 → ตัวอย่างปิด
+    // ย้ายไปบทที่ 1 → ตัวอย่างปิด
     api.fetchModules.mockResolvedValue(layout(1))
     await user.click(screen.getByRole('button', { name: 'เผยแพร่ วิดีโอ: if, elif, else' }))
     await waitFor(() => expect(titleButton('สรุป')).toHaveAttribute('aria-expanded', 'false'))
 
-    // ย้ายกลับหน่วยที่ 2 → ยังปิดอยู่ (เดิมเปิดขึ้นเองเพราะจำรายการ + หน่วยค้างไว้)
+    // ย้ายกลับบทที่ 2 → ยังปิดอยู่ (เดิมเปิดขึ้นเองเพราะจำรายการ + หน่วยค้างไว้)
     api.fetchModules.mockResolvedValue(layout(2))
     await user.click(screen.getByRole('button', { name: 'เผยแพร่ วิดีโอ: if, elif, else' }))
     await waitFor(() => expect(api.fetchModules).toHaveBeenCalledTimes(3))

@@ -89,7 +89,7 @@ describe('บทเรียนของผู้เรียน', () => {
     renderPage()
 
     expect(await screen.findByRole('heading', { level: 2, name: 'บทเรียน' })).toBeInTheDocument()
-    // ผู้เรียนเห็นจำนวนเป็น "บท" (ผู้สอนยังเห็น "หน่วย" — ดู ContentTab.test.tsx)
+    // หน้าจอเรียก Module ว่า "บท" ทั้งผู้สอนและผู้เรียน (block-4.md "คำเรียกบท")
     expect(screen.getByText('2 บท')).toBeInTheDocument()
     const first = moduleButton(/ก้าวแรกกับ Python/)
     expect(first).toHaveAttribute('aria-expanded', 'false')
@@ -113,7 +113,7 @@ describe('บทเรียนของผู้เรียน', () => {
         .getAllByRole('heading', { level: 4 })
         .map((heading) => heading.textContent),
     ).toEqual(['ติดตั้ง', 'สรุปก่อนเรียน', 'สไลด์บทที่ 3'])
-    // หัวหน่วยอยู่ใน h3 (ลำดับหัวข้อ h1 → h2 บทเรียน → h3 หน่วย → h4 เนื้อหา)
+    // หัวหน่วยอยู่ใน h3 (ลำดับหัวข้อ h1 → h2 บทเรียน → h3 บท → h4 เนื้อหา)
     expect(screen.getByRole('heading', { level: 3, name: /ก้าวแรกกับ Python/ })).toBeInTheDocument()
     // หัวข้อในคำอธิบายหน่วยอยู่ใต้ชื่อหน่วย → h4 (แก้หลังตรวจขั้น 4.7 ก)
     expect(within(body).getByRole('heading', { name: 'ติดตั้ง' }).tagName).toBe('H4')
@@ -121,14 +121,14 @@ describe('บทเรียนของผู้เรียน', () => {
     await user.click(moduleButton(/ฟังก์ชัน/))
     expect(moduleButton(/ฟังก์ชัน/)).toHaveAttribute('aria-expanded', 'true')
     expect(first).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('ยังไม่มีเนื้อหาในหน่วยนี้')).toBeInTheDocument()
+    expect(screen.getByText('ยังไม่มีเนื้อหาในบทนี้')).toBeInTheDocument()
 
     await user.click(first)
     expect(first).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('สรุปก่อนเรียน')).not.toBeInTheDocument()
   })
 
-  it('ยังไม่มีหน่วยที่เผยแพร่ → กล่อง "ยังไม่มีเนื้อหาในรายวิชานี้" เดิม', async () => {
+  it('ยังไม่มีบทที่เผยแพร่ → กล่อง "ยังไม่มีเนื้อหาในรายวิชานี้" เดิม', async () => {
     fetchStudentModules.mockResolvedValue([])
     renderPage()
 

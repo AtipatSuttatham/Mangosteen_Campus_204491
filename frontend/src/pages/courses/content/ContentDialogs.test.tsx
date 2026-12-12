@@ -73,7 +73,7 @@ beforeEach(() => {
   api.fetchModules.mockResolvedValue(MODULES)
 })
 
-/** เปิดหน่วยที่มีชื่อนี้ */
+/** เปิดบทที่มีชื่อนี้ */
 async function openModule(user: ReturnType<typeof renderTab>['user'], title: string) {
   await user.click(await screen.findByRole('button', { name: new RegExp(title), expanded: false }))
 }
@@ -85,13 +85,13 @@ function chooseFile(dialog: HTMLElement, file: File) {
 }
 
 describe('เขียนข้อความ', () => {
-  it('หัวข้อห้ามว่าง → ดูตัวอย่าง Markdown ได้ → บันทึกต่อท้ายหน่วยที่กด', async () => {
+  it('หัวข้อห้ามว่าง → ดูตัวอย่าง Markdown ได้ → บันทึกต่อท้ายบทที่กด', async () => {
     const { user } = renderTab()
     await openModule(user, 'ฟังก์ชัน')
-    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในหน่วยที่ 3' }))
+    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในบทที่ 3' }))
 
     const dialog = await screen.findByRole('dialog', { name: 'เขียนข้อความ' })
-    expect(within(dialog).getByText('หน่วยที่ 3 ฟังก์ชัน')).toBeInTheDocument()
+    expect(within(dialog).getByText('บทที่ 3 ฟังก์ชัน')).toBeInTheDocument()
     expect(within(dialog).getByText(/เนื้อหาใหม่ยังไม่เผยแพร่/)).toBeInTheDocument()
     const title = within(dialog).getByLabelText('ชื่อหัวข้อ')
     await waitFor(() => expect(title).toHaveFocus())
@@ -122,7 +122,7 @@ describe('เขียนข้อความ', () => {
   it('ปิดสวิตช์ "แสดงหัวข้อให้ผู้เรียนเห็น" → ส่ง show_title: false (ซ่อนหัวข้อ — block-4.md)', async () => {
     const { user } = renderTab()
     await openModule(user, 'ฟังก์ชัน')
-    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในหน่วยที่ 3' }))
+    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในบทที่ 3' }))
     const dialog = await screen.findByRole('dialog', { name: 'เขียนข้อความ' })
 
     const toggle = within(dialog).getByRole('switch', { name: 'แสดงหัวข้อให้ผู้เรียนเห็น' })
@@ -143,7 +143,7 @@ describe('เพิ่มลิงก์', () => {
   it('บอกชนิดที่ผู้เรียนจะเห็น ; ไม่กรอกหัวข้อไม่ส่ง title ; ลิงก์ผิดรูปแบบขึ้นใต้ช่อง', async () => {
     const { user } = renderTab()
     await openModule(user, 'โครงสร้างควบคุมทิศทาง')
-    await user.click(screen.getByRole('button', { name: 'เพิ่มลิงก์ในหน่วยที่ 2' }))
+    await user.click(screen.getByRole('button', { name: 'เพิ่มลิงก์ในบทที่ 2' }))
     const dialog = await screen.findByRole('dialog', { name: 'เพิ่มลิงก์' })
     const url = within(dialog).getByLabelText('ลิงก์')
 
@@ -210,14 +210,14 @@ describe('แก้ไขเนื้อหา', () => {
     expect(within(dialog).getByText('ชนิดเนื้อหาเปลี่ยนหลังสร้างแล้วไม่ได้')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('เนื้อความ')).toHaveValue('เนื้อความเดิม')
 
-    await user.selectOptions(within(dialog).getByLabelText('อยู่ในหน่วย'), '3. ฟังก์ชัน')
+    await user.selectOptions(within(dialog).getByLabelText('อยู่ในบท'), '3. ฟังก์ชัน')
     api.updateContent.mockResolvedValue({ ...TEXT, module: 3 })
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
     expect(api.updateContent).toHaveBeenCalledWith(5, 10, { module: 3 })
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: /ฟังก์ชัน/, expanded: true })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'หน่วยการเรียน' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'บทเรียน' })).toHaveFocus())
   })
 
   it('ไฟล์ที่ปิดดาวน์โหลดได้: สวิตช์ + เปลี่ยนไฟล์ (ชนิดผิดไม่รับ) → ส่งไฟล์ก่อนแล้วค่อยบันทึกช่องอื่น (กว1)', async () => {
