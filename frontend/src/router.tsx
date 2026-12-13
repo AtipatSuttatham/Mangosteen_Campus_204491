@@ -12,6 +12,8 @@
  *                     ผู้เรียน = หัวรายวิชา + บทเรียน (ขั้น 3.7 / 4.7)
  *   /courses/:id/quizzes   หน้ารายวิชา แท็บแบบทดสอบ (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.5 ก1)
  *   /courses/:id/quizzes/:quizId/settings  หน้าแบบทดสอบ 1 ชุด แท็บตั้งค่า (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.5 ก1)
+ *   /courses/:id/quizzes/:quizId/attempts/:attemptId  หน้าทำแบบทดสอบ (ผู้เรียน — ขั้น 5.6 ข) — **อยู่นอกโครง
+ *                     AppShell** (ไม่มี sidebar / เมนู — ขฟ1: ทั้งจอเป็นของข้อสอบ) แต่ยังตรวจการเข้าสู่ระบบ
  *   /courses/:id/students  หน้ารายวิชา แท็บผู้เรียน (ขั้น 3.6 ; ย้ายจาก /courses/:id ในขั้น 4.5)
  *   /courses/:id/settings  หน้ารายวิชา แท็บตั้งค่า (ผู้สอน — ขั้น 3.6 ; ผู้เรียนเปิดแล้วได้ "ไม่พบรายวิชา")
  *                     (ไม่ใช้ /admin/... เพราะตอน deploy Django ใช้ /admin/ เป็นหน้า Django admin
@@ -35,6 +37,7 @@ import {
 } from 'react-router'
 import { RedirectIfAuthed, RequireAuth } from './auth/guards'
 import AppShell from './components/layout/AppShell'
+import QuizTakePage from './pages/courses/studentQuizzes/QuizTakePage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import ProfilePage from './pages/profile/ProfilePage'
@@ -133,6 +136,15 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
         <Route path="settings" element={<QuizSettingsTab />} />
       </Route>
     </Route>
+    {/* หน้าทำแบบทดสอบ: นอก AppShell (ไม่มี sidebar) ; เฉพาะผู้เรียน — บทบาทอื่นกลับหน้าแรก */}
+    <Route
+      path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId"
+      element={
+        <RequireAuth roles={['student']}>
+          <QuizTakePage />
+        </RequireAuth>
+      }
+    />
     {ComponentGallery && (
       <Route
         path="/dev/components"

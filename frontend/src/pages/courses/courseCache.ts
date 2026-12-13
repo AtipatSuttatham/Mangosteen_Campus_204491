@@ -44,6 +44,9 @@ export const studentQuizzesKey = (courseId: number) => ['student-quizzes', cours
 /** แบบทดสอบ 1 ชุด + การทำที่ผ่านมา ฉบับผู้เรียน (หน้าก่อนเริ่ม — ขั้น 5.6 ก) */
 export const studentQuizKey = (courseId: number, quizId: number) =>
   ['student-quiz', courseId, quizId] as const
+/** การทำ 1 ครั้งของผู้เรียน (หน้าทำแบบทดสอบ — ขั้น 5.6 ข) */
+export const studentAttemptKey = (courseId: number, attemptId: number) =>
+  ['student-attempt', courseId, attemptId] as const
 
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
 
@@ -105,4 +108,16 @@ export function refreshQuizzes(queryClient: QueryClient, courseId: number, quizI
     quizzesKey(courseId),
     quizId === undefined ? ['quiz', courseId] : quizKey(courseId, quizId),
   ])
+}
+
+/**
+ * หลังผู้เรียนเริ่มทำ / ส่ง / หมดเวลา (ขั้น 5.6 ข): รายการแบบทดสอบของวิชา (กลุ่ม + ป้ายท้ายแถว)
+ * + หน้าก่อนเริ่มของชุดนั้น (ปุ่มทำต่อ / การทำที่ผ่านมา)
+ */
+export function refreshStudentQuiz(
+  queryClient: QueryClient,
+  courseId: number,
+  quizId: number,
+): Promise<void> {
+  return invalidate(queryClient, [studentQuizzesKey(courseId), studentQuizKey(courseId, quizId)])
 }
