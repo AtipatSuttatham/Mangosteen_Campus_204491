@@ -16,11 +16,21 @@
  * - ผู้ดูแลระบบ / วิชาที่ปิดแล้ว: ดูอย่างเดียว ไม่มีแถบส้ม (หัวหน้ามีแถบ "กำลังจัดการแทนผู้สอน" อยู่แล้ว)
  * - หลังบันทึก / ลบ / เลื่อน: อัปเดตแคชของชุดนี้ทันที + refreshQuizzes ให้จำนวนข้อ / คะแนนรวมในหัวหน้า
  *   และแท็บแบบทดสอบของวิชาตรงกับระบบ
+ * - ขั้น 5.5 ก3: ไฟล์ประกอบโจทย์เปลี่ยน → แก้แคชของข้อนั้น (ไม่ต้องโหลดใหม่ — ไม่กระทบจำนวนข้อ / คะแนน) ;
+ *   กำลังส่งไฟล์ → ถามก่อนเปลี่ยนข้อ / ออกจากหน้า (ไปต่อ = หยุดส่ง)
+ *   ข้อใหม่ที่ระบบบันทึกให้ตอนแนบไฟล์ (คท3) ใช้ตัวแก้ตัวเดิมต่อ (key ไม่เปลี่ยน) — ถ้าสร้างตัวแก้ใหม่
+ *   ไฟล์ที่กำลังส่งจะถูกยกเลิกกลางทาง
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { deleteQuestion, moveQuestion, type QuizDetail, type QuizQuestion } from '../../../api/quizzes'
+import {
+  deleteQuestion,
+  moveQuestion,
+  type QuizDetail,
+  type QuizMedia,
+  type QuizQuestion,
+} from '../../../api/quizzes'
 import { Button, ConfirmDialog, Markdown, Select } from '../../../components/ui'
 import { useLeaveGuard } from '../../../lib/useLeaveGuard'
 import { Notice, type NoticeValue } from '../courseBits'
@@ -52,22 +62,34 @@ export default function QuizQuestionsTab() {
   const mobileSelectId = useId()
   const addPanelId = useId()
 
-  const questions = [...quiz.questions].sort((a, b) => a.order - b.order)
   const locked = readOnly || quiz.is_locked
 
   const [selection, setSelection] = useState<Selection | null>(null)
   // เลขรอบของข้อใหม่ — ใช้เป็น key ให้ตัวแก้เริ่มฟอร์มว่างใหม่ทุกครั้งที่กดเพิ่ม
   const [newRound, setNewRound] = useState(0)
-  /** ข้อที่เพิ่งสร้าง — ตัวแก้ถูกสร้างใหม่ด้วยรหัสจริง แล้วแสดง "บันทึกแล้ว" ต่อ */
-  const [justCreated, setJustCreated] = useState<number | null>(null)
+  /**
+   * ข้อที่เพิ่งสร้าง (ทั้งก้อน) — ตัวแก้ตัวเดิมทำงานต่อ (key เดิม) และใส่ไว้ในรายการจนแคชมีข้อนี้แล้ว
+   * ทำไมต้องเก็บทั้งก้อน: แคชของ React Query แจ้งหน้าจอช้ากว่า state ของหน้านี้ 1 รอบวาด — ถ้าใช้แค่รหัส
+   * รอบนั้นหาข้อไม่เจอ → หน้าจอกระพริบไปข้อ 1 แล้วตัวแก้ถูกสร้างใหม่ (ไฟล์ที่ระบบบันทึกข้อให้ก่อนส่ง
+   * ถูกยกเลิกกลางทาง — พบตอนเขียน test ขั้น 5.5 ก3)
+   */
+  const [justCreated, setJustCreatedQuestion] = useState<QuizQuestion | null>(null)
+  const questions = [
+    ...quiz.questions,
+    ...(justCreated && !quiz.questions.some((question) => question.id === justCreated.id)
+      ? [justCreated]
+      : []),
+  ].sort((a, b) => a.order - b.order)
   const [dirty, setDirty] = useState(false)
+  /** ตัวแก้กำลังส่งไฟล์ประกอบโจทย์ */
+  const [uploading, setUploading] = useState(false)
   const [pending, setPending] = useState<Selection | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<QuizQuestion | null>(null)
   const [deleteError, setDeleteError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<NoticeValue | null>(null)
   const [addOpen, setAddOpen] = useState(false)
-  const leave = useLeaveGuard(dirty && !locked)
+  const leave = useLeaveGuard((dirty || uploading) && !locked)
 
   // ข้อที่แสดงจริง: ยังไม่ได้เลือก / ข้อที่เลือกถูกลบไปแล้ว (เช่น อีกแท็บลบ) → ข้อแรก
   const firstQuestion = questions[0]
@@ -96,6 +118,7 @@ export default function QuizQuestionsTab() {
   })
 
   const handleDirtyChange = useCallback((value: boolean) => setDirty(value), [])
+  const handleUploadingChange = useCallback((value: boolean) => setUploading(value), [])
 
   /** แก้ข้อมูลชุดนี้ในแคชทันที (หน้าจอเปลี่ยนเลย) — refreshQuizzes ตามหลังเพื่อยืนยันกับระบบ */
   function patchQuiz(update: (questions: QuizQuestion[]) => QuizQuestion[]) {
@@ -104,9 +127,18 @@ export default function QuizQuestionsTab() {
     )
   }
 
-  /** เปลี่ยนข้อ: ข้อเดิมแก้ค้าง → ถามก่อน */
+  /** สื่อของข้อหนึ่งเปลี่ยน (ส่วนไฟล์ประกอบโจทย์ของตัวแก้) → แก้แคชทันที */
+  function patchMedia(questionId: number, update: (media: QuizMedia[]) => QuizMedia[]) {
+    patchQuiz((list) =>
+      list.map((question) =>
+        question.id === questionId ? { ...question, media: update(question.media) } : question,
+      ),
+    )
+  }
+
+  /** เปลี่ยนข้อ: ข้อเดิมแก้ค้าง / กำลังส่งไฟล์ → ถามก่อน */
   function requestSelect(next: Selection) {
-    if (dirty && !locked) {
+    if ((dirty || uploading) && !locked) {
       setPending(next)
       return
     }
@@ -115,7 +147,8 @@ export default function QuizQuestionsTab() {
 
   function applySelect(next: Selection) {
     setDirty(false)
-    setJustCreated(null)
+    setUploading(false)
+    setJustCreatedQuestion(null)
     setNotice(null)
     if (next.kind === 'new') setNewRound((value) => value + 1)
     setSelection(next)
@@ -132,7 +165,7 @@ export default function QuizQuestionsTab() {
     )
     if (created) {
       setDirty(false)
-      setJustCreated(saved.id)
+      setJustCreatedQuestion(saved)
       setSelection({ kind: 'question', id: saved.id })
     }
     void refreshQuizzes(queryClient, course.id, quiz.id)
@@ -155,6 +188,7 @@ export default function QuizQuestionsTab() {
       await deleteQuestion(course.id, question.id)
       setConfirmDelete(null)
       patchQuiz((list) => list.filter((item) => item.id !== question.id))
+      setJustCreatedQuestion(null)
       // เลือกข้อที่มาแทนที่ (ข้อถัดไปเลื่อนขึ้นมา) หรือข้อก่อนหน้าถ้าลบข้อสุดท้าย
       const rest = questions.filter((item) => item.id !== question.id)
       const next = rest[Math.min(index, rest.length - 1)]
@@ -360,17 +394,25 @@ export default function QuizQuestionsTab() {
           />
         ) : (
           <QuestionEditor
-            key={newType ? `new-${newRound}` : `q${currentQuestion?.id}`}
+            // ข้อที่เพิ่งสร้างใช้ key เดิมของข้อใหม่ — ตัวแก้ตัวเดิมทำงานต่อ (ไฟล์ที่ระบบบันทึกข้อให้ก่อนส่ง
+            // ยังส่งต่อได้ — คท3) ; เลือกข้ออื่นแล้วกลับมา = ตัวแก้ใหม่ตามปกติ
+            key={
+              newType || (currentQuestion !== null && currentQuestion.id === justCreated?.id)
+                ? `new-${newRound}`
+                : `q${currentQuestion?.id}`
+            }
             courseId={course.id}
             quizId={quiz.id}
             question={currentQuestion}
             newKind={newType ?? 'mcq'}
             number={number}
             locked={locked}
-            initiallySaved={currentQuestion !== null && currentQuestion.id === justCreated}
+            initiallySaved={currentQuestion !== null && currentQuestion.id === justCreated?.id}
             onSaved={handleSaved}
             onDelete={() => (currentQuestion ? setConfirmDelete(currentQuestion) : discardNew())}
             onDirtyChange={handleDirtyChange}
+            onMediaChange={patchMedia}
+            onUploadingChange={handleUploadingChange}
           />
         )}
       </div>
@@ -378,7 +420,7 @@ export default function QuizQuestionsTab() {
       {pending && (
         <ConfirmDialog
           title={t('quizzes.switchTitle')}
-          description={[t('quizzes.switchBody')]}
+          description={[uploading ? t('quizzes.switchUploadBody') : t('quizzes.switchBody')]}
           confirmLabel={t('quizzes.switchConfirm')}
           cancelLabel={t('quizzes.switchStay')}
           onConfirm={() => {
@@ -409,7 +451,7 @@ export default function QuizQuestionsTab() {
       {leave.asking && (
         <ConfirmDialog
           title={t('quizzes.leaveTitle')}
-          description={[t('quizzes.leaveQuestionBody')]}
+          description={[uploading ? t('quizzes.leaveUploadBody') : t('quizzes.leaveQuestionBody')]}
           confirmLabel={t('quizzes.leaveConfirm')}
           cancelLabel={t('quizzes.leaveStay')}
           onConfirm={leave.proceed}

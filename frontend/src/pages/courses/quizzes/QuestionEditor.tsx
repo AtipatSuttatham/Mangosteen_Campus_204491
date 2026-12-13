@@ -15,36 +15,45 @@
  * - บันทึกทีละข้อ ("บันทึกข้อนี้") ส่งทั้งข้อ (docs/api.md §11.4) ; ตรวจในหน้าก่อน (questionForm.ts) backend ตรวจซ้ำ
  * - question = null → ข้อใหม่ที่ยังไม่บันทึก ("ทิ้งข้อนี้" แทน "ลบข้อนี้")
  * - locked (มีผู้เรียนทำแล้ว / ผู้ดูแลระบบ / วิชาที่ปิด): ทุกช่องกดไม่ได้ ไม่มีปุ่ม
- * - ยังไม่มีปุ่มรูปของตัวเลือก / ไฟล์ประกอบโจทย์ — ทำในขั้น 5.5 ก3 (คถ1) ; รูป / ไฟล์ที่มีอยู่แล้วคงไว้ตามเดิม
- *   (ส่ง id ของตัวเลือกเดิมกลับไป → backend ไม่แตะรูป ; สื่อของโจทย์ไม่อยู่ในข้อมูลที่ส่ง)
+ * - ขั้น 5.5 ก3 (board "ปรนัยที่ตัวเลือกเป็นรูป" + "สถานะของไฟล์ประกอบโจทย์และรูปตัวเลือก"):
+ *   - ไฟล์ประกอบโจทย์ = QuestionMediaSection — ส่งทันทีที่เลือก แยกจาก "บันทึกข้อนี้" (คธ1) ;
+ *     ข้อใหม่แนบได้เลย ระบบบันทึกข้อให้ก่อน (คท3 — ตัวแก้นี้ให้ checkBeforeAttach / saveBeforeAttach)
+ *   - รูปของตัวเลือก = ส่งพร้อม "บันทึกข้อนี้" (คธ1 — ตัวเลือกที่มีแต่รูปต้องได้รูปในคำขอเดียวกับการบันทึก)
+ *     ระหว่างรอมีป้าย "รอบันทึกพร้อมข้อนี้" ; มีแต่รูปต้องกรอกคำอธิบายรูป
  * - ปุ่มที่กดไม่ได้ชั่วคราว (ลบตัวเลือกเมื่อเหลือ 2 / เพิ่มเมื่อครบ 6) ใช้ aria-disabled ไม่ใช่ disabled —
  *   ปุ่มที่ disabled ขณะโฟกัสอยู่ Chrome ทิ้งโฟกัสไปต้นหน้า (กติกาโฟกัส กภ1)
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../../api/client'
 import { errorMessage, fieldErrorMessage } from '../../../api/errors'
-import { createQuestion, updateQuestion, type QuizQuestion } from '../../../api/quizzes'
+import { createQuestion, updateQuestion, type QuizMedia, type QuizQuestion } from '../../../api/quizzes'
 import { Button, StatusBadge } from '../../../components/ui'
+import { ContentKindIcon } from '../content/contentIcons'
 import { LOCKED } from '../content/RowControls'
 import { CheckIcon, InfoIcon, PlusIcon } from '../icons'
+import { QuestionMediaSection } from './QuestionMediaSection'
 import {
   MCQ_MAX_CHOICES,
   MCQ_MIN_CHOICES,
   CHOICE_TEXT_MAX,
   QUESTION_TEXT_MAX,
   buildQuestionInput,
+  choiceHasImage,
   emptyChoice,
   errorsFromServer,
   formFromQuestion,
   hasErrors,
   newQuestionForm,
+  questionImages,
   sameForm,
   validateQuestion,
+  type ChoiceDraft,
   type EditableType,
   type QuestionErrors,
   type QuestionForm,
 } from './questionForm'
+import { checkQuizFile, quizAccept } from './quizFileRules'
 import { questionTypeName } from './quizLabels'
 
 /** ช่องข้อความหลายบรรทัด — หน้าตาเดียวกับคำอธิบายในแท็บตั้งค่า */
@@ -65,6 +74,37 @@ const REMOVE_BUTTON =
   'bg-transparent p-0 text-ink-muted not-aria-disabled:hover:bg-track not-aria-disabled:hover:text-brand ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
   LOCKED
+
+/** ปุ่มใส่รูปให้ตัวเลือก: กรอบเหมือนช่องกรอก ไอคอนรูปภาพ (ตาม board ปรนัย) */
+const IMAGE_BUTTON =
+  'inline-flex size-[46px] shrink-0 cursor-pointer items-center justify-center rounded-control border ' +
+  'border-line-strong bg-surface p-0 text-brand not-aria-disabled:hover:border-brand ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
+  LOCKED
+
+/**
+ * รูปของตัวเลือกในตัวแก้: รูปที่เพิ่งเลือก (ยังไม่ส่ง) แสดงจากไฟล์ในเครื่อง ; ไม่งั้นแสดงรูปที่บันทึกไว้
+ * รูปเป็นของตกแต่ง (alt ว่าง) — คำอธิบายรูปอยู่ในช่องข้าง ๆ แล้ว
+ */
+function ChoiceThumb({ file, link }: { file: File | null; link: string | null }) {
+  // jsdom (test) ไม่มี URL.createObjectURL → ไม่แสดงตัวอย่าง (ไม่กระทบการทำงาน)
+  const localUrl = useMemo(
+    () => (file && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null),
+    [file],
+  )
+  useEffect(
+    () => () => {
+      if (localUrl) URL.revokeObjectURL(localUrl)
+    },
+    [localUrl],
+  )
+  const src = file ? localUrl : link
+  return (
+    <span className="flex h-[120px] w-full items-center justify-center overflow-hidden rounded-[7px] border border-line-soft bg-canvas-soft text-brand lg:h-24 lg:w-[150px]">
+      {src ? <img src={src} alt="" className="size-full object-contain" /> : <ContentKindIcon kind="image" />}
+    </span>
+  )
+}
 
 /** ข้อความ error ใต้ช่อง (หน้าตาเดียวกับ TextField) */
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
@@ -113,6 +153,10 @@ export type QuestionEditorProps = {
   onDelete: () => void
   /** แจ้งแท็บว่ามีการแก้ที่ยังไม่บันทึกไหม (ถามก่อนเปลี่ยนข้อ / ออกจากหน้า) */
   onDirtyChange: (dirty: boolean) => void
+  /** สื่อของข้อเปลี่ยน (เพิ่ม / แก้คำอธิบาย / ลบ / เลื่อน) → แท็บแก้แคช */
+  onMediaChange: (questionId: number, update: (media: QuizMedia[]) => QuizMedia[]) => void
+  /** กำลังส่งไฟล์ประกอบโจทย์อยู่ไหม (แท็บถามก่อนเปลี่ยนข้อ / ออกจากหน้า) */
+  onUploadingChange: (uploading: boolean) => void
 }
 
 export function QuestionEditor({
@@ -126,6 +170,8 @@ export function QuestionEditor({
   onSaved,
   onDelete,
   onDirtyChange,
+  onMediaChange,
+  onUploadingChange,
 }: QuestionEditorProps) {
   const { t } = useTranslation()
   const ids = {
@@ -150,10 +196,21 @@ export function QuestionEditor({
   const [formError, setFormError] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(initiallySaved)
+  /** ระบบเพิ่งบันทึกข้อใหม่ให้ตอนแนบไฟล์ (คท3) → กล่องเขียว "บันทึกข้อนี้ให้แล้ว เป็นข้อ N" */
+  const [autoSavedNumber, setAutoSavedNumber] = useState<number | null>(null)
+  /** แนบไฟล์สำเร็จตอนข้อเดิมยังแก้ค้าง → กล่องส้มบอกว่าการแก้อื่นยังไม่บันทึก (ชื่อไฟล์) */
+  const [attachedWhileDirty, setAttachedWhileDirty] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const choiceRefs = useRef(new Map<string, HTMLInputElement>())
   const addButtonRef = useRef<HTMLButtonElement>(null)
-  /** key ของช่องตัวเลือกที่ต้องโฟกัสหลังเพิ่ม / ลบตัวเลือก (ทำหลังวาดใหม่) */
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  /** ตัวเลือกที่กำลังเลือกรูปให้ (หน้าต่างเลือกไฟล์มีบานเดียวใช้ร่วมกัน) */
+  const pickingKey = useRef<string | null>(null)
+  /**
+   * สิ่งที่ต้องโฟกัสหลังวาดใหม่: key ของช่องตัวเลือก (หลังเพิ่ม / ลบตัวเลือก), 'add' (ปุ่มเพิ่มตัวเลือก),
+   * 'alt:<key>' (ช่องคำอธิบายรูปหลังใส่รูป), 'image:<key>' (ปุ่มใส่รูปหลังเอารูปออก)
+   */
   const focusNext = useRef<string | 'add' | null>(null)
 
   // ข้อใหม่เทียบกับฟอร์มว่าง: เพิ่งกดเพิ่มแล้วยังไม่พิมพ์ = ไม่ถือว่าแก้ (เปลี่ยนข้อได้ไม่ต้องถาม — ข้อใหม่หายไปเฉย ๆ)
@@ -161,6 +218,9 @@ export function QuestionEditor({
   useEffect(() => {
     onDirtyChange(dirty && !locked)
   }, [dirty, locked, onDirtyChange])
+  useEffect(() => {
+    onUploadingChange(uploading)
+  }, [uploading, onUploadingChange])
 
   // ข้อใหม่: โฟกัสช่องโจทย์ทันที — ปุ่มเพิ่มที่เพิ่งกดอาจหายไป (หน้าว่าง → ตัวแก้) ทำให้โฟกัสตกไปที่ body
   // และสิ่งถัดไปที่ผู้สอนทำคือพิมพ์โจทย์อยู่แล้ว (พบตอนทดสอบใน Chrome ขั้น 5.5 ก2)
@@ -176,47 +236,68 @@ export function QuestionEditor({
     focusNext.current = null
     if (target === 'add') addButtonRef.current?.focus()
     else choiceRefs.current.get(target)?.focus()
+    // ช่อง / ปุ่มที่เกิดใหม่หลังใส่ / เอารูปออก — หาด้วย data-focus (ไม่ต้องเก็บ ref ทุกช่อง)
+    if (target.includes(':')) {
+      document.querySelector<HTMLElement>(`[data-focus="${target}"]`)?.focus()
+    }
   })
 
   const disabled = locked || saving
 
-  /** ข้อความของรหัส error: ขึ้นต้น quizzes. = ข้อความของหน้านี้ ; อื่น ๆ = รหัสกลางของ backend */
+  /**
+   * ข้อความของรหัส error: ขึ้นต้น quizzes. = ข้อความของหน้านี้ ; รหัสไฟล์ (รูปของตัวเลือกที่ตรวจในหน้า —
+   * quizFileRules.ts) อยู่ในกลุ่ม error กลาง ; อื่น ๆ = รหัสรายช่องของ backend
+   */
   const message = (code: string | undefined): string | undefined => {
     if (!code) return undefined
-    return code.startsWith('quizzes.') ? t(code as 'quizzes.pointsInvalid') : fieldErrorMessage(code)
+    if (code.startsWith('quizzes.')) return t(code as 'quizzes.pointsInvalid')
+    if (code === 'quiz_image_type_not_allowed' || code.startsWith('content_file_')) return errorMessage(code)
+    return fieldErrorMessage(code)
   }
 
-  /** แก้ค่าในฟอร์ม: ซ่อนป้าย "บันทึกแล้ว" + ล้าง error ของช่องที่แก้ */
+  /** แก้ค่าในฟอร์ม: ซ่อนป้าย "บันทึกแล้ว" / กล่องแจ้งผลการแนบ + ล้าง error ของช่องที่แก้ */
   function update(next: QuestionForm, clear: (current: QuestionErrors) => QuestionErrors) {
     setForm(next)
     setSaved(false)
+    setAutoSavedNumber(null)
+    setAttachedWhileDirty(null)
     setFormError(undefined)
     setErrors(clear)
   }
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault()
-    if (disabled) return
+  /**
+   * ตรวจในหน้า ; ไม่ผ่าน = แสดงช่องแดง — ใช้ทั้งตอนกด "บันทึกข้อนี้" และตอนกดแนบไฟล์ของข้อใหม่ (คท3)
+   * @param withSummary แสดงข้อความสรุปท้ายฟอร์มด้วย (ตอนแนบไฟล์ ส่วนไฟล์บอกเหตุผลเองใต้ปุ่ม)
+   */
+  function checkForm(withSummary: boolean): boolean {
     const found = validateQuestion(form)
-    if (hasErrors(found)) {
-      setErrors(found)
-      setFormError(t('quizzes.fixErrors'))
-      return
-    }
+    if (!hasErrors(found)) return true
+    setErrors(found)
+    if (withSummary) setFormError(t('quizzes.fixErrors'))
+    return false
+  }
+
+  /**
+   * บันทึกทั้งข้อ (+ รูปใหม่ของตัวเลือก — คธ1) ; คืนข้อที่บันทึกแล้ว หรือ null ถ้าไม่สำเร็จ (บอกเหตุผลในฟอร์มแล้ว)
+   * เรียกหลัง checkForm ผ่าน
+   */
+  async function persist(): Promise<QuizQuestion | null> {
     setSaving(true)
     setFormError(undefined)
     try {
       const creating = question === null
       const input = buildQuestionInput(form, creating)
+      const images = questionImages(form)
       const result = creating
-        ? await createQuestion(courseId, quizId, input)
-        : await updateQuestion(courseId, question.id, input)
+        ? await createQuestion(courseId, quizId, input, images)
+        : await updateQuestion(courseId, question.id, input, images)
       const fresh = formFromQuestion(result)
       setBaseline(fresh)
       setForm(fresh)
       setErrors({})
-      setSaved(true)
+      setAttachedWhileDirty(null)
       onSaved(result, creating)
+      return result
     } catch (caught) {
       if (caught instanceof ApiError && Object.keys(caught.fields).length > 0) {
         setErrors(errorsFromServer(caught.fields, form))
@@ -224,9 +305,50 @@ export function QuestionEditor({
       } else {
         setFormError(errorMessage(caught instanceof ApiError ? caught.code : 'unknown'))
       }
+      return null
     } finally {
       setSaving(false)
     }
+  }
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault()
+    if (disabled || !checkForm(true)) return
+    if (await persist()) {
+      setAutoSavedNumber(null)
+      setSaved(true)
+    }
+  }
+
+  /**
+   * เลือกรูปให้ตัวเลือก: ตรวจชนิด / ขนาดในหน้า (ไม่ผ่าน = ข้อความแดงใต้ตัวเลือก ไม่ใส่รูป) ;
+   * ผ่าน = เก็บไว้ในฟอร์มรอส่งพร้อม "บันทึกข้อนี้" (คธ1) — แทนรูปเดิมถ้ามี
+   */
+  function attachChoiceImage(key: string, file: File) {
+    if (form.kind !== 'mcq') return
+    const problem = checkQuizFile(file, 'choice')
+    if (problem) {
+      setErrors((current) => ({ ...current, choiceText: { ...current.choiceText, [key]: problem } }))
+      return
+    }
+    const choices = form.choices.map((choice) =>
+      choice.key === key ? { ...choice, newImage: file, removeImage: false } : choice,
+    )
+    update({ ...form, choices }, (current) => {
+      const choiceText = { ...current.choiceText }
+      delete choiceText[key]
+      return { ...current, choiceText, choices: undefined }
+    })
+    // ช่องคำอธิบายรูปปรากฏขึ้นมาใหม่ — โฟกัสให้กรอกต่อได้เลย (ตัวเลือกที่มีแต่รูปต้องกรอก)
+    focusNext.current = `alt:${key}`
+  }
+
+  /** ข้อใหม่: ระบบบันทึกข้อให้ก่อนส่งไฟล์ (คท3) — ส่วนไฟล์ตรวจด้วย checkForm(false) มาแล้วตอนกดแนบ */
+  async function saveBeforeAttach(): Promise<QuizQuestion | null> {
+    if (disabled) return null
+    const result = await persist()
+    if (result) setAutoSavedNumber(result.order)
+    return result
   }
 
   const kind = form.kind
@@ -241,6 +363,15 @@ export function QuestionEditor({
       className="flex flex-col gap-5 rounded-card border border-line bg-surface px-4 py-[18px] lg:px-6 lg:py-6"
       aria-labelledby={`${ids.text}-heading`}
     >
+      {autoSavedNumber !== null && (
+        <p
+          role="status"
+          className="m-0 flex items-center gap-2 rounded-[10px] bg-ok-soft px-3.5 py-2.5 text-sm font-semibold text-ok"
+        >
+          <CheckIcon />
+          {t('quizzes.autoSaved', { number: autoSavedNumber })}
+        </p>
+      )}
       <div className="flex items-center gap-2.5">
         <h2 id={`${ids.text}-heading`} className="m-0 font-display text-[22px] leading-tight font-semibold">
           {question ? t('quizzes.questionNumber', { number }) : t('quizzes.newQuestion')}
@@ -252,9 +383,10 @@ export function QuestionEditor({
           <Button
             variant="danger-text"
             className={`ml-auto ${LOCKED}`}
-            aria-disabled={saving || undefined}
+            // ระหว่างส่งไฟล์ลบข้อไม่ได้ (ไฟล์ที่กำลังส่งจะไม่มีข้อให้ผูก)
+            aria-disabled={saving || uploading || undefined}
             onClick={() => {
-              if (!saving) onDelete()
+              if (!saving && !uploading) onDelete()
             }}
           >
             {question ? t('quizzes.deleteQuestion') : t('quizzes.discardQuestion')}
@@ -287,28 +419,71 @@ export function QuestionEditor({
           }
         />
         {textError && <FieldError id={ids.textError}>{textError}</FieldError>}
-        {question && question.media.length > 0 && (
-          <p className="m-0 text-[13.5px] text-ink-muted">
-            {t('quizzes.mediaKept', { count: question.media.length })}
-          </p>
-        )}
       </div>
 
+      {/* ไฟล์ประกอบโจทย์: ส่งทันทีที่เลือก (คธ1) ; ข้อใหม่ระบบบันทึกข้อให้ก่อน (คท3) */}
+      <QuestionMediaSection
+        courseId={courseId}
+        question={question}
+        locked={locked}
+        busy={saving}
+        checkBeforeAttach={() => !disabled && checkForm(false)}
+        saveBeforeAttach={saveBeforeAttach}
+        onMediaChange={onMediaChange}
+        onAttached={(name) => {
+          // ข้อเดิมแก้ค้าง: ไฟล์บันทึกแล้วแต่การแก้อื่นยังไม่ — บอกให้ชัด ไม่ให้เข้าใจว่าบันทึกทั้งหมดแล้ว
+          if (question !== null && dirty) setAttachedWhileDirty(name)
+        }}
+        onUploadingChange={setUploading}
+      />
+      {attachedWhileDirty && (
+        <p
+          role="status"
+          className="m-0 flex items-start gap-2 rounded-[10px] bg-warn-soft px-3.5 py-2.5 text-sm leading-[1.55] font-semibold text-warn"
+        >
+          <span className="mt-0.5 shrink-0">
+            <InfoIcon />
+          </span>
+          {t('quizzes.mediaAttachedUnsaved', { name: attachedWhileDirty })}
+        </p>
+      )}
+
       {kind === 'mcq' ? (
-        <McqChoices
-          form={form}
-          errors={errors}
-          disabled={disabled}
-          locked={locked}
-          ids={ids}
-          message={message}
-          choiceRefs={choiceRefs}
-          addButtonRef={addButtonRef}
-          onChange={(next, clear) => update(next, clear)}
-          requestFocus={(target) => {
-            focusNext.current = target
-          }}
-        />
+        <>
+          <McqChoices
+            form={form}
+            errors={errors}
+            disabled={disabled}
+            locked={locked}
+            ids={ids}
+            message={message}
+            choiceRefs={choiceRefs}
+            addButtonRef={addButtonRef}
+            onChange={(next, clear) => update(next, clear)}
+            onPickImage={(key) => {
+              if (disabled) return
+              pickingKey.current = key
+              imageInputRef.current?.click()
+            }}
+            requestFocus={(target) => {
+              focusNext.current = target
+            }}
+          />
+          {/* ช่องเลือกรูปของตัวเลือก (ซ่อน) — ปุ่มรูปภาพ / "เปลี่ยนรูป" ของแต่ละตัวเลือกสั่งเปิด */}
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept={quizAccept('choice')}
+            className="hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file && pickingKey.current) attachChoiceImage(pickingKey.current, file)
+            }}
+          />
+        </>
       ) : (
         <TrueFalseAnswer
           form={form}
@@ -395,6 +570,7 @@ function McqChoices({
   choiceRefs,
   addButtonRef,
   onChange,
+  onPickImage,
   requestFocus,
 }: {
   form: QuestionForm & { kind: 'mcq' }
@@ -406,6 +582,8 @@ function McqChoices({
   choiceRefs: React.RefObject<Map<string, HTMLInputElement>>
   addButtonRef: React.RefObject<HTMLButtonElement | null>
   onChange: (next: QuestionForm, clear: (current: QuestionErrors) => QuestionErrors) => void
+  /** เปิดหน้าต่างเลือกรูปให้ตัวเลือกนี้ (ตัวแก้ตรวจไฟล์แล้วใส่ในฟอร์ม) */
+  onPickImage: (key: string) => void
   requestFocus: (target: string | 'add') => void
 }) {
   const { t } = useTranslation()
@@ -418,7 +596,23 @@ function McqChoices({
   const clearChoice = (key: string) => (current: QuestionErrors) => {
     const choiceText = { ...current.choiceText }
     delete choiceText[key]
-    return { ...current, choiceText, choices: undefined }
+    const choiceAlt = { ...current.choiceAlt }
+    delete choiceAlt[key]
+    return { ...current, choiceText, choiceAlt, choices: undefined }
+  }
+
+  /** แก้ตัวเลือกช่องหนึ่ง */
+  function patchChoice(key: string, patch: Partial<ChoiceDraft>) {
+    const choices = form.choices.map((item) => (item.key === key ? { ...item, ...patch } : item))
+    onChange({ ...form, choices }, clearChoice(key))
+  }
+
+  /** เอารูปออก: รูปที่เพิ่งเลือก = ทิ้ง ; รูปที่บันทึกไว้ = สั่งลบตอนบันทึก (remove_image) */
+  function removeImage(choice: ChoiceDraft) {
+    if (disabled) return
+    // ปุ่มที่กดหายไปพร้อมการ์ดรูป → โฟกัสปุ่มใส่รูปที่กลับมาในแถวเดิม
+    requestFocus(`image:${choice.key}`)
+    patchChoice(choice.key, { newImage: null, removeImage: choice.imageLink !== null })
   }
 
   function remove(index: number) {
@@ -453,80 +647,176 @@ function McqChoices({
       {form.choices.map((choice, index) => {
         const number = index + 1
         const isCorrect = choice.key === form.correctKey
+        const hasImage = choiceHasImage(choice)
         const error = message(errors.choiceText?.[choice.key])
+        const altError = message(errors.choiceAlt?.[choice.key])
         const errorId = `${ids.choices}-${choice.key}-error`
+        const altId = `${ids.choices}-${choice.key}-alt`
+        const altErrorId = `${altId}-error`
+
+        const textInput = (
+          <input
+            ref={(element) => {
+              if (element) choiceRefs.current.set(choice.key, element)
+              else choiceRefs.current.delete(choice.key)
+            }}
+            aria-label={t('quizzes.choiceLabel', { number })}
+            placeholder={hasImage ? t('quizzes.choiceTextOptional') : undefined}
+            maxLength={CHOICE_TEXT_MAX}
+            autoComplete="off"
+            disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className={`${INPUT} ${hasImage ? 'h-10 text-sm' : 'grow'} ${error ? 'border-danger' : 'border-line-strong'}`}
+            value={choice.text}
+            onChange={(event) => patchChoice(choice.key, { text: event.target.value })}
+          />
+        )
+        // คำตอบที่ถูก: วิทยุกลุ่มเดียวกัน ; จอใหญ่บอกเต็ม / มือถือ "ถูก" (ตาม board)
+        const correctPick = (
+          <label
+            className={
+              'inline-flex shrink-0 items-center gap-2 rounded-control border px-3 text-sm ' +
+              'whitespace-nowrap lg:min-w-[180px] ' +
+              (hasImage ? 'h-10 ' : 'h-[46px] ') +
+              'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ' +
+              (disabled ? 'cursor-not-allowed ' : 'cursor-pointer ') +
+              (isCorrect
+                ? 'border-ok bg-ok-soft font-semibold text-ok'
+                : 'border-line-strong bg-surface font-medium text-ink-muted')
+            }
+          >
+            <input
+              type="radio"
+              name={ids.radio}
+              checked={isCorrect}
+              disabled={disabled}
+              aria-label={t('quizzes.correctLabel', { number })}
+              onChange={() =>
+                onChange({ ...form, correctKey: choice.key }, (current) => ({
+                  ...current,
+                  choices: undefined,
+                }))
+              }
+              className="m-0 size-[17px] accent-ok focus-visible:outline-none"
+            />
+            <span aria-hidden="true" className="max-lg:hidden">
+              {isCorrect ? t('quizzes.correctChoice') : t('quizzes.setCorrect')}
+            </span>
+            <span aria-hidden="true" className="lg:hidden">
+              {t('quizzes.correctShort')}
+            </span>
+          </label>
+        )
+        const removeButton = !locked && (
+          <button
+            type="button"
+            className={REMOVE_BUTTON}
+            aria-label={t('quizzes.removeChoice', { number })}
+            aria-disabled={disabled || !canRemove || undefined}
+            onClick={() => remove(index)}
+          >
+            <RemoveIcon />
+          </button>
+        )
+
+        if (!hasImage) {
+          // ตัวเลือกข้อความ: [ข้อความ] [รูปภาพ] [คำตอบที่ถูก] [✕] (board ปรนัย)
+          return (
+            <div key={choice.key} className="flex flex-col gap-1">
+              <div className="flex items-center gap-2 lg:gap-3">
+                {textInput}
+                {!locked && (
+                  <button
+                    type="button"
+                    data-focus={`image:${choice.key}`}
+                    className={IMAGE_BUTTON}
+                    aria-label={t('quizzes.choiceAddImage', { number })}
+                    aria-disabled={disabled || undefined}
+                    onClick={() => onPickImage(choice.key)}
+                  >
+                    <ContentKindIcon kind="image" size={18} />
+                  </button>
+                )}
+                {correctPick}
+                {removeButton}
+              </div>
+              {error && <FieldError id={errorId}>{error}</FieldError>}
+            </div>
+          )
+        }
+
+        // ตัวเลือกที่มีรูป: การ์ด [รูป | ข้อความ + คำอธิบายรูป | คำตอบที่ถูก / เปลี่ยนรูป / เอารูปออก]
+        // (board "ปรนัยที่ตัวเลือกเป็นรูป" ; ตัวที่ถูกมีแถบเขียวด้านซ้าย)
         return (
           <div key={choice.key} className="flex flex-col gap-1">
-            <div className="flex items-center gap-2 lg:gap-3">
-              <input
-                ref={(element) => {
-                  if (element) choiceRefs.current.set(choice.key, element)
-                  else choiceRefs.current.delete(choice.key)
-                }}
-                aria-label={t('quizzes.choiceLabel', { number })}
-                maxLength={CHOICE_TEXT_MAX}
-                autoComplete="off"
-                disabled={disabled}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? errorId : undefined}
-                className={`${INPUT} grow ${error ? 'border-danger' : 'border-line-strong'}`}
-                value={choice.text}
-                onChange={(event) => {
-                  const choices = form.choices.map((item) =>
-                    item.key === choice.key ? { ...item, text: event.target.value } : item,
-                  )
-                  onChange({ ...form, choices }, clearChoice(choice.key))
-                }}
-              />
-              {/* คำตอบที่ถูก: วิทยุกลุ่มเดียวกัน ; จอใหญ่บอกเต็ม / มือถือ "ถูก" (ตาม board) */}
-              <label
-                className={
-                  'inline-flex h-[46px] shrink-0 items-center gap-2 rounded-control border px-3 text-sm ' +
-                  'whitespace-nowrap lg:min-w-[180px] ' +
-                  'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ' +
-                  (disabled ? 'cursor-not-allowed ' : 'cursor-pointer ') +
-                  (isCorrect
-                    ? 'border-ok bg-ok-soft font-semibold text-ok'
-                    : 'border-line-strong bg-surface font-medium text-ink-muted')
-                }
-              >
-                <input
-                  type="radio"
-                  name={ids.radio}
-                  checked={isCorrect}
-                  disabled={disabled}
-                  aria-label={t('quizzes.correctLabel', { number })}
-                  onChange={() =>
-                    onChange({ ...form, correctKey: choice.key }, (current) => ({
-                      ...current,
-                      choices: undefined,
-                    }))
-                  }
-                  className="m-0 size-[17px] accent-ok focus-visible:outline-none"
-                />
-                <span aria-hidden="true" className="max-lg:hidden">
-                  {isCorrect ? t('quizzes.correctChoice') : t('quizzes.setCorrect')}
-                </span>
-                <span aria-hidden="true" className="lg:hidden">
-                  {t('quizzes.correctShort')}
-                </span>
-              </label>
-              {!locked && (
-                <button
-                  type="button"
-                  className={REMOVE_BUTTON}
-                  aria-label={t('quizzes.removeChoice', { number })}
-                  aria-disabled={disabled || !canRemove || undefined}
-                  onClick={() => remove(index)}
-                >
-                  <RemoveIcon />
-                </button>
-              )}
+            <div
+              className={
+                'grid gap-3 rounded-[10px] border bg-surface p-2.5 lg:grid-cols-[150px_minmax(0,1fr)_auto] ' +
+                (isCorrect ? 'border-accent shadow-[inset_3px_0_0_var(--color-ok)]' : 'border-line')
+              }
+            >
+              <ChoiceThumb file={choice.newImage} link={choice.removeImage ? null : choice.imageLink} />
+              <div className="flex min-w-0 flex-col gap-2">
+                {choice.newImage && (
+                  <StatusBadge tone="mute" size="sm" className="self-start">
+                    {t('quizzes.choiceImagePending')}
+                  </StatusBadge>
+                )}
+                {textInput}
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={altId} className="text-[13.5px] font-semibold">
+                    {t('quizzes.choiceAltLabel')}{' '}
+                    <span className="font-normal text-ink-muted">
+                      {choice.text.trim() ? t('quizzes.choiceAltOptional') : t('quizzes.choiceAltRequired')}
+                    </span>
+                  </label>
+                  <input
+                    id={altId}
+                    data-focus={`alt:${choice.key}`}
+                    aria-label={t('quizzes.choiceAltLabelFull', { number })}
+                    maxLength={300}
+                    autoComplete="off"
+                    disabled={disabled}
+                    aria-invalid={altError ? true : undefined}
+                    aria-describedby={altError ? altErrorId : undefined}
+                    className={`${INPUT} h-10 text-sm ${altError ? 'border-danger' : 'border-line-strong'}`}
+                    value={choice.imageAlt}
+                    onChange={(event) => patchChoice(choice.key, { imageAlt: event.target.value })}
+                  />
+                  {altError && <FieldError id={altErrorId}>{altError}</FieldError>}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:flex-nowrap lg:items-end">
+                {correctPick}
+                {!locked && (
+                  <>
+                    <Button
+                      variant="text"
+                      className={`h-10 ${LOCKED}`}
+                      aria-label={t('quizzes.choiceChangeImageLabel', { number })}
+                      aria-disabled={disabled || undefined}
+                      onClick={() => {
+                        if (!disabled) onPickImage(choice.key)
+                      }}
+                    >
+                      {t('quizzes.choiceChangeImage')}
+                    </Button>
+                    <Button
+                      variant="danger-text"
+                      className={`h-10 ${LOCKED}`}
+                      aria-label={t('quizzes.choiceRemoveImageLabel', { number })}
+                      aria-disabled={disabled || undefined}
+                      onClick={() => removeImage(choice)}
+                    >
+                      {t('quizzes.choiceRemoveImage')}
+                    </Button>
+                  </>
+                )}
+                {removeButton}
+              </div>
             </div>
             {error && <FieldError id={errorId}>{error}</FieldError>}
-            {choice.imageLink && (
-              <p className="m-0 text-[13.5px] text-ink-muted">{t('quizzes.choiceHasImage')}</p>
-            )}
           </div>
         )
       })}

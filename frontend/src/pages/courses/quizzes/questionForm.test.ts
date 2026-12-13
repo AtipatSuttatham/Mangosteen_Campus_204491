@@ -1,5 +1,5 @@
 /**
- * test ของส่วนคำนวณตัวแก้คำถาม (questionForm.ts — ขั้น 5.5 ก2)
+ * test ของส่วนคำนวณตัวแก้คำถาม (questionForm.ts — ขั้น 5.5 ก2 ; รูปของตัวเลือก ขั้น 5.5 ก3)
  * กติกาที่ตรวจตรงกับ backend `assessments/question_services.py` (ถ้า test นี้แดงหลังแก้กติกา ให้ดูฝั่งนั้นด้วย)
  */
 import { describe, expect, it } from 'vitest'
@@ -11,6 +11,7 @@ import {
   formFromQuestion,
   hasErrors,
   newQuestionForm,
+  questionImages,
   questionPreview,
   sameForm,
   validateQuestion,
@@ -161,19 +162,26 @@ describe('formFromQuestion / buildQuestionInput', () => {
 })
 
 describe('errorsFromServer', () => {
-  it('choices.N.text → ช่องของตัวเลือกนั้น (นับจาก 0) ; ช่องที่หน้านี้ไม่มี → ข้อความของกลุ่ม', () => {
+  it('choices.N.text / image_alt → ช่องของตัวเลือกนั้น (นับจาก 0) ; ช่องที่หน้านี้ไม่มี → ข้อความของกลุ่ม', () => {
     const form = filledMcq()
     const errors = errorsFromServer(
       {
         text: ['max_length'],
         'choices.2.text': ['choice_duplicate'],
         'choices.0.image_alt': ['image_alt_required'],
+        choice_image_1: ['invalid'],
+        'choices.3.is_correct': ['invalid'],
       },
       form,
     )
     expect(errors.text).toBe('max_length')
-    expect(errors.choiceText).toEqual({ [form.choices[2]!.key]: 'choice_duplicate' })
-    expect(errors.choices).toBe('image_alt_required')
+    expect(errors.choiceText).toEqual({
+      [form.choices[2]!.key]: 'choice_duplicate',
+      // ไฟล์รูปของแถวที่ 2 ผิด → แสดงใต้ตัวเลือกแถวนั้น
+      [form.choices[1]!.key]: 'invalid',
+    })
+    expect(errors.choiceAlt).toEqual({ [form.choices[0]!.key]: 'image_alt_required' })
+    expect(errors.choices).toBe('invalid')
   })
 })
 
@@ -185,5 +193,68 @@ describe('questionPreview', () => {
   it('โค้ดบรรทัดเดียวคงเครื่องหมายไว้ครบ (บั๊กที่พบใน Chrome: `2 ** 3` เหลือ "2 3")', () => {
     expect(questionPreview('ข้อใดคือผลลัพธ์ของ `print(2 ** 3)`')).toBe('ข้อใดคือผลลัพธ์ของ print(2 ** 3)')
     expect(questionPreview('ตัวแปร `my_var` กับ _เน้น_')).toBe('ตัวแปร my_var กับ เน้น')
+  })
+})
+
+describe('รูปของตัวเลือก (ขั้น 5.5 ก3 — คธ1)', () => {
+  const png = () => new File(['x'], 'flow.png', { type: 'image/png', lastModified: 1 })
+
+  it('ตัวเลือกที่มีแต่รูป (ไม่มีข้อความ) ผ่านได้ แต่ต้องกรอกคำอธิบายรูป (image_alt_required ของ backend)', () => {
+    const form = filledMcq()
+    const choices = form.choices.map((choice, index) =>
+      index === 0 ? { ...choice, text: '', newImage: png() } : choice,
+    )
+    const errors = validateQuestion({ ...form, choices })
+    expect(errors.choiceText).toBeUndefined()
+    expect(errors.choiceAlt).toEqual({ [choices[0]!.key]: 'image_alt_required' })
+
+    const withAlt = choices.map((choice, index) => (index === 0 ? { ...choice, imageAlt: 'ผังงาน' } : choice))
+    expect(hasErrors(validateQuestion({ ...form, choices: withAlt }))).toBe(false)
+  })
+
+  it('มีข้อความแล้ว คำอธิบายรูปไม่บังคับ ; เอารูปเดิมออกแล้วไม่มีข้อความ = ต้องใส่ข้อความหรือรูป', () => {
+    const form = filledMcq()
+    const withText = form.choices.map((choice, index) =>
+      index === 0 ? { ...choice, newImage: png() } : choice,
+    )
+    expect(hasErrors(validateQuestion({ ...form, choices: withText }))).toBe(false)
+
+    const removed = form.choices.map((choice, index) =>
+      index === 0 ? { ...choice, text: '', imageLink: '/img.png', removeImage: true } : choice,
+    )
+    expect(validateQuestion({ ...form, choices: removed }).choiceText).toEqual({
+      [removed[0]!.key]: 'choice_text_or_image_required',
+    })
+  })
+
+  it('ส่ง: รูปใหม่ไปเป็นไฟล์ตามลำดับแถว + image_alt ; เอารูปเดิมออก = remove_image ; รูปเดิมคงไว้ = ส่งแค่ id', () => {
+    const question = makeQuestion(9, {
+      choices: [
+        makeChoice(1, { text: '', image_link: '/a.png', image_alt: 'รูป ก', order: 0 }),
+        makeChoice(2, { text: 'ข', image_link: '/b.png', is_correct: true, order: 1 }),
+        makeChoice(3, { text: 'ค', order: 2 }),
+      ],
+    })
+    const form = formFromQuestion(question) as McqForm
+    const file = png()
+    const choices = form.choices.map((choice) =>
+      choice.id === 2
+        ? { ...choice, removeImage: true }
+        : choice.id === 3
+          ? { ...choice, newImage: file, imageAlt: '  ผังงาน  ' }
+          : choice,
+    )
+    const next = { ...form, choices }
+    const input = buildQuestionInput(next, false)
+    expect(input).toMatchObject({
+      choices: [
+        { id: 1, text: '', is_correct: false, image_alt: 'รูป ก' },
+        { id: 2, text: 'ข', is_correct: true, remove_image: true },
+        { id: 3, text: 'ค', is_correct: false, image_alt: 'ผังงาน' },
+      ],
+    })
+    expect(questionImages(next)).toEqual(new Map([[2, file]]))
+    // รูปใหม่ / เอารูปออก = มีการแก้ที่ยังไม่บันทึก
+    expect(sameForm(form, next)).toBe(false)
   })
 })

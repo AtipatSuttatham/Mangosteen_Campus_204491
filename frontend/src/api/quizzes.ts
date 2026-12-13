@@ -3,12 +3,13 @@
  *
  * ขั้น 5.5 ก1: แท็บแบบทดสอบ (รายการ) + สร้าง / ตั้งค่า / เผยแพร่ / ยกเลิกเผยแพร่ / ลบ
  * ขั้น 5.5 ก2: คำถาม — เพิ่ม / บันทึกทั้งข้อ / ลบ / เลื่อน (§11.4) แบบข้อความล้วน
- * ขั้น 5.5 ก3 (ถัดไป): รูปของตัวเลือก (multipart — §11.5) + สื่อประกอบโจทย์ (§11.6)
+ * ขั้น 5.5 ก3: รูปของตัวเลือก (multipart — §11.5) + สื่อประกอบโจทย์ (§11.6 — คธ1 / คท3)
  *
  * สิทธิ์ตรวจที่ backend: ผู้ดูแลระบบดูได้อย่างเดียว (403 quiz_read_only) ; วิชาที่ปิดแล้ว 409 course_closed ;
  * มีผู้เรียนทำแล้ว → แก้ได้เฉพาะชื่อ / คำอธิบาย / ช่วงเวลา (409 quiz_locked)
  */
 import { apiFetch } from './client'
+import { uploadWithProgress, type UploadOptions } from './upload'
 
 /** แบบทดสอบ 1 ชุด + สรุปสำหรับแท็บแบบทดสอบ (`quiz_summary` ใน docs/api.md §11.2) */
 export type QuizSummary = {
@@ -72,7 +73,7 @@ export type QuizPair = {
   order: number
 }
 
-/** สื่อประกอบโจทย์ (ตัวจัดการทำในขั้น 5.5 ก3) */
+/** สื่อประกอบโจทย์ 1 ชิ้น (`media` ใน docs/api.md §11.6) — ข้อละไม่เกิน 3 ชิ้น */
 export type QuizMedia = {
   id: number
   media_type: 'image' | 'video' | 'youtube'
@@ -170,8 +171,16 @@ export function deleteQuiz(courseId: number, quizId: number): Promise<void> {
 /**
  * ตัวเลือกปรนัยที่ส่งตอนบันทึก — มี `id` = แก้แถวเดิม (รูปเดิมคงไว้) ; ไม่มี = เพิ่มใหม่ ;
  * แถวเดิมที่ไม่ได้ส่ง = ลบ (backend "บันทึกทั้งข้อ")
+ * รูป: รูปใหม่ส่งเป็นไฟล์ choice_image_<ลำดับแถว> แยกต่างหาก (ดู QuestionImages) ;
+ * `remove_image: true` = เอารูปเดิมออก (docs/api.md §11.5)
  */
-export type ChoiceInput = { id?: number; text: string; is_correct: boolean; image_alt?: string }
+export type ChoiceInput = {
+  id?: number
+  text: string
+  is_correct: boolean
+  image_alt?: string
+  remove_image?: boolean
+}
 
 /** ข้อมูลข้อที่ส่งตอนเพิ่ม / บันทึก (แก้ไม่ต้องส่ง question_type — ชนิดเปลี่ยนไม่ได้) */
 export type QuestionInput =
@@ -179,26 +188,53 @@ export type QuestionInput =
   | { question_type?: 'true_false'; text: string; points: string; answer: boolean }
 
 /**
+ * รูปใหม่ของตัวเลือก {ลำดับแถว (นับจาก 0): ไฟล์} — ส่งพร้อมการบันทึกข้อ (คธ1: ไม่ส่งทันทีที่เลือก
+ * เพราะตัวเลือกที่มีแต่รูปต้องได้รูปในคำขอเดียวกับการบันทึก — ตารางบังคับ "ข้อความหรือรูป")
+ */
+export type QuestionImages = Map<number, File>
+
+/**
+ * ข้อมูลข้อ → body ของคำขอ: ไม่มีรูปใหม่ = JSON ตามเดิม ;
+ * มีรูป = multipart (ช่อง data = JSON เป็นข้อความ + ไฟล์ choice_image_N — docs/api.md §11.5)
+ */
+function questionBody(data: QuestionInput, images?: QuestionImages): QuestionInput | FormData {
+  if (!images || images.size === 0) return data
+  const form = new FormData()
+  form.append('data', JSON.stringify(data))
+  for (const [index, file] of images) form.append(`choice_image_${index}`, file)
+  return form
+}
+
+/**
  * เพิ่มคำถามต่อท้ายแบบทดสอบ
  * @throws ApiError validation_error (text / points / choices / choices.N.text / answer) / quiz_locked /
  *   quiz_read_only / course_closed
  */
-export function createQuestion(courseId: number, quizId: number, data: QuestionInput): Promise<QuizQuestion> {
+export function createQuestion(
+  courseId: number,
+  quizId: number,
+  data: QuestionInput,
+  images?: QuestionImages,
+): Promise<QuizQuestion> {
   return apiFetch<QuizQuestion>(`${quizzesPath(courseId)}${quizId}/questions/`, {
     method: 'POST',
-    body: data,
+    body: questionBody(data, images),
   })
 }
 
-/** บันทึกทั้งข้อ (PUT — ตัวเลือกที่ไม่ได้ส่งถูกลบ) ; error เหมือนตอนเพิ่ม */
+/**
+ * บันทึกทั้งข้อ (PUT — ตัวเลือกที่ไม่ได้ส่งถูกลบ) ; error เหมือนตอนเพิ่ม
+ * + รูป: quiz_image_type_not_allowed / content_file_* / choices.N.image_alt: image_alt_required
+ */
 export function updateQuestion(
   courseId: number,
   questionId: number,
   data: QuestionInput,
+  images?: QuestionImages,
 ): Promise<QuizQuestion> {
   return apiFetch<QuizQuestion>(`/courses/${courseId}/questions/${questionId}/`, {
     method: 'PUT',
-    body: data,
+    body: questionBody(data, images),
   })
 }
 
@@ -214,6 +250,57 @@ export function moveQuestion(
   direction: 'up' | 'down',
 ): Promise<QuizQuestion> {
   return apiFetch<QuizQuestion>(`/courses/${courseId}/questions/${questionId}/move/`, {
+    method: 'POST',
+    body: { direction },
+  })
+}
+
+/* ───────────── สื่อประกอบโจทย์ (§11.6 — ขั้น 5.5 ก3) ───────────── */
+
+/**
+ * อัปโหลดรูป / วิดีโอ 1 ไฟล์ต่อท้ายสื่อของข้อ — ส่งทันทีที่เลือกไฟล์ (คธ1) ผ่าน XHR ให้มีแถบความคืบหน้า
+ * @throws ApiError quiz_media_type_not_allowed / content_file_* / quiz_media_limit (409 ครบ 3 ชิ้น) /
+ *   quiz_locked / quiz_read_only / course_closed / file_upload_failed (503) ; UploadAbortedError เมื่อกดหยุด
+ */
+export function uploadQuestionMedia(
+  courseId: number,
+  questionId: number,
+  file: File,
+  options?: UploadOptions,
+): Promise<QuizMedia> {
+  const form = new FormData()
+  form.append('file', file)
+  return uploadWithProgress<QuizMedia>(`/courses/${courseId}/questions/${questionId}/media/`, form, options)
+}
+
+/** เพิ่มลิงก์ YouTube ต่อท้ายสื่อของข้อ @throws ApiError url: youtube_url_required / quiz_media_limit / … */
+export function addQuestionYoutube(courseId: number, questionId: number, url: string): Promise<QuizMedia> {
+  return apiFetch<QuizMedia>(`/courses/${courseId}/questions/${questionId}/media/`, {
+    method: 'POST',
+    body: { url },
+  })
+}
+
+/** แก้คำอธิบายสื่อ (ไฟล์ / ลิงก์เปลี่ยนไม่ได้ — เอาออกแล้วเพิ่มใหม่) */
+export function updateQuestionMedia(courseId: number, mediaId: number, altText: string): Promise<QuizMedia> {
+  return apiFetch<QuizMedia>(`/courses/${courseId}/media/${mediaId}/`, {
+    method: 'PATCH',
+    body: { alt_text: altText },
+  })
+}
+
+/** เอาสื่อออก (ไฟล์ถูกลบหลังบันทึกเสร็จ) */
+export function deleteQuestionMedia(courseId: number, mediaId: number): Promise<void> {
+  return apiFetch<void>(`/courses/${courseId}/media/${mediaId}/`, { method: 'DELETE' })
+}
+
+/** เลื่อนสื่อขึ้น / ลง 1 ตำแหน่ง */
+export function moveQuestionMedia(
+  courseId: number,
+  mediaId: number,
+  direction: 'up' | 'down',
+): Promise<QuizMedia> {
+  return apiFetch<QuizMedia>(`/courses/${courseId}/media/${mediaId}/move/`, {
     method: 'POST',
     body: { direction },
   })
