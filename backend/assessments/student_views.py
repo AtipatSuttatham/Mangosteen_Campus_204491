@@ -22,9 +22,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import User
 from assessments import attempt_services
 from assessments.access import get_course_for_student, get_my_attempt, get_student_quiz
 from assessments.models import Question, QuizAttempt
+from assessments.result_views import teacher_attempt_detail
 from assessments.student_serializers import (
     AnswerWriteSerializer,
     AttemptSummarySerializer,
@@ -80,11 +82,17 @@ class AttemptStartView(APIView):
 
 
 class AttemptDetailView(APIView):
-    """GET …/attempts/{id}/   การทำ 1 ครั้งของฉัน (หมดเวลาแล้วปิดให้ก่อน)"""
+    """
+    GET …/attempts/{id}/   การทำ 1 ครั้งของฉัน (หมดเวลาแล้วปิดให้ก่อน)
+    ผู้สอน / ผู้ดูแลระบบ → ฉบับมีเฉลย (result_views.teacher_attempt_detail — ขั้น 5.7 ข)
+    """
 
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, pk: int, attempt_id: int) -> Response:
+        if request.user.role != User.Role.STUDENT:
+            # ผู้สอน / ผู้ดูแลระบบ (ขั้น 5.7 ข — หน้า "ดู") ได้ฉบับมีเฉลย — แบบเดียวกับ GET quizzes/ ที่สลับตามบทบาท
+            return teacher_attempt_detail(request, pk, attempt_id)
         with transaction.atomic():
             course = get_course_for_student(request.user, pk)
             attempt = get_my_attempt(course, request.user, attempt_id, lock=True)

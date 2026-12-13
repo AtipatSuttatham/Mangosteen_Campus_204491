@@ -127,13 +127,15 @@ def question_payload(question: Question, layout: dict[str, Any]) -> dict[str, An
     return data
 
 
-def attempt_payload(attempt: QuizAttempt) -> dict[str, Any]:
+def attempt_payload(attempt: QuizAttempt, *, force_questions: bool = False) -> dict[str, Any]:
     """
     การทำ 1 ครั้ง: ข้อมูลเวลา (server_now ให้หน้าเว็บนับถอยหลังตามนาฬิกาเซิร์ฟเวอร์) + total_points
     - ระหว่างทำ → โจทย์ตามลำดับที่สุ่มไว้ + คำตอบที่บันทึกแล้ว (answers: {รหัสข้อ: response})
     - ส่งแล้ว + ผู้สอนปิดสวิตช์ "แสดงผลรายข้อ" → คะแนนรวมอย่างเดียว ไม่มีโจทย์ (ขป1 + ขฮ1)
     - ส่งแล้ว + เปิดสวิตช์ → โจทย์ (รูปแบบเดียวกับระหว่างทำ — หน้าเว็บใช้ส่วนแสดงผลเดิม ขอ1) + คำตอบของฉัน
       + results: {รหัสข้อ: {result, points_awarded, pair_results}} — **ไม่บอกคำตอบที่ถูก** (ขถ1)
+    force_questions=True: ส่งโจทย์ + ผลรายข้อเสมอแม้ปิดสวิตช์ — ใช้เฉพาะฉบับผู้สอน
+    (result_serializers.teacher_attempt_payload ขั้น 5.7 ข) ห้ามใช้ใน API ของผู้เรียน
     """
     quiz = attempt.quiz
     order = attempt.layout.get("questions", [])
@@ -159,7 +161,7 @@ def attempt_payload(attempt: QuizAttempt) -> dict[str, Any]:
         "results": {},
     }
     in_progress = attempt.status == QuizAttempt.Status.IN_PROGRESS
-    if not in_progress and not quiz.show_question_results:
+    if not in_progress and not quiz.show_question_results and not force_questions:
         return data
     data["questions"] = [
         question_payload(questions[qid], attempt.layout) for qid in order if qid in questions

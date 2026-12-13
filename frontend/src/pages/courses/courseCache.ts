@@ -47,6 +47,18 @@ export const studentQuizKey = (courseId: number, quizId: number) =>
 /** การทำ 1 ครั้งของผู้เรียน (หน้าทำแบบทดสอบ — ขั้น 5.6 ข) */
 export const studentAttemptKey = (courseId: number, attemptId: number) =>
   ['student-attempt', courseId, attemptId] as const
+/**
+ * แท็บผลการทำของผู้สอน (ขั้น 5.7 ข) — ตัวกรอง / คำค้น / หน้า ต่อท้ายตอนใช้ ; ล้างด้วย
+ * ['quiz-results', courseId, quizId] ได้ทุกหน้าพร้อมกัน
+ */
+export const quizResultsKey = (courseId: number, quizId: number) =>
+  ['quiz-results', courseId, quizId] as const
+/** การทำทุกครั้งของผู้เรียน 1 คน (แถบเลือกครั้งในหน้า "ดู" — ขั้น 5.7 ข) */
+export const studentResultKey = (courseId: number, quizId: number, studentId: number) =>
+  ['student-result', courseId, quizId, studentId] as const
+/** การทำ 1 ครั้งฉบับผู้สอน (มีเฉลย) — แยกจาก studentAttemptKey เพราะคำตอบคนละรูปแบบ (ที่อยู่เดียวกัน) */
+export const teacherAttemptKey = (courseId: number, attemptId: number) =>
+  ['teacher-attempt', courseId, attemptId] as const
 
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
 

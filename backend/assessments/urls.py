@@ -1,7 +1,8 @@
 """
 เส้นทางของ API แบบทดสอบ (ขั้น 5.3) — ต่ออยู่ใต้ /api/v1/courses/ (config/urls.py)
 รายละเอียด docs/api.md §11 ; คำอธิบายแต่ละที่อยู่อยู่ใน assessments/views.py
-(แบบทดสอบ) และ assessments/question_views.py (คำถาม / สื่อ)
+(แบบทดสอบ), assessments/question_views.py (คำถาม / สื่อ),
+assessments/result_views.py (ผลการทำ — ขั้น 5.7 ข) และ assessments/student_views.py (ผู้เรียน)
 """
 
 from django.urls import path
@@ -14,6 +15,7 @@ from assessments.question_views import (
     QuestionDetailView,
     QuestionMoveView,
 )
+from assessments.result_views import QuizResultsView, StudentResultView
 from assessments.student_views import AnswerView, AttemptDetailView, AttemptStartView, SubmitView
 from assessments.views import QuizActionView, QuizDetailView, QuizListView
 
@@ -54,6 +56,17 @@ urlpatterns = [
     ),
     path("<int:pk>/media/<int:media_id>/", MediaDetailView.as_view(), name="media-detail"),
     path("<int:pk>/media/<int:media_id>/move/", MediaMoveView.as_view(), name="media-move"),
+    # ---------- ผู้สอน: ผลการทำ (ขั้น 5.7 ข) ----------
+    path(
+        "<int:pk>/quizzes/<int:quiz_id>/results/",
+        QuizResultsView.as_view(),
+        name="quiz-results",
+    ),
+    path(
+        "<int:pk>/quizzes/<int:quiz_id>/results/<int:student_id>/",
+        StudentResultView.as_view(),
+        name="quiz-student-result",
+    ),
     # ---------- ผู้เรียน: การทำแบบทดสอบ (ขั้น 5.4) ----------
     path(
         "<int:pk>/quizzes/<int:quiz_id>/attempts/",
