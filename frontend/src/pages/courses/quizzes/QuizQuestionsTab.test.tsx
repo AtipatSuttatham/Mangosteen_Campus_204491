@@ -40,6 +40,7 @@ vi.mock('../../../api/quizzes', async (importOriginal) => ({
   moveQuestion: vi.fn(),
   uploadQuestionMedia: vi.fn(),
   addQuestionYoutube: vi.fn(),
+  updateQuestionMedia: vi.fn(),
 }))
 const useAuth = vi.mocked(authContext.useAuth)
 const api = vi.mocked(quizzesApi)
@@ -425,8 +426,51 @@ describe('ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 �
     await user.click(within(alert).getByRole('button', { name: 'ลองอัปโหลด while-loop.png อีกครั้ง' }))
 
     expect(api.uploadQuestionMedia).toHaveBeenCalledTimes(2)
+    // ปุ่มลองใหม่หายไปพร้อมกล่องแดง → โฟกัสหัวข้อของส่วน (ไม่ตกไปที่ body — บั๊กที่พบใน Chrome)
+    expect(within(form).getByText('ไฟล์ประกอบโจทย์', { exact: false })).toHaveFocus()
     expect(await within(form).findByText('1 จาก 3 ไฟล์')).toBeInTheDocument()
     expect(within(form).queryByRole('button', { name: /ลองอัปโหลด/ })).not.toBeInTheDocument()
+  })
+
+  it('คำอธิบายรูป: กด Enter = บันทึก (PATCH) โดยโฟกัสอยู่ที่ช่องเดิม ; กดซ้ำ / ออกจากช่องไม่ส่งซ้ำ', async () => {
+    const withMedia = { ...MCQ, media: [media(905, 'while-loop.png')] }
+    api.fetchQuiz.mockResolvedValue({ ...QUIZ, questions: [withMedia, TF] })
+    api.updateQuestionMedia.mockResolvedValue({ ...media(905, 'while-loop.png'), alt_text: 'โค้ดวนรอบ' })
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+
+    const field = within(form).getByLabelText('คำอธิบายรูป while-loop.png')
+    await user.type(field, 'โค้ดวนรอบ{Enter}')
+    // บั๊กที่พบใน Chrome: เดิมสั่ง blur() โฟกัสตกไปที่ body
+    expect(field).toHaveFocus()
+    await user.tab()
+
+    expect(api.updateQuestionMedia).toHaveBeenCalledTimes(1)
+    expect(api.updateQuestionMedia).toHaveBeenCalledWith(5, 905, 'โค้ดวนรอบ')
+  })
+
+  it('ถูกล็อก: เห็นไฟล์ + คำอธิบายรูปเป็นข้อความ ; ไม่มีปุ่มแนบ / เลื่อน / เอาออก', async () => {
+    const withMedia = { ...MCQ, media: [{ ...media(906, 'while-loop.png'), alt_text: 'โค้ดวนรอบ' }] }
+    api.fetchQuiz.mockResolvedValue({
+      ...QUIZ,
+      is_locked: true,
+      student_count: 3,
+      questions: [withMedia, TF],
+    })
+    renderTab()
+    const form = await editor('ข้อ 1')
+
+    expect(within(form).getByText('while-loop.png')).toBeInTheDocument()
+    expect(within(form).getByText('คำอธิบายรูป: โค้ดวนรอบ')).toBeInTheDocument()
+    for (const name of [
+      'อัปโหลดรูปหรือวิดีโอ',
+      'วางลิงก์ YouTube',
+      'เอา while-loop.png ออก',
+      'เลื่อน while-loop.png ลง',
+      'ใส่รูปให้ตัวเลือกที่ 1',
+    ]) {
+      expect(within(form).queryByRole('button', { name })).not.toBeInTheDocument()
+    }
   })
 
   it('ไฟล์ชนิดที่ไม่รับ → ไม่ส่ง กล่องแดงมีแค่ "ปิด" (ลองใหม่ก็ไม่ผ่าน)', async () => {

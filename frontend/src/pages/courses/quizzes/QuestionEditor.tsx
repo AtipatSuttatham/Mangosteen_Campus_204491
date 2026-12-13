@@ -23,7 +23,7 @@
  * - ปุ่มที่กดไม่ได้ชั่วคราว (ลบตัวเลือกเมื่อเหลือ 2 / เพิ่มเมื่อครบ 6) ใช้ aria-disabled ไม่ใช่ disabled —
  *   ปุ่มที่ disabled ขณะโฟกัสอยู่ Chrome ทิ้งโฟกัสไปต้นหน้า (กติกาโฟกัส กภ1)
  */
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../../api/client'
 import { errorMessage, fieldErrorMessage } from '../../../api/errors'
@@ -87,21 +87,27 @@ const IMAGE_BUTTON =
  * รูปเป็นของตกแต่ง (alt ว่าง) — คำอธิบายรูปอยู่ในช่องข้าง ๆ แล้ว
  */
 function ChoiceThumb({ file, link }: { file: File | null; link: string | null }) {
+  const localRef = useRef<HTMLImageElement>(null)
+  // ลิงก์ชั่วคราวของไฟล์ในเครื่อง สร้าง + คืนใน effect เดียวกัน แล้วใส่ให้ <img> ตรง ๆ
+  // ทำไมไม่ใช้ useMemo สร้างลิงก์: StrictMode (โหมดพัฒนา) เรียก cleanup ของ effect 1 รอบ → ลิงก์ถูกคืน
+  // แต่ useMemo ยังใช้ลิงก์เดิม รูปจึงแตก (พบตอนทดสอบใน Chrome ขั้น 5.5 ก3)
   // jsdom (test) ไม่มี URL.createObjectURL → ไม่แสดงตัวอย่าง (ไม่กระทบการทำงาน)
-  const localUrl = useMemo(
-    () => (file && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null),
-    [file],
-  )
-  useEffect(
-    () => () => {
-      if (localUrl) URL.revokeObjectURL(localUrl)
-    },
-    [localUrl],
-  )
-  const src = file ? localUrl : link
+  useEffect(() => {
+    const image = localRef.current
+    if (!file || !image || typeof URL.createObjectURL !== 'function') return
+    const url = URL.createObjectURL(file)
+    image.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [file])
   return (
     <span className="flex h-[120px] w-full items-center justify-center overflow-hidden rounded-[7px] border border-line-soft bg-canvas-soft text-brand lg:h-24 lg:w-[150px]">
-      {src ? <img src={src} alt="" className="size-full object-contain" /> : <ContentKindIcon kind="image" />}
+      {file ? (
+        <img ref={localRef} alt="" className="size-full object-contain" />
+      ) : link ? (
+        <img src={link} alt="" className="size-full object-contain" />
+      ) : (
+        <ContentKindIcon kind="image" />
+      )}
     </span>
   )
 }
@@ -667,7 +673,7 @@ function McqChoices({
             disabled={disabled}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? errorId : undefined}
-            className={`${INPUT} ${hasImage ? 'h-10 text-sm' : 'grow'} ${error ? 'border-danger' : 'border-line-strong'}`}
+            className={`${INPUT} ${hasImage ? 'h-10 text-sm' : 'grow max-[359px]:basis-full'} ${error ? 'border-danger' : 'border-line-strong'}`}
             value={choice.text}
             onChange={(event) => patchChoice(choice.key, { text: event.target.value })}
           />
@@ -722,9 +728,11 @@ function McqChoices({
 
         if (!hasImage) {
           // ตัวเลือกข้อความ: [ข้อความ] [รูปภาพ] [คำตอบที่ถูก] [✕] (board ปรนัย)
+          // จอแคบกว่า 360px: ช่องข้อความเต็มแถว ปุ่มลงแถวล่าง — ถ้าอยู่แถวเดียวช่องข้อความเหลือ ~57px
+          // อ่านไม่ออก (พบตอนทดสอบที่ 320px ขั้น 5.5 ก3) ; 390px ยังแถวเดียวตาม board
           return (
             <div key={choice.key} className="flex flex-col gap-1">
-              <div className="flex items-center gap-2 lg:gap-3">
+              <div className="flex items-center gap-2 max-[359px]:flex-wrap lg:gap-3">
                 {textInput}
                 {!locked && (
                   <button
@@ -787,10 +795,15 @@ function McqChoices({
                   {altError && <FieldError id={altErrorId}>{altError}</FieldError>}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:flex-nowrap lg:items-end">
-                {correctPick}
+              {/* แถวบน [คำตอบที่ถูก … ✕] แถวล่าง [เปลี่ยนรูป][เอารูปออก] (จอใหญ่เรียงลงขวา ตาม board) —
+                  ลำดับใน DOM ตรงกับที่ตาเห็น ลำดับกด Tab จึงไม่กระโดด */}
+              <div className="flex flex-col gap-1 lg:items-end">
+                <div className="flex items-center justify-between gap-2">
+                  {correctPick}
+                  {removeButton}
+                </div>
                 {!locked && (
-                  <>
+                  <div className="flex flex-wrap gap-x-3 lg:flex-col lg:items-end">
                     <Button
                       variant="text"
                       className={`h-10 ${LOCKED}`}
@@ -811,9 +824,8 @@ function McqChoices({
                     >
                       {t('quizzes.choiceRemoveImage')}
                     </Button>
-                  </>
+                  </div>
                 )}
-                {removeButton}
               </div>
             </div>
             {error && <FieldError id={errorId}>{error}</FieldError>}

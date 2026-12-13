@@ -132,6 +132,8 @@ export function QuestionMediaSection({
   const labelRef = useRef<HTMLSpanElement>(null)
   const youtubeButtonRef = useRef<HTMLButtonElement>(null)
   const youtubeInputRef = useRef<HTMLInputElement>(null)
+  /** คำอธิบายรูปของไฟล์ที่กำลังบันทึก (กันส่งซ้ำ) */
+  const savingAlt = useRef(new Set<number>())
   const arrowRefs = useRef(new Map<string, HTMLButtonElement>())
   const controllerRef = useRef<AbortController | null>(null)
   const failKey = useRef(0)
@@ -242,6 +244,8 @@ export function QuestionMediaSection({
   function retry(failure: FailedUpload) {
     if (!failure.retry || addBlocked) return
     setFailures((list) => list.filter((item) => item.key !== failure.key))
+    // ปุ่มที่กดหายไปพร้อมกล่องแดง → โฟกัสหัวข้อของส่วนนี้ (ไม่งั้นตกไปที่ body — พบตอนทดสอบใน Chrome)
+    focusNext.current = 'label'
     void upload(failure.retry.questionId, failure.retry.file)
   }
 
@@ -343,7 +347,9 @@ export function QuestionMediaSection({
   async function saveAlt(item: QuizMedia) {
     if (!question) return
     const draft = altDrafts[item.id]
-    if (draft === undefined || draft.trim() === item.alt_text) return
+    // กด Enter แล้วออกจากช่องทันที = เรียก 2 ครั้ง → ข้ามครั้งที่ 2 ระหว่างครั้งแรกยังไม่เสร็จ
+    if (draft === undefined || draft.trim() === item.alt_text || savingAlt.current.has(item.id)) return
+    savingAlt.current.add(item.id)
     setAltErrors((errors) => withoutKey(errors, item.id))
     try {
       const updated = await updateQuestionMedia(courseId, item.id, draft.trim())
@@ -354,6 +360,8 @@ export function QuestionMediaSection({
         ...errors,
         [item.id]: t('quizzes.mediaAltFailed', { reason: errorMessage(apiCode(caught)) }),
       }))
+    } finally {
+      savingAlt.current.delete(item.id)
     }
   }
 
@@ -437,7 +445,11 @@ export function QuestionMediaSection({
               <Button
                 variant="text"
                 aria-label={t('quizzes.mediaStopLabel', { name: active.name })}
-                onClick={() => controllerRef.current?.abort()}
+                onClick={() => {
+                  // ปุ่มหยุดหายไปพร้อมแถวที่กำลังส่ง → โฟกัสหัวข้อของส่วนนี้
+                  focusNext.current = 'label'
+                  controllerRef.current?.abort()
+                }}
               >
                 {t('quizzes.mediaStop')}
               </Button>
@@ -745,10 +757,11 @@ function MediaRow({
                 onChange={(event) => onAltChange(event.target.value)}
                 onBlur={onAltBlur}
                 onKeyDown={(event) => {
-                  // Enter = บันทึกคำอธิบาย (ไม่ส่งฟอร์มของทั้งข้อ)
+                  // Enter = บันทึกคำอธิบาย (ไม่ส่งฟอร์มของทั้งข้อ) ; โฟกัสอยู่ที่ช่องเดิม — ถ้าสั่ง blur()
+                  // โฟกัสจะตกไปที่ body (พบตอนทดสอบใน Chrome ขั้น 5.5 ก3) คนใช้แป้นพิมพ์ต้องกด Tab จากต้นหน้าใหม่
                   if (event.key === 'Enter') {
                     event.preventDefault()
-                    event.currentTarget.blur()
+                    onAltBlur()
                   }
                 }}
               />
