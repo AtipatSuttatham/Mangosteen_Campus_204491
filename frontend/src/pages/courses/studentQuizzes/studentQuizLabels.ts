@@ -78,8 +78,10 @@ export type QuizFlag = { tone: 'ok' | 'warn' | 'mute'; icon: 'check' | 'clock' |
  * - กำลังทำ → ส้ม "กำลังทำ" (มีนาฬิกาเดินอยู่) ; ยังไม่เปิด → เทา + แม่กุญแจ
  * - มีคะแนนที่นับแล้ว → เขียว "คะแนนที่นับ 7.5 / 10" (ครั้งที่ได้สูงสุด)
  * - ยังไม่เคยทำ → เทา "ยังไม่ได้ทำ" / ปิดไปแล้วโดยไม่ได้ทำ → เทา "ไม่ได้ทำ"
+ * - ส่งแล้วแต่ยังไม่มีคะแนน → เทา "รอตรวจ" (มีข้ออัตนัยที่ผู้สอนต้องตรวจเอง) — ถ้าไม่มีป้าย ผู้เรียนจะ
+ *   ไม่รู้ว่าคะแนนหายไปไหน (พบตอนทดสอบใน Chrome ขั้น 5.6 ก) ; กำลังทำถูกจับไว้ข้อแรกแล้ว จึงไม่ปนกัน
  */
-export function quizFlag(t: TFunction, quiz: StudentQuiz): QuizFlag | null {
+export function quizFlag(t: TFunction, quiz: StudentQuiz): QuizFlag {
   if (quiz.state === 'in_progress')
     return { tone: 'warn', icon: 'clock', text: t('studentQuizzes.inProgress') }
   if (quiz.state === 'not_yet_open')
@@ -99,7 +101,7 @@ export function quizFlag(t: TFunction, quiz: StudentQuiz): QuizFlag | null {
       text: t(finished ? 'studentQuizzes.missed' : 'studentQuizzes.notTaken'),
     }
   }
-  return null
+  return { tone: 'mute', icon: null, text: t('studentQuizzes.pendingGrade') }
 }
 
 /** "ทำแล้ว 2 จาก 3 ครั้ง" / "ทำแล้ว 2 ครั้ง" (ไม่จำกัด) ; ยังไม่เคยทำ = null */

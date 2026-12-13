@@ -1568,6 +1568,7 @@ export const th = {
     bestScore: 'คะแนนที่นับ {{score}}',
     notTaken: 'ยังไม่ได้ทำ',
     missed: 'ไม่ได้ทำ',
+    pendingGrade: 'รอตรวจ',
     used: 'ทำแล้ว {{count}} จาก {{max}} ครั้ง',
     usedUnlimited: 'ทำแล้ว {{count}} ครั้ง',
     // หน้าก่อนเริ่มทำ

@@ -249,6 +249,25 @@ describe('หน้าก่อนเริ่มทำ', () => {
     expect(await screen.findByText(message)).toBeInTheDocument()
   })
 
+  it('ทำครบแล้ว → ไม่ขึ้น "เหลือ 0 ครั้ง" ; ครั้งที่ส่งแล้วแต่ยังไม่มีคะแนน → "รอตรวจ" แทนขีด', async () => {
+    fetchStudentQuiz.mockResolvedValue(
+      makeQuizDetail(1, {
+        state: 'done',
+        max_attempts: 1,
+        attempt_count: 1,
+        attempts_left: 0,
+        attempts: [makeAttempt(1, { score: null, graded_at: null })],
+      }),
+    )
+    renderAt('/courses/5/quizzes/1')
+    const heading = await screen.findByRole('heading', { level: 1 })
+    const facts = heading.closest('section')!.querySelector('dl')!
+    expect(facts).toHaveTextContent('ทำได้1 ครั้ง')
+    expect(facts).not.toHaveTextContent('เหลือ')
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('รอตรวจ')).toBeInTheDocument()
+  })
+
   it('วิชาปิดแล้ว → บอกว่ารายวิชาปิด', async () => {
     fetchStudentCourse.mockResolvedValue({ ...course, is_closed: true })
     fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1, { state: 'closed' }))

@@ -53,10 +53,16 @@ export function AttemptHistory({ attempts, totalPoints }: AttemptHistoryProps) {
   )
   const submitted = (attempt: AttemptSummary) =>
     attempt.submitted_at ? formatDateTime(attempt.submitted_at) : t('studentQuizzes.noValue')
+  // ส่งแล้วแต่ยังไม่มีคะแนน = รอผู้สอนตรวจข้ออัตนัย → บอก "รอตรวจ" (ตัวเล็กสีรอง) แทนขีด
+  // เพื่อไม่ให้ดูเหมือนคะแนนหาย ; กำลังทำอยู่ยังไม่มีอะไรให้ตรวจ → ขีด
   const score = (attempt: AttemptSummary) =>
-    attempt.score !== null && attempt.graded_at !== null
-      ? scoreText(attempt.score, totalPoints)
-      : t('studentQuizzes.noValue')
+    attempt.score !== null && attempt.graded_at !== null ? (
+      scoreText(attempt.score, totalPoints)
+    ) : attempt.status === 'in_progress' ? (
+      t('studentQuizzes.noValue')
+    ) : (
+      <span className="font-sans text-sm font-normal text-ink-muted">{t('studentQuizzes.pendingGrade')}</span>
+    )
 
   return (
     <section

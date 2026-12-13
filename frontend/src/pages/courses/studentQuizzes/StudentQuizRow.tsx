@@ -58,16 +58,12 @@ export function StudentQuizRow({ courseId, quiz, modules, showModule = true, fro
             <span>{windowLabel(t, quiz)}</span>
           </span>
         </div>
-        {(flag || used) && (
-          <span className="flex flex-col items-start gap-1 lg:shrink-0 lg:items-end">
-            {flag && (
-              <StatusBadge tone={flag.tone} size="sm" icon={<FlagIcon icon={flag.icon} />}>
-                {flag.text}
-              </StatusBadge>
-            )}
-            {used && <span className="text-[13px] text-ink-muted">{used}</span>}
-          </span>
-        )}
+        <span className="flex flex-col items-start gap-1 lg:shrink-0 lg:items-end">
+          <StatusBadge tone={flag.tone} size="sm" icon={<FlagIcon icon={flag.icon} />}>
+            {flag.text}
+          </StatusBadge>
+          {used && <span className="text-[13px] text-ink-muted">{used}</span>}
+        </span>
       </div>
     </>
   )

@@ -95,6 +95,11 @@ describe('quizFlag / usedLabel — ป้ายท้ายแถว', () => {
     expect(usedLabel(t, makeStudentQuiz(3))).toBeNull()
   })
 
+  it('ส่งแล้วแต่ยังไม่มีคะแนน (รอผู้สอนตรวจอัตนัย) → เทา "รอตรวจ" — ไม่ใช่แถวที่ไม่มีป้าย', () => {
+    const quiz = makeStudentQuiz(1, { state: 'done', max_attempts: 1, attempt_count: 1, best_score: null })
+    expect(quizFlag(t, quiz)).toEqual({ tone: 'mute', icon: null, text: 'รอตรวจ' })
+  })
+
   it('ไม่จำกัดครั้ง → "ทำแล้ว 4 ครั้ง"', () => {
     expect(usedLabel(t, makeStudentQuiz(1, { max_attempts: null, attempt_count: 4 }))).toBe('ทำแล้ว 4 ครั้ง')
   })

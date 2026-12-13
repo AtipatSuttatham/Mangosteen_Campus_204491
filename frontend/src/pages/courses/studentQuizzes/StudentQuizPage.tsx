@@ -179,7 +179,8 @@ function QuizIntro({ quiz, courseClosed, moduleNumber }: QuizIntroProps) {
         <Fact
           label={t('studentQuizzes.factAttempts')}
           note={
-            quiz.attempts_left === null
+            // ใช้ครบแล้ว (เหลือ 0) ไม่ขึ้น "เหลือ 0 ครั้ง" — ข้อความใต้ข้อมูลบอกไว้แล้วว่าทำครบ
+            quiz.attempts_left === null || quiz.attempts_left === 0
               ? null
               : t('studentQuizzes.attemptsLeft', { count: quiz.attempts_left })
           }
