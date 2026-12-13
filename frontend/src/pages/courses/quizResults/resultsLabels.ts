@@ -5,11 +5,13 @@
 import type { AnswerKey } from '../../../api/quizResults'
 import type {
   AnswerResponse,
+  AttemptSummary,
   AttemptChoice,
   AttemptPair,
   AttemptQuestion,
   QuestionResult,
 } from '../../../api/studentQuizzes'
+import { countedAttemptId } from '../studentQuizzes/studentQuizLabels'
 
 /**
  * เหลือเวลากี่นาที (ปัดขึ้น — เหลือ 30 วินาทีบอก "เหลือ 1 นาที" ไม่ใช่ 0) จากเวลาเซิร์ฟเวอร์ ไม่ใช่นาฬิกาเครื่อง
@@ -18,6 +20,17 @@ import type {
 export function minutesLeft(dueAt: string, serverNow: string): number {
   const ms = new Date(dueAt).getTime() - new Date(serverNow).getTime()
   return Math.max(0, Math.ceil(ms / 60_000))
+}
+
+/**
+ * หน้า "ดู" เปิดครั้งไหน: ที่ขอในที่อยู่ (?attempt=) ถ้าเป็นครั้งที่ส่งแล้วของคนนี้ → ครั้งที่นับ (คะแนนสูงสุด)
+ * → ครั้งที่ส่งล่าสุด → ไม่มี (มีแต่ครั้งที่กำลังทำ — ดูไม่ได้ คฟ1)
+ * รายการเรียงครั้งล่าสุดก่อน (ตามที่ backend ส่ง) ; ครั้งที่กำลังทำไม่ถูกเลือกเด็ดขาด
+ */
+export function pickAttempt(attempts: AttemptSummary[], requested: number | null): number | null {
+  const submitted = attempts.filter((attempt) => attempt.status !== 'in_progress')
+  if (requested !== null && submitted.some((attempt) => attempt.id === requested)) return requested
+  return countedAttemptId(attempts) ?? submitted[0]?.id ?? null
 }
 
 /** ชื่อเต็มของผู้เรียน */
