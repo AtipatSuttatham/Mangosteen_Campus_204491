@@ -2,10 +2,11 @@
  * ข้อความสรุปของแบบทดสอบ 1 ชุด ที่ใช้ทั้งแถวในแท็บแบบทดสอบและหัวหน้าแบบทดสอบ (ขั้น 5.5 ก1)
  * เช่น "บทที่ 3" · "6 ข้อ 10 คะแนน" · "จับเวลา 20 นาที" · "ทำได้ 3 ครั้ง"
  * รวมไว้ที่เดียวเพื่อให้ 2 ที่พูดเหมือนกันเสมอ (ข้อความอยู่ใน th.ts กลุ่ม quizzes)
+ * + ชื่อชนิดคำถาม / คะแนนรายข้อ ของแท็บคำถาม (ขั้น 5.5 ก2)
  */
 import type { TFunction } from 'i18next'
 import type { Module } from '../../../api/content'
-import type { QuizSummary } from '../../../api/quizzes'
+import type { QuestionType, QuizSummary } from '../../../api/quizzes'
 
 /**
  * คะแนนแบบอ่านง่าย: "10.00" → "10" ; "2.50" → "2.5" (backend ส่งทศนิยม 2 ตำแหน่งเสมอ)
@@ -45,4 +46,23 @@ export function attemptsLabel(t: TFunction, quiz: QuizSummary): string {
   if (quiz.max_attempts === null) return t('quizzes.attemptsUnlimited')
   if (quiz.max_attempts === 1) return t('quizzes.attemptsOnce')
   return t('quizzes.attempts', { count: quiz.max_attempts })
+}
+
+/** ชื่อชนิดคำถาม: "ปรนัย" / "ถูก/ผิด" / "จับคู่" / "เติมคำ" / "อัตนัยแบบสั้น" */
+export function questionTypeName(t: TFunction, type: QuestionType): string {
+  const keys = {
+    mcq: 'quizzes.typeMcq',
+    true_false: 'quizzes.typeTrueFalse',
+    matching: 'quizzes.typeMatching',
+    dropdown: 'quizzes.typeDropdown',
+    short_answer: 'quizzes.typeShortAnswer',
+  } as const
+  return t(keys[type])
+}
+
+/** คะแนนของข้อ: "1 คะแนน" ; 0 = "ไม่คิดคะแนน" (ข้อฝึกหัด — คฏ2) */
+export function questionPointsLabel(t: TFunction, points: string): string {
+  return Number(points) === 0
+    ? t('quizzes.noPoints')
+    : t('quizzes.questionPoints', { points: formatPoints(points) })
 }

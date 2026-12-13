@@ -1,5 +1,6 @@
 /**
  * test ของหน้าแบบทดสอบ /courses/:courseId/quizzes/:quizId + แท็บตั้งค่า (ขั้น 5.5 ก1)
+ * (แท็บคำถาม — ขั้น 5.5 ก2 — อยู่ใน QuizQuestionsTab.test.tsx ; ไฟล์นี้ตรวจแค่ว่าเป็นแท็บแรก / หน้าเริ่มต้น)
  * แทนที่ฟังก์ชันเรียก API ด้วยตัวปลอม (ไม่เรียก backend จริง) ; ข้อมูลทั้งหมดเป็นข้อมูลสมมติ
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ import * as quizzesApi from '../../../api/quizzes'
 import { makeModule } from '../content/testData'
 import { makeCourse } from '../testUtils'
 import QuizPage from './QuizPage'
+import QuizQuestionsTab from './QuizQuestionsTab'
 import QuizSettingsTab from './QuizSettingsTab'
 import { makeQuiz } from './testData'
 
@@ -54,7 +56,8 @@ function setRole(role: 'teacher' | 'admin') {
   useAuth.mockReturnValue({ user: { role } } as ReturnType<typeof authContext.useAuth>)
 }
 
-function renderPage(path = '/courses/5/quizzes/3') {
+// ค่าเริ่มต้นเปิดแท็บตั้งค่าตรง ๆ (test ส่วนใหญ่ในไฟล์นี้เป็นของแท็บตั้งค่า)
+function renderPage(path = '/courses/5/quizzes/3/settings') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
@@ -63,7 +66,8 @@ function renderPage(path = '/courses/5/quizzes/3') {
         path: '/courses/:courseId/quizzes/:quizId',
         element: <QuizPage />,
         children: [
-          { index: true, element: <Navigate to="settings" replace /> },
+          { index: true, element: <Navigate to="questions" replace /> },
+          { path: 'questions', element: <QuizQuestionsTab /> },
           { path: 'settings', element: <QuizSettingsTab /> },
         ],
       },
@@ -91,8 +95,8 @@ beforeEach(() => {
 })
 
 describe('หัวหน้าแบบทดสอบ', () => {
-  it('ชื่อ + สถานะร่าง + สรุป ; แท็บย่อยมีแค่ "ตั้งค่า" ; ปุ่มกลับชื่อวิชา', async () => {
-    const { router } = renderPage()
+  it('ชื่อ + สถานะร่าง + สรุป ; แท็บย่อย "คำถาม (จำนวน)" ก่อน "ตั้งค่า" และเปิดแท็บคำถามเป็นหน้าเริ่มต้น ; ปุ่มกลับชื่อวิชา', async () => {
+    const { router } = renderPage('/courses/5/quizzes/3')
 
     expect(await screen.findByRole('heading', { name: 'แบบทดสอบท้ายบทที่ 2', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('ร่าง (ผู้เรียนยังไม่เห็น)')).toBeInTheDocument()
@@ -104,8 +108,8 @@ describe('หัวหน้าแบบทดสอบ', () => {
       within(tabs)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['ตั้งค่า'])
-    expect(router.state.location.pathname).toBe('/courses/5/quizzes/3/settings')
+    ).toEqual(['คำถาม6', 'ตั้งค่า'])
+    expect(router.state.location.pathname).toBe('/courses/5/quizzes/3/questions')
     expect(screen.getByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute('href', '/courses/5/quizzes')
   })
 
@@ -148,6 +152,21 @@ describe('หัวหน้าแบบทดสอบ', () => {
     expect(await screen.findByLabelText('ชื่อแบบทดสอบ')).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'เผยแพร่' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'บันทึกการตั้งค่า' })).not.toBeInTheDocument()
+  })
+
+  it('ร่างที่ยังไม่มีคำถาม → ข้อความแดงใต้ปุ่มเผยแพร่บอกก่อนกด (board "ยังไม่มีคำถาม")', async () => {
+    api.fetchQuiz.mockResolvedValue(makeQuiz(3, { question_count: 0 }))
+    renderPage()
+    const button = await screen.findByRole('button', { name: 'เผยแพร่' })
+    expect(button).toHaveAccessibleDescription('เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่')
+  })
+
+  it('มีคำถามแต่คะแนนรวม 0 (ข้อฝึกหัดล้วน — คฏ2) → "ตั้งคะแนนอย่างน้อย 1 ข้อก่อนเผยแพร่"', async () => {
+    api.fetchQuiz.mockResolvedValue(makeQuiz(3, { question_count: 2, total_points: '0.00' }))
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'เผยแพร่' })).toHaveAccessibleDescription(
+      'ตั้งคะแนนอย่างน้อย 1 ข้อก่อนเผยแพร่',
+    )
   })
 })
 

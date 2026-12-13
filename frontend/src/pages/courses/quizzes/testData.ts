@@ -1,7 +1,7 @@
 /**
  * ข้อมูลสมมติของ test หน้าแบบทดสอบฝั่งผู้สอน (ใช้เฉพาะในไฟล์ *.test.tsx — ไม่ถูกรวมในหน้าเว็บจริง)
  */
-import type { QuizDetail } from '../../../api/quizzes'
+import type { QuizChoice, QuizDetail, QuizQuestion } from '../../../api/quizzes'
 
 export function makeQuiz(id: number, overrides: Partial<QuizDetail> = {}): QuizDetail {
   return {
@@ -27,6 +27,35 @@ export function makeQuiz(id: number, overrides: Partial<QuizDetail> = {}): QuizD
     created_at: '2026-11-20T03:00:00Z',
     updated_at: '2026-11-20T03:00:00Z',
     questions: [],
+    ...overrides,
+  }
+}
+
+/** คำถามสมมติ (ค่าเริ่มต้น = ปรนัยข้อที่ 1 ยังไม่มีตัวเลือก 1 คะแนน) */
+export function makeQuestion(id: number, overrides: Partial<QuizQuestion> = {}): QuizQuestion {
+  return {
+    id,
+    question_type: 'mcq',
+    text: `โจทย์ข้อ ${id}`,
+    order: 1,
+    points: '1.00',
+    media: [],
+    choices: [],
+    pairs: [],
+    ...overrides,
+  }
+}
+
+/** ตัวเลือกสมมติ (ค่าเริ่มต้น = ข้อความล้วน ไม่ใช่คำตอบที่ถูก) */
+export function makeChoice(id: number, overrides: Partial<QuizChoice> = {}): QuizChoice {
+  return {
+    id,
+    blank_no: null,
+    text: `ตัวเลือก ${id}`,
+    image_link: null,
+    image_alt: '',
+    is_correct: false,
+    order: 1,
     ...overrides,
   }
 }
