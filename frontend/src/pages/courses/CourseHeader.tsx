@@ -23,14 +23,9 @@ import { fetchQuizzes } from '../../api/quizzes'
 import { CourseBadge, StatusBadge } from '../../components/ui'
 import { CopyButton } from '../admin/users/CopyButton'
 import { CountPill } from './courseBits'
+import { tabClass } from './tabClass'
 import { quizzesKey } from './courseCache'
 import { EyeIcon, EyeOffIcon, LockIcon } from './icons'
-
-/** แท็บ 1 อัน: ขีดม่วงใต้แท็บที่เปิดอยู่ */
-const tabClass = ({ isActive }: { isActive: boolean }) =>
-  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-0.5 py-3 text-[15px] no-underline ' +
-  'focus-visible:outline-2 focus-visible:outline-accent ' +
-  (isActive ? 'border-brand font-semibold text-ink' : 'border-transparent text-ink-muted')
 
 export function CourseHeader({ course }: { course: Course }) {
   const { t } = useTranslation()

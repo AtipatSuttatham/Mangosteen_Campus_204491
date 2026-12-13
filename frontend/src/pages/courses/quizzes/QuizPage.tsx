@@ -31,18 +31,13 @@ import { errorMessage } from '../../../api/errors'
 import { fetchQuiz, runQuizAction, type QuizDetail } from '../../../api/quizzes'
 import { Button, Card, StatusBadge } from '../../../components/ui'
 import { CountPill, ManagingBanner, Notice, StateMessage, type NoticeValue } from '../courseBits'
+import { tabClass } from '../tabClass'
 import { courseKey, modulesKey, quizKey, refreshQuizzes } from '../courseCache'
 import { BackIcon, WarnIcon } from '../icons'
 import { apiMessage } from '../settings/useSettingsActions'
 import { DraftIcon, PublishedIcon, QuizTile } from './quizIcons'
 import { attemptsLabel, moduleLabel, sizeLabel, timeLabel } from './quizLabels'
 import type { QuizPageContext } from './useQuizPage'
-
-/** แท็บย่อย: ขีดม่วงใต้แท็บที่เปิดอยู่ (แบบเดียวกับแท็บของหน้ารายวิชา) */
-const tabClass = ({ isActive }: { isActive: boolean }) =>
-  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-0.5 py-3 text-[15px] no-underline ' +
-  'focus-visible:outline-2 focus-visible:outline-accent ' +
-  (isActive ? 'border-brand font-semibold text-ink' : 'border-transparent text-ink-muted')
 
 export default function QuizPage() {
   const { t } = useTranslation()

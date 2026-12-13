@@ -12,6 +12,7 @@ import * as coursesApi from '../../api/courses'
 import type { StudentCourse } from '../../api/courses'
 import * as authContext from '../../auth/AuthContext'
 import * as contentApi from '../../api/content'
+import * as studentQuizzesApi from '../../api/studentQuizzes'
 import { CourseRoute, MyCoursesRoute } from './CourseRoutes'
 
 vi.mock('../../api/courses', async (importOriginal) => ({
@@ -27,6 +28,11 @@ vi.mock('../../api/content', async (importOriginal) => ({
   ...(await importOriginal<typeof contentApi>()),
   fetchStudentModules: vi.fn(),
 }))
+// + แบบทดสอบ (เลขบนแท็บ + ท้ายบท — ขั้น 5.6 ก) — ไฟล์นี้ใช้ "ยังไม่มีแบบทดสอบ" ; รายละเอียดอยู่ใน studentQuizzes/
+vi.mock('../../api/studentQuizzes', async (importOriginal) => ({
+  ...(await importOriginal<typeof studentQuizzesApi>()),
+  fetchStudentQuizzes: vi.fn(),
+}))
 vi.mock('../../auth/AuthContext', async (importOriginal) => ({
   ...(await importOriginal<typeof authContext>()),
   useAuth: vi.fn(),
@@ -37,6 +43,7 @@ const fetchMyCourses = vi.mocked(coursesApi.fetchMyCourses)
 const joinCourse = vi.mocked(coursesApi.joinCourse)
 const useAuth = vi.mocked(authContext.useAuth)
 const fetchStudentModules = vi.mocked(contentApi.fetchStudentModules)
+const fetchStudentQuizzes = vi.mocked(studentQuizzesApi.fetchStudentQuizzes)
 
 function makeStudentCourse(overrides: Partial<StudentCourse> = {}): StudentCourse {
   return {
@@ -86,6 +93,7 @@ const joinButton = () => screen.getByRole('button', { name: 'เข้าร่�
 
 beforeEach(() => {
   vi.resetAllMocks()
+  fetchStudentQuizzes.mockResolvedValue([])
   localStorage.clear()
   signInAs('student')
   fetchStudentModules.mockResolvedValue([])

@@ -13,16 +13,29 @@
  * - ทุกหน่วยพับตอนเข้าหน้า เปิดได้หลายหน่วยพร้อมกัน ไม่จำค่า (ผู้ใช้เลือกแบบ ขข2)
  * - หน่วยที่ยังไม่มีเนื้อหาเผยแพร่ยังแสดง (กฝ1) — หัวบอก "ยังไม่มีเนื้อหา"
  * - พับแล้วไม่วาดเนื้อหา (วิดีโอที่กำลังเล่นหยุดไปด้วย)
+ * - แบบทดสอบท้ายบท (ขั้น 5.6 ก — ขย2 ; board "บทเรียน — แบบทดสอบท้ายบท"): ชุดที่ผู้สอนเปิดสวิตช์
+ *   "แสดงท้ายบทเรียน" ของบทนี้ ต่อท้ายเนื้อหาใต้เส้นคั่น "แบบทดสอบของบทนี้" ; หัวบทบอก "8 รายการ และแบบทดสอบ 2 ชุด"
  */
+import type { TFunction } from 'i18next'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StudentModule } from '../../../api/content'
+import type { StudentQuiz } from '../../../api/studentQuizzes'
 import { Markdown } from '../../../components/ui'
 import { ToggleIcon } from '../content/contentIcons'
+import { StudentQuizRow } from '../studentQuizzes/StudentQuizRow'
 import { ContentView } from './ContentView'
 
-/** รายการหน่วยทั้งหมด (มีอย่างน้อย 1 หน่วย — ไม่มีเลยหน้าใช้กล่อง "ยังไม่มีเนื้อหา" เดิม) */
-export function LessonModules({ modules }: { modules: StudentModule[] }) {
+type LessonModulesProps = {
+  courseId: number
+  /** บทที่เผยแพร่ (มีอย่างน้อย 1 บท — ไม่มีเลยหน้าใช้กล่อง "ยังไม่มีเนื้อหา" เดิม) */
+  modules: StudentModule[]
+  /** แบบทดสอบทุกชุดที่ผู้เรียนเห็น — ที่นี่แสดงเฉพาะชุดที่ผูกกับบท (ยังโหลดไม่เสร็จ = []) */
+  quizzes: StudentQuiz[]
+}
+
+/** รายการบททั้งหมด + แบบทดสอบท้ายบท */
+export function LessonModules({ courseId, modules, quizzes }: LessonModulesProps) {
   const { t } = useTranslation()
   const [openIds, setOpenIds] = useState<ReadonlySet<number>>(() => new Set())
 
@@ -44,7 +57,9 @@ export function LessonModules({ modules }: { modules: StudentModule[] }) {
         {modules.map((module, index) => (
           <LessonModule
             key={module.id}
+            courseId={courseId}
             module={module}
+            quizzes={quizzes.filter((quiz) => quiz.module === module.id)}
             number={index + 1}
             open={openIds.has(module.id)}
             onToggle={() => toggle(module.id)}
@@ -55,10 +70,26 @@ export function LessonModules({ modules }: { modules: StudentModule[] }) {
   )
 }
 
-type LessonModuleProps = { module: StudentModule; number: number; open: boolean; onToggle: () => void }
+type LessonModuleProps = {
+  courseId: number
+  module: StudentModule
+  /** แบบทดสอบท้ายบทนี้ */
+  quizzes: StudentQuiz[]
+  number: number
+  open: boolean
+  onToggle: () => void
+}
 
-/** หน่วย 1 หน่วย: หัว (พับ / เปิด) + คำอธิบาย + เนื้อหาเรียงต่อกัน */
-function LessonModule({ module, number, open, onToggle }: LessonModuleProps) {
+/** หัวบทบอกจำนวน: "3 รายการ" / "3 รายการ และแบบทดสอบ 2 ชุด" / "แบบทดสอบ 2 ชุด" / "ยังไม่มีเนื้อหา" */
+function moduleSummary(t: TFunction, contentCount: number, quizCount: number): string {
+  if (quizCount === 0)
+    return contentCount > 0 ? t('lesson.itemCount', { count: contentCount }) : t('lesson.noItems')
+  if (contentCount === 0) return t('lesson.quizCount', { count: quizCount })
+  return t('lesson.itemAndQuizCount', { count: contentCount, quizzes: quizCount })
+}
+
+/** บท 1 บท: หัว (พับ / เปิด) + คำอธิบาย + เนื้อหาเรียงต่อกัน + แบบทดสอบท้ายบท */
+function LessonModule({ courseId, module, quizzes, number, open, onToggle }: LessonModuleProps) {
   const { t } = useTranslation()
   const bodyId = useId()
   const count = module.contents.length
@@ -91,7 +122,7 @@ function LessonModule({ module, number, open, onToggle }: LessonModuleProps) {
               {module.title}
             </span>
             <span className="block text-[13.5px] font-normal text-ink-muted">
-              {count > 0 ? t('lesson.itemCount', { count }) : t('lesson.noItems')}
+              {moduleSummary(t, count, quizzes.length)}
             </span>
           </span>
         </button>
@@ -117,7 +148,28 @@ function LessonModule({ module, number, open, onToggle }: LessonModuleProps) {
               ))}
             </div>
           ) : (
-            <p className="m-0 py-3 text-sm text-ink-muted">{t('lesson.moduleEmpty')}</p>
+            quizzes.length === 0 && (
+              <p className="m-0 py-3 text-sm text-ink-muted">{t('lesson.moduleEmpty')}</p>
+            )
+          )}
+          {quizzes.length > 0 && (
+            <section className={count > 0 ? 'mt-[26px]' : 'mt-3'}>
+              {/* เส้นคั่น "แบบทดสอบของบทนี้" (.qsep ใน board) — เป็นหัวข้อจริง (h4 ใต้ชื่อบท h3) ให้โปรแกรมอ่านหน้าจอข้ามไปได้ */}
+              <h4 className="m-0 mb-3 flex items-center gap-3 text-sm font-semibold text-brand after:h-px after:grow after:bg-line">
+                {t('lesson.moduleQuizzes')}
+              </h4>
+              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                {quizzes.map((quiz) => (
+                  <StudentQuizRow
+                    key={quiz.id}
+                    courseId={courseId}
+                    quiz={quiz}
+                    showModule={false}
+                    from="lessons"
+                  />
+                ))}
+              </ul>
+            </section>
           )}
         </div>
       )}

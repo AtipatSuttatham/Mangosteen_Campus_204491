@@ -39,9 +39,8 @@ import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import ProfilePage from './pages/profile/ProfilePage'
 import CsvImportPage from './pages/admin/users/import/CsvImportPage'
-import { CourseRoute, MyCoursesRoute } from './pages/courses/CourseRoutes'
+import { CourseRoute, MyCoursesRoute, QuizRoute } from './pages/courses/CourseRoutes'
 import ContentTab from './pages/courses/content/ContentTab'
-import QuizPage from './pages/courses/quizzes/QuizPage'
 import QuizQuestionsTab from './pages/courses/quizzes/QuizQuestionsTab'
 import QuizSettingsTab from './pages/courses/quizzes/QuizSettingsTab'
 import QuizzesTab from './pages/courses/quizzes/QuizzesTab'
@@ -118,13 +117,14 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
         <Route path="students" element={<StudentsTab />} />
         <Route path="settings" element={<SettingsTab />} />
       </Route>
-      {/* หน้าแบบทดสอบ 1 ชุดของผู้สอน / ผู้ดูแลระบบ (ขั้น 5.5 ก1) — ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา ตาม board)
-          แท็บย่อย: คำถาม (ก2 — หน้าเริ่มต้น เพราะงานหลักหลังสร้างชุดคือใส่คำถาม) / ตั้งค่า (ก1) */}
+      {/* หน้าแบบทดสอบ 1 ชุด — ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา ตาม board) ; สลับหน้าตามบทบาทใน CourseRoutes:
+          ผู้สอน / ผู้ดูแลระบบ = QuizPage (ขั้น 5.5 ก1) แท็บย่อย: คำถาม (ก2 — หน้าเริ่มต้น เพราะงานหลักหลังสร้างชุด
+          คือใส่คำถาม) / ตั้งค่า (ก1) ; ผู้เรียน = หน้าก่อนเริ่มทำ (ขั้น 5.6 ก — ไม่ใช้แท็บย่อย) */}
       <Route
         path="/courses/:courseId/quizzes/:quizId"
         element={
-          <RequireAuth roles={['admin', 'teacher']}>
-            <QuizPage />
+          <RequireAuth roles={['admin', 'teacher', 'student']}>
+            <QuizRoute />
           </RequireAuth>
         }
       >

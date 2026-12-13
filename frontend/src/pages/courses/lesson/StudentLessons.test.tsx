@@ -12,6 +12,7 @@ import { ApiError } from '../../../api/client'
 import * as contentApi from '../../../api/content'
 import type { StudentContent, StudentModule } from '../../../api/content'
 import * as coursesApi from '../../../api/courses'
+import * as studentQuizzesApi from '../../../api/studentQuizzes'
 import StudentCoursePage from '../StudentCoursePage'
 import { makeContent } from '../content/testData'
 import { LINK_FRESH_MS } from './useFreshLinks'
@@ -24,7 +25,13 @@ vi.mock('../../../api/content', async (importOriginal) => ({
   ...(await importOriginal<typeof contentApi>()),
   fetchStudentModules: vi.fn(),
 }))
+// หน้ารายวิชาโหลดแบบทดสอบด้วย (เลขบนแท็บ + ท้ายบท — ขั้น 5.6 ก) — test ส่วนนี้ไม่มีแบบทดสอบ
+vi.mock('../../../api/studentQuizzes', async (importOriginal) => ({
+  ...(await importOriginal<typeof studentQuizzesApi>()),
+  fetchStudentQuizzes: vi.fn(),
+}))
 const fetchStudentCourse = vi.mocked(coursesApi.fetchStudentCourse)
+const fetchStudentQuizzes = vi.mocked(studentQuizzesApi.fetchStudentQuizzes)
 const fetchStudentModules = vi.mocked(contentApi.fetchStudentModules)
 
 const pdf = (link: string): StudentContent =>
@@ -67,6 +74,7 @@ const moduleButton = (name: RegExp) => screen.getByRole('button', { name })
 
 beforeEach(() => {
   vi.resetAllMocks()
+  fetchStudentQuizzes.mockResolvedValue([])
   fetchStudentCourse.mockResolvedValue({
     id: 5,
     academic_year: 2569,

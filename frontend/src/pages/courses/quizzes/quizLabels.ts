@@ -3,6 +3,8 @@
  * เช่น "บทที่ 3" · "6 ข้อ 10 คะแนน" · "จับเวลา 20 นาที" · "ทำได้ 3 ครั้ง"
  * รวมไว้ที่เดียวเพื่อให้ 2 ที่พูดเหมือนกันเสมอ (ข้อความอยู่ใน th.ts กลุ่ม quizzes)
  * + ชื่อชนิดคำถาม / คะแนนรายข้อ ของแท็บคำถาม (ขั้น 5.5 ก2)
+ * ฝั่งผู้เรียนใช้ sizeLabel / timeLabel / attemptsLabel ร่วมด้วย (ขั้น 5.6 ก — studentQuizzes/studentQuizLabels.ts)
+ * จึงรับเฉพาะช่องที่ใช้ (Pick) ไม่ผูกกับชนิดข้อมูลฉบับผู้สอน
  */
 import type { TFunction } from 'i18next'
 import type { Module } from '../../../api/content'
@@ -28,21 +30,21 @@ export function moduleLabel(t: TFunction, quiz: QuizSummary, modules: Module[] |
 }
 
 /** "6 ข้อ 10 คะแนน" (ยังไม่มีข้อ = "0 ข้อ" ตาม board "ยังไม่มีคำถาม") */
-export function sizeLabel(t: TFunction, quiz: QuizSummary): string {
+export function sizeLabel(t: TFunction, quiz: Pick<QuizSummary, 'question_count' | 'total_points'>): string {
   return quiz.question_count === 0
     ? t('quizzes.questionsOnly', { count: 0 })
     : t('quizzes.questionsPoints', { count: quiz.question_count, points: formatPoints(quiz.total_points) })
 }
 
 /** "จับเวลา 20 นาที" / "ไม่จับเวลา" */
-export function timeLabel(t: TFunction, quiz: QuizSummary): string {
+export function timeLabel(t: TFunction, quiz: Pick<QuizSummary, 'time_limit_minutes'>): string {
   return quiz.time_limit_minutes === null
     ? t('quizzes.noTimeLimit')
     : t('quizzes.timeLimit', { minutes: quiz.time_limit_minutes })
 }
 
 /** "ทำได้ 3 ครั้ง" / "ทำได้ครั้งเดียว" / "ทำได้ไม่จำกัดครั้ง" */
-export function attemptsLabel(t: TFunction, quiz: QuizSummary): string {
+export function attemptsLabel(t: TFunction, quiz: Pick<QuizSummary, 'max_attempts'>): string {
   if (quiz.max_attempts === null) return t('quizzes.attemptsUnlimited')
   if (quiz.max_attempts === 1) return t('quizzes.attemptsOnce')
   return t('quizzes.attempts', { count: quiz.max_attempts })
