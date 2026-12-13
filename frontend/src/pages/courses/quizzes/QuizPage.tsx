@@ -6,14 +6,15 @@
  *   ┌ [▣] ชื่อแบบทดสอบ [ร่าง (ผู้เรียนยังไม่เห็น)]          [เผยแพร่] ┐
  *   │     บทที่ 3   6 ข้อ 10 คะแนน   จับเวลา 20 นาที   ทำได้ 3 ครั้ง     │
  *   │                          ⚠ เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่ │  ← เฉพาะร่างที่ยังเผยแพร่ไม่ได้
- *   │ คำถาม (6)  ตั้งค่า                                           │  ← แท็บย่อย
+ *   │ คำถาม (6)  ตั้งค่า  ผลการทำ (38)                              │  ← แท็บย่อย
  *   └────────────────────────────────────────────────────┘
  *   ✓ แถบข้อความหลังเผยแพร่ / ยกเลิก
- *   <แท็บย่อย>                              ← QuizQuestionsTab / QuizSettingsTab ตรง <Outlet />
+ *   <แท็บย่อย>                              ← QuizQuestionsTab / QuizSettingsTab / ResultsTab ตรง <Outlet />
  *
  * - ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา — board ใช้ปุ่มกลับชื่อวิชาแทน) ; ข้อมูลวิชามาจากแคชชุดเดียวกับหน้ารายวิชา
  * - แท็บย่อยแสดงเฉพาะที่ทำงานได้แล้ว (กติกา "เมนูแสดงเฉพาะสิ่งที่ทำงานได้"): "คำถาม" (ก2 — แท็บแรก + หน้าเริ่มต้น)
- *   / "ตั้งค่า" (ก1) ; "ผลการทำ" เพิ่มในขั้น 5.7
+ *   / "ตั้งค่า" (ก1) / "ผลการทำ" (ขั้น 5.7 ข — ตัวเลขในแท็บ = จำนวนผู้เรียนที่ส่งแล้ว ตาม board C5QuizAttemptsMobile ;
+ *   ขอผลหน้าแรกด้วยคำขอเดียวกับแท็บผลการทำ (ชื่อแคชเดียวกัน) จึงไม่โหลดซ้ำตอนเปิดแท็บ)
  * - ร่างที่ยังไม่มีคำถาม / คะแนนรวมเป็น 0: ข้อความแดงใต้ปุ่มเผยแพร่บอกก่อนกด (board "ยังไม่มีคำถาม") —
  *   ปุ่มยังกดได้ (backend ตอบ quiz_has_no_questions / quiz_no_points แล้วแถบแดงบอกซ้ำ) เพื่อไม่ให้ปุ่มดูเสีย
  * - ผู้ดูแลระบบ: แถบส้ม "กำลังจัดการแทนผู้สอน" + ดูอย่างเดียว ; วิชาที่ปิดแล้ว: ดูอย่างเดียว (backend ตรวจซ้ำ)
@@ -28,11 +29,12 @@ import { ApiError } from '../../../api/client'
 import { fetchModules } from '../../../api/content'
 import { fetchCourse } from '../../../api/courses'
 import { errorMessage } from '../../../api/errors'
+import { fetchQuizResults } from '../../../api/quizResults'
 import { fetchQuiz, runQuizAction, type QuizDetail } from '../../../api/quizzes'
 import { Button, Card, StatusBadge } from '../../../components/ui'
 import { CountPill, ManagingBanner, Notice, StateMessage, type NoticeValue } from '../courseBits'
 import { tabClass } from '../tabClass'
-import { courseKey, modulesKey, quizKey, refreshQuizzes } from '../courseCache'
+import { courseKey, modulesKey, quizKey, quizResultsKey, refreshQuizzes } from '../courseCache'
 import { BackIcon, WarnIcon } from '../icons'
 import { apiMessage } from '../settings/useSettingsActions'
 import { DraftIcon, PublishedIcon, QuizTile } from './quizIcons'
@@ -64,6 +66,14 @@ export default function QuizPage() {
   const { data: modules } = useQuery({
     queryKey: modulesKey(courseId),
     queryFn: () => fetchModules(courseId),
+    enabled: validIds,
+  })
+
+  // ตัวเลขของแท็บ "ผลการทำ" — ค่าตัวกรองเริ่มต้นต้องตรงกับ useResultFilters (ทั้งหมด / ไม่ค้น / หน้า 1)
+  // ให้ชื่อแคชตรงกับคำขอของแท็บผลการทำตอนเปิดแบบไม่มีตัวกรอง
+  const { data: results } = useQuery({
+    queryKey: [...quizResultsKey(courseId, quizId), { filter: 'all', search: '', page: 1 }],
+    queryFn: () => fetchQuizResults(courseId, quizId, { filter: 'all', search: '', page: 1 }),
     enabled: validIds,
   })
 
@@ -229,6 +239,10 @@ export default function QuizPage() {
               </NavLink>
               <NavLink to="settings" className={tabClass}>
                 {t('quizzes.tabSettings')}
+              </NavLink>
+              <NavLink to="results" className={tabClass}>
+                {t('quizResults.tab')}
+                {results && <CountPill>{results.summary.done.toLocaleString('th-TH')}</CountPill>}
               </NavLink>
             </nav>
           </section>

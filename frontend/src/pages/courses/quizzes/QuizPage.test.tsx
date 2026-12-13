@@ -12,6 +12,7 @@ import * as authContext from '../../../auth/AuthContext'
 import { ApiError } from '../../../api/client'
 import * as contentApi from '../../../api/content'
 import * as coursesApi from '../../../api/courses'
+import * as quizResultsApi from '../../../api/quizResults'
 import * as quizzesApi from '../../../api/quizzes'
 import { makeModule } from '../content/testData'
 import { makeCourse } from '../testUtils'
@@ -38,6 +39,10 @@ vi.mock('../../../api/quizzes', async (importOriginal) => ({
   fetchQuizzes: vi.fn(),
   updateQuiz: vi.fn(),
   runQuizAction: vi.fn(),
+}))
+vi.mock('../../../api/quizResults', async (importOriginal) => ({
+  ...(await importOriginal<typeof quizResultsApi>()),
+  fetchQuizResults: vi.fn(),
 }))
 const useAuth = vi.mocked(authContext.useAuth)
 const api = vi.mocked(quizzesApi)
@@ -92,10 +97,20 @@ beforeEach(() => {
   ])
   api.fetchQuiz.mockResolvedValue(QUIZ)
   api.fetchQuizzes.mockResolvedValue([QUIZ])
+  // ตัวเลขของแท็บ "ผลการทำ" = จำนวนผู้เรียนที่ส่งแล้ว (summary.done)
+  vi.mocked(quizResultsApi.fetchQuizResults).mockResolvedValue({
+    count: 0,
+    next: null,
+    previous: null,
+    results: [],
+    summary: { enrolled: 42, done: 38, in_progress: 2, not_started: 2, average_score: '7.20' },
+    total_points: '10.00',
+    server_now: '2026-12-01T03:00:00Z',
+  })
 })
 
 describe('หัวหน้าแบบทดสอบ', () => {
-  it('ชื่อ + สถานะร่าง + สรุป ; แท็บย่อย "คำถาม (จำนวน)" ก่อน "ตั้งค่า" และเปิดแท็บคำถามเป็นหน้าเริ่มต้น ; ปุ่มกลับชื่อวิชา', async () => {
+  it('ชื่อ + สถานะร่าง + สรุป ; แท็บย่อย คำถาม (จำนวน) / ตั้งค่า / ผลการทำ (คนที่ส่งแล้ว) และเปิดแท็บคำถามเป็นหน้าเริ่มต้น ; ปุ่มกลับชื่อวิชา', async () => {
     const { router } = renderPage('/courses/5/quizzes/3')
 
     expect(await screen.findByRole('heading', { name: 'แบบทดสอบท้ายบทที่ 2', level: 1 })).toBeInTheDocument()
@@ -104,11 +119,12 @@ describe('หัวหน้าแบบทดสอบ', () => {
       expect(screen.getByText(text)).toBeInTheDocument()
     }
     const tabs = screen.getByRole('navigation', { name: 'ส่วนของแบบทดสอบ' })
+    expect(await within(tabs).findByText('38')).toBeInTheDocument()
     expect(
       within(tabs)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['คำถาม6', 'ตั้งค่า'])
+    ).toEqual(['คำถาม6', 'ตั้งค่า', 'ผลการทำ38'])
     expect(router.state.location.pathname).toBe('/courses/5/quizzes/3/questions')
     expect(screen.getByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute('href', '/courses/5/quizzes')
   })

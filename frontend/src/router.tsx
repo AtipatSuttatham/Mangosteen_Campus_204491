@@ -12,6 +12,9 @@
  *                     ผู้เรียน = หัวรายวิชา + บทเรียน (ขั้น 3.7 / 4.7)
  *   /courses/:id/quizzes   หน้ารายวิชา แท็บแบบทดสอบ (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.5 ก1)
  *   /courses/:id/quizzes/:quizId/settings  หน้าแบบทดสอบ 1 ชุด แท็บตั้งค่า (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.5 ก1)
+ *   /courses/:id/quizzes/:quizId/results   แท็บผลการทำ (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.7 ข)
+ *   /courses/:id/quizzes/:quizId/results/:studentId?attempt=<id>  หน้า "ดู" การทำของผู้เรียน 1 คน + เฉลย
+ *                     (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.7 ข ; ผู้เรียนเปิด → กลับหน้าแรก กันเห็นเฉลย)
  *   /courses/:id/quizzes/:quizId/attempts/:attemptId  หน้าทำแบบทดสอบ (ผู้เรียน — ขั้น 5.6 ข) — **อยู่นอกโครง
  *                     AppShell** (ไม่มี sidebar / เมนู — ขฟ1: ทั้งจอเป็นของข้อสอบ) แต่ยังตรวจการเข้าสู่ระบบ
  *   /courses/:id/students  หน้ารายวิชา แท็บผู้เรียน (ขั้น 3.6 ; ย้ายจาก /courses/:id ในขั้น 4.5)
@@ -47,6 +50,8 @@ import ContentTab from './pages/courses/content/ContentTab'
 import QuizQuestionsTab from './pages/courses/quizzes/QuizQuestionsTab'
 import QuizSettingsTab from './pages/courses/quizzes/QuizSettingsTab'
 import QuizzesTab from './pages/courses/quizzes/QuizzesTab'
+import AttemptViewPage from './pages/courses/quizResults/AttemptViewPage'
+import ResultsTab from './pages/courses/quizResults/ResultsTab'
 import SettingsTab from './pages/courses/SettingsTab'
 import StudentsTab from './pages/courses/StudentsTab'
 import UsersPage from './pages/admin/users/UsersPage'
@@ -134,7 +139,18 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
         <Route index element={<Navigate to="questions" replace />} />
         <Route path="questions" element={<QuizQuestionsTab />} />
         <Route path="settings" element={<QuizSettingsTab />} />
+        <Route path="results" element={<ResultsTab />} />
       </Route>
+      {/* หน้า "ดู" การทำของผู้เรียน (ขั้น 5.7 ข) — หน้าแยก ไม่อยู่ใต้แท็บของ QuizPage (board C5QuizAttemptView
+          ไม่มีหัวแบบทดสอบ + แท็บ ; มีปุ่มกลับแท็บผลการทำแทน) ; มีเฉลย จึงไม่ให้ผู้เรียนเปิด */}
+      <Route
+        path="/courses/:courseId/quizzes/:quizId/results/:studentId"
+        element={
+          <RequireAuth roles={['admin', 'teacher']}>
+            <AttemptViewPage />
+          </RequireAuth>
+        }
+      />
     </Route>
     {/* หน้าทำแบบทดสอบ: นอก AppShell (ไม่มี sidebar) ; เฉพาะผู้เรียน — บทบาทอื่นกลับหน้าแรก */}
     <Route
