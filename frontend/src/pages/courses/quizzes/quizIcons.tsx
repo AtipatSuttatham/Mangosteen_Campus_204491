@@ -51,3 +51,21 @@ export function QuizTile({ published, large = false }: { published: boolean; lar
     </span>
   )
 }
+
+/** ถังขยะ: ปุ่ม "เอาไฟล์ออก" ในแถวไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 — ตาม board) */
+export function TrashIcon() {
+  return (
+    <LineIcon size={18} strokeWidth={1.8}>
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+    </LineIcon>
+  )
+}
+
+/** สามเหลี่ยมเล่น: รูปย่อของวิดีโอ / YouTube ในแถวไฟล์ประกอบโจทย์ */
+export function PlayIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path d="M9 7.5v9l7.5-4.5z" fill="currentColor" />
+    </svg>
+  )
+}

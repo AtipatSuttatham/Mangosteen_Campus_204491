@@ -1,5 +1,5 @@
 /**
- * test ของแท็บคำถาม /courses/:courseId/quizzes/:quizId/questions (ขั้น 5.5 ก2)
+ * test ของแท็บคำถาม /courses/:courseId/quizzes/:quizId/questions (ขั้น 5.5 ก2 ; ไฟล์ประกอบโจทย์ + รูปตัวเลือก ก3)
  * แทนที่ฟังก์ชันเรียก API ด้วยตัวปลอม (ไม่เรียก backend จริง) ; ข้อมูลทั้งหมดเป็นข้อมูลสมมติ
  * หมายเหตุ: jsdom ไม่คำนวณ CSS → ส่วนของมือถือ (ช่องเลือกข้อ) และจอใหญ่ (รายการ) อยู่ในหน้าพร้อมกัน
  */
@@ -38,6 +38,9 @@ vi.mock('../../../api/quizzes', async (importOriginal) => ({
   updateQuestion: vi.fn(),
   deleteQuestion: vi.fn(),
   moveQuestion: vi.fn(),
+  uploadQuestionMedia: vi.fn(),
+  addQuestionYoutube: vi.fn(),
+  updateQuestionMedia: vi.fn(),
 }))
 const useAuth = vi.mocked(authContext.useAuth)
 const api = vi.mocked(quizzesApi)
@@ -141,15 +144,21 @@ describe('แก้ข้อปรนัย', () => {
     await user.type(within(form).getByLabelText('คะแนน'), '2')
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
 
-    expect(api.updateQuestion).toHaveBeenCalledWith(5, 31, {
-      text: 'โจทย์ใหม่',
-      points: '2',
-      choices: [
-        { id: 311, text: '6', is_correct: false },
-        { id: 312, text: '8', is_correct: false },
-        { id: 313, text: '9', is_correct: true },
-      ],
-    })
+    expect(api.updateQuestion).toHaveBeenCalledWith(
+      5,
+      31,
+      {
+        text: 'โจทย์ใหม่',
+        points: '2',
+        choices: [
+          { id: 311, text: '6', is_correct: false },
+          { id: 312, text: '8', is_correct: false },
+          { id: 313, text: '9', is_correct: true },
+        ],
+      },
+      // ไม่มีรูปใหม่ของตัวเลือก → ไม่มีไฟล์แนบ (ส่งเป็น JSON ตามเดิม)
+      new Map(),
+    )
     expect(await within(form).findByText('บันทึกแล้ว')).toBeInTheDocument()
   })
 
@@ -221,12 +230,12 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
     await user.click(within(form).getByRole('radio', { name: 'ถูก' }))
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
 
-    expect(api.createQuestion).toHaveBeenCalledWith(5, 3, {
-      question_type: 'true_false',
-      text: 'ข้อความจริง',
-      points: '1',
-      answer: true,
-    })
+    expect(api.createQuestion).toHaveBeenCalledWith(
+      5,
+      3,
+      { question_type: 'true_false', text: 'ข้อความจริง', points: '1', answer: true },
+      new Map(),
+    )
     const saved = await editor('ข้อ 3')
     expect(within(saved).getByText('บันทึกแล้ว')).toBeInTheDocument()
     expect(within(saved).getByRole('radio', { name: 'ถูก' })).toBeChecked()
@@ -332,5 +341,218 @@ describe('ข้อใหม่ที่ยังไม่ได้พิมพ�
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(await editor('ข้อ 2')).toBeInTheDocument()
     expect(screen.queryByText('ปรนัย · ยังไม่บันทึก')).not.toBeInTheDocument()
+  })
+})
+
+describe('ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 — คธ1 / คท3)', () => {
+  const png = (name = 'while-loop.png') => new File(['png'], name, { type: 'image/png' })
+  /** ช่องเลือกไฟล์ (ซ่อน) ของไฟล์ประกอบโจทย์ — ตัวเดียวที่รับวิดีโอ */
+  const mediaInput = () => document.querySelector<HTMLInputElement>('input[type=file][accept*=".mp4"]')!
+  const media = (id: number, file_name: string) => ({
+    id,
+    media_type: 'image' as const,
+    order: 1,
+    file_link: null,
+    file_name,
+    file_size: 2048,
+    mime_type: 'image/png',
+    external_url: '',
+    youtube_id: null,
+    alt_text: '',
+  })
+
+  it('ข้อใหม่ที่ยังไม่ครบ → กดแนบแล้วไม่บันทึก ไม่เปิดหน้าต่างเลือกไฟล์ + บอกให้แก้ช่องแดงก่อน (คท3)', async () => {
+    const { user } = renderTab()
+    await editor('ข้อ 1')
+    await user.click(screen.getByRole('button', { name: 'เพิ่มคำถามแบบถูก/ผิด' }))
+    const form = await editor('ข้อใหม่')
+    const click = vi.spyOn(mediaInput(), 'click')
+
+    await user.click(within(form).getByRole('button', { name: 'อัปโหลดรูปหรือวิดีโอ' }))
+
+    expect(click).not.toHaveBeenCalled()
+    expect(api.createQuestion).not.toHaveBeenCalled()
+    expect(within(form).getByText('แก้ช่องที่มีข้อความสีแดงให้ครบก่อน แล้วจึงแนบไฟล์ได้')).toBeInTheDocument()
+    expect(within(form).getByLabelText('โจทย์')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('ข้อใหม่ที่ครบ → เลือกไฟล์ → ระบบบันทึกข้อให้ก่อน แล้วส่งไฟล์ไปที่ข้อที่เพิ่งสร้าง (คท3)', async () => {
+    const created = makeQuestion(33, {
+      question_type: 'true_false',
+      text: 'ข้อความจริง',
+      order: 3,
+      choices: [
+        makeChoice(331, { text: 'ถูก', order: 1, is_correct: true }),
+        makeChoice(332, { text: 'ผิด', order: 2 }),
+      ],
+    })
+    api.createQuestion.mockImplementation(async () => {
+      api.fetchQuiz.mockResolvedValue({ ...QUIZ, question_count: 3, questions: [MCQ, TF, created] })
+      return created
+    })
+    api.uploadQuestionMedia.mockResolvedValue(media(901, 'while-loop.png'))
+    const { user } = renderTab()
+    await editor('ข้อ 1')
+    await user.click(screen.getByRole('button', { name: 'เพิ่มคำถามแบบถูก/ผิด' }))
+    const form = await editor('ข้อใหม่')
+    await user.type(within(form).getByLabelText('โจทย์'), 'ข้อความจริง')
+    await user.click(within(form).getByRole('radio', { name: 'ถูก' }))
+    const click = vi.spyOn(mediaInput(), 'click')
+
+    await user.click(within(form).getByRole('button', { name: 'อัปโหลดรูปหรือวิดีโอ' }))
+    // เปิดหน้าต่างเลือกไฟล์ในการกดเดียวกัน (ยังไม่บันทึกข้อ — กดยกเลิกหน้าต่าง = ไม่บันทึกอะไร)
+    expect(click).toHaveBeenCalled()
+    expect(api.createQuestion).not.toHaveBeenCalled()
+    await user.upload(mediaInput(), png())
+
+    expect(api.createQuestion).toHaveBeenCalledTimes(1)
+    expect(api.uploadQuestionMedia).toHaveBeenCalledWith(5, 33, expect.any(File), expect.any(Object))
+    const saved = await editor('ข้อ 3')
+    expect(within(saved).getByText('บันทึกข้อนี้ให้แล้ว เป็นข้อ 3')).toBeInTheDocument()
+    expect(await within(saved).findByText('while-loop.png')).toBeInTheDocument()
+    expect(within(saved).getByText('1 จาก 3 ไฟล์')).toBeInTheDocument()
+  })
+
+  it('ส่งไม่สำเร็จเพราะเน็ตหลุด → กล่องแดงมี "ลองใหม่" ; ลองใหม่สำเร็จ → ได้ไฟล์', async () => {
+    api.uploadQuestionMedia
+      .mockRejectedValueOnce(new ApiError(0, 'network_error'))
+      .mockResolvedValueOnce(media(902, 'while-loop.png'))
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+
+    await user.upload(mediaInput(), png())
+    const alert = await within(form).findByRole('alert')
+    expect(alert).toHaveTextContent('while-loop.png')
+    await user.click(within(alert).getByRole('button', { name: 'ลองอัปโหลด while-loop.png อีกครั้ง' }))
+
+    expect(api.uploadQuestionMedia).toHaveBeenCalledTimes(2)
+    // ปุ่มลองใหม่หายไปพร้อมกล่องแดง → โฟกัสหัวข้อของส่วน (ไม่ตกไปที่ body — บั๊กที่พบใน Chrome)
+    expect(within(form).getByText('ไฟล์ประกอบโจทย์', { exact: false })).toHaveFocus()
+    expect(await within(form).findByText('1 จาก 3 ไฟล์')).toBeInTheDocument()
+    expect(within(form).queryByRole('button', { name: /ลองอัปโหลด/ })).not.toBeInTheDocument()
+  })
+
+  it('คำอธิบายรูป: กด Enter = บันทึก (PATCH) โดยโฟกัสอยู่ที่ช่องเดิม ; กดซ้ำ / ออกจากช่องไม่ส่งซ้ำ', async () => {
+    const withMedia = { ...MCQ, media: [media(905, 'while-loop.png')] }
+    api.fetchQuiz.mockResolvedValue({ ...QUIZ, questions: [withMedia, TF] })
+    api.updateQuestionMedia.mockResolvedValue({ ...media(905, 'while-loop.png'), alt_text: 'โค้ดวนรอบ' })
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+
+    const field = within(form).getByLabelText('คำอธิบายรูป while-loop.png')
+    await user.type(field, 'โค้ดวนรอบ{Enter}')
+    // บั๊กที่พบใน Chrome: เดิมสั่ง blur() โฟกัสตกไปที่ body
+    expect(field).toHaveFocus()
+    await user.tab()
+
+    expect(api.updateQuestionMedia).toHaveBeenCalledTimes(1)
+    expect(api.updateQuestionMedia).toHaveBeenCalledWith(5, 905, 'โค้ดวนรอบ')
+  })
+
+  it('ถูกล็อก: เห็นไฟล์ + คำอธิบายรูปเป็นข้อความ ; ไม่มีปุ่มแนบ / เลื่อน / เอาออก', async () => {
+    const withMedia = { ...MCQ, media: [{ ...media(906, 'while-loop.png'), alt_text: 'โค้ดวนรอบ' }] }
+    api.fetchQuiz.mockResolvedValue({
+      ...QUIZ,
+      is_locked: true,
+      student_count: 3,
+      questions: [withMedia, TF],
+    })
+    renderTab()
+    const form = await editor('ข้อ 1')
+
+    expect(within(form).getByText('while-loop.png')).toBeInTheDocument()
+    expect(within(form).getByText('คำอธิบายรูป: โค้ดวนรอบ')).toBeInTheDocument()
+    for (const name of [
+      'อัปโหลดรูปหรือวิดีโอ',
+      'วางลิงก์ YouTube',
+      'เอา while-loop.png ออก',
+      'เลื่อน while-loop.png ลง',
+      'ใส่รูปให้ตัวเลือกที่ 1',
+    ]) {
+      expect(within(form).queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('ไฟล์ชนิดที่ไม่รับ → ไม่ส่ง กล่องแดงมีแค่ "ปิด" (ลองใหม่ก็ไม่ผ่าน)', async () => {
+    renderTab()
+    const user = userEvent.setup({ applyAccept: false })
+    const form = await editor('ข้อ 1')
+
+    await user.upload(mediaInput(), new File(['pdf'], 'notes.pdf', { type: 'application/pdf' }))
+
+    const alert = await within(form).findByRole('alert')
+    expect(alert).toHaveTextContent('notes.pdf')
+    expect(within(alert).queryByRole('button', { name: /ลองอัปโหลด/ })).not.toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'ปิดข้อความของ notes.pdf' })).toBeInTheDocument()
+    expect(api.uploadQuestionMedia).not.toHaveBeenCalled()
+  })
+
+  it('แนบไฟล์ตอนข้อเดิมแก้ค้าง → ไฟล์บันทึกแล้ว แต่บอกว่าสิ่งที่แก้ยังไม่บันทึก', async () => {
+    api.uploadQuestionMedia.mockResolvedValue(media(903, 'while-loop.png'))
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    await user.type(within(form).getByLabelText('โจทย์'), ' (แก้)')
+
+    await user.upload(mediaInput(), png())
+
+    expect(
+      await within(form).findByText(/แนบ while-loop.png แล้ว ; สิ่งที่แก้ในข้อนี้ยังไม่บันทึก/),
+    ).toBeInTheDocument()
+    expect(api.updateQuestion).not.toHaveBeenCalled()
+  })
+
+  it('วางลิงก์ที่ไม่ใช่ YouTube → บอกทันที ไม่ส่ง ; ลิงก์ YouTube → เพิ่มเป็นแถวใหม่', async () => {
+    api.addQuestionYoutube.mockResolvedValue({
+      ...media(904, ''),
+      media_type: 'youtube',
+      file_size: null,
+      mime_type: '',
+      external_url: 'https://www.youtube.com/watch?v=8DvywoWv6fI',
+      youtube_id: '8DvywoWv6fI',
+    })
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+
+    await user.click(within(form).getByRole('button', { name: 'วางลิงก์ YouTube' }))
+    const field = within(form).getByLabelText('ลิงก์ YouTube')
+    expect(field).toHaveFocus()
+    await user.type(field, 'https://drive.google.com/file/d/1a2b')
+    await user.click(within(form).getByRole('button', { name: 'เพิ่ม' }))
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(api.addQuestionYoutube).not.toHaveBeenCalled()
+
+    await user.clear(field)
+    await user.type(field, 'https://youtu.be/8DvywoWv6fI')
+    await user.click(within(form).getByRole('button', { name: 'เพิ่ม' }))
+
+    expect(api.addQuestionYoutube).toHaveBeenCalledWith(5, 31, 'https://youtu.be/8DvywoWv6fI')
+    expect(await within(form).findByText('วิดีโอจาก YouTube')).toBeInTheDocument()
+    // ช่องลิงก์ปิด → โฟกัสกลับปุ่มเดิม
+    expect(within(form).getByRole('button', { name: 'วางลิงก์ YouTube' })).toHaveFocus()
+  })
+})
+
+describe('รูปของตัวเลือก (ขั้น 5.5 ก3 — คธ1)', () => {
+  it('ใส่รูปให้ตัวเลือก → ยังไม่ส่ง ("รอบันทึกพร้อมข้อนี้") ; กดบันทึก → ส่งรูปพร้อมข้อตามลำดับแถว', async () => {
+    api.updateQuestion.mockResolvedValue(MCQ)
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+
+    await user.click(within(form).getByRole('button', { name: 'ใส่รูปให้ตัวเลือกที่ 1' }))
+    const file = new File(['png'], 'flow.png', { type: 'image/png' })
+    await user.upload(
+      document.querySelector<HTMLInputElement>('input[type=file]:not([accept*=".mp4"])')!,
+      file,
+    )
+
+    expect(within(form).getByText('รอบันทึกพร้อมข้อนี้')).toBeInTheDocument()
+    // ช่องคำอธิบายรูปเกิดใหม่ ; มีข้อความแล้วจึงไม่บังคับ
+    // (การย้ายโฟกัสไปช่องนี้ตรวจใน Chrome — jsdom ไม่รู้ว่าช่องเลือกไฟล์ถูกซ่อน user.upload จึงโฟกัสช่องนั้นทับ)
+    expect(within(form).getByLabelText('คำอธิบายรูปของตัวเลือกที่ 1')).toBeInTheDocument()
+    expect(within(form).getByText('(ไม่บังคับ เพราะมีข้อความแล้ว)')).toBeInTheDocument()
+    expect(api.updateQuestion).not.toHaveBeenCalled()
+
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(api.updateQuestion).toHaveBeenCalledWith(5, 31, expect.any(Object), new Map([[0, file]]))
   })
 })

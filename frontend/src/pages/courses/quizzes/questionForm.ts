@@ -1,17 +1,19 @@
 /**
- * ส่วนคำนวณของตัวแก้คำถาม (ขั้น 5.5 ก2) — แยกจากหน้าตา (QuestionEditor.tsx) ให้ทดสอบตรง ๆ ได้
+ * ส่วนคำนวณของตัวแก้คำถาม (ขั้น 5.5 ก2 ; รูปของตัวเลือก ขั้น 5.5 ก3) — แยกจากหน้าตา (QuestionEditor.tsx)
+ * ให้ทดสอบตรง ๆ ได้
  *
  * - formFromQuestion / newQuestionForm: ข้อมูลข้อ ↔ ค่าในฟอร์ม
  * - validateQuestion: ตรวจในหน้าก่อนส่ง (กติกาเดียวกับ backend `assessments/question_services.py` —
  *   backend ตรวจซ้ำเสมอ ; ถ้าแก้กติกาฝั่งนั้น ต้องแก้ที่นี่ด้วย)
- * - buildQuestionInput: ค่าในฟอร์ม → ข้อมูลที่ส่ง backend ("บันทึกทั้งข้อ" — docs/api.md §11.4)
+ * - buildQuestionInput / questionImages: ค่าในฟอร์ม → ข้อมูล + รูปใหม่ที่ส่ง backend
+ *   ("บันทึกทั้งข้อ" — docs/api.md §11.4–11.5 ; รูปของตัวเลือกส่งพร้อมการบันทึก — คธ1)
  * - errorsFromServer: error รายช่องจาก backend → ช่องในฟอร์ม
  * - questionPreview / ADDABLE_TYPES: ใช้ในรายการข้อ (แยกจากไฟล์หน้าตา — ไฟล์ .tsx ส่งออกได้แค่ component)
  *
  * ค่าของ error เป็น "รหัส": ขึ้นต้น `quizzes.` = ข้อความของหน้านี้ใน th.ts ; อื่น ๆ = รหัส error กลาง
  * (เช่น choice_duplicate) แปลด้วย fieldErrorMessage — แบบเดียวกับ quizSettingsForm.ts
  */
-import type { ChoiceInput, QuestionInput, QuizQuestion } from '../../../api/quizzes'
+import type { ChoiceInput, QuestionImages, QuestionInput, QuizQuestion } from '../../../api/quizzes'
 
 /** ปรนัยมีได้ 2–6 ตัวเลือก (คฎ2 — ค่าเดียวกับ MCQ_MIN_CHOICES / MCQ_MAX_CHOICES ของ backend) */
 export const MCQ_MIN_CHOICES = 2
@@ -60,9 +62,19 @@ export type ChoiceDraft = {
   key: string
   id?: number
   text: string
-  /** รูปเดิมของตัวเลือก (ตั้งผ่าน API / ขั้น ก3) — ฟอร์มนี้ไม่แก้รูป แต่ต้องรู้เพื่อตรวจ "ข้อความหรือรูป" */
+  /** ลิงก์รูปที่บันทึกไว้แล้ว ; ไม่มี = null */
   imageLink: string | null
+  /** คำอธิบายรูป — ต้องกรอกเมื่อตัวเลือกมีแต่รูปไม่มีข้อความ (image_alt_required ของ backend) */
   imageAlt: string
+  /** รูปใหม่ที่เลือกแล้วแต่ยังไม่ส่ง — ส่งตอนกด "บันทึกข้อนี้" (คธ1) */
+  newImage: File | null
+  /** สั่งเอารูปที่บันทึกไว้ออกตอนบันทึก (ส่ง remove_image: true) */
+  removeImage: boolean
+}
+
+/** หลังบันทึกตัวเลือกนี้จะมีรูปไหม: เลือกรูปใหม่ไว้ หรือมีรูปเดิมที่ไม่ได้สั่งเอาออก */
+export function choiceHasImage(choice: ChoiceDraft): boolean {
+  return choice.newImage !== null || (choice.imageLink !== null && !choice.removeImage)
 }
 
 type FormBase = { text: string; points: string }
@@ -77,6 +89,8 @@ export type QuestionErrors = {
   /** ปัญหาของทั้งกลุ่มตัวเลือก (จำนวน / ยังไม่เลือกคำตอบที่ถูก) */
   choices?: string
   choiceText?: Record<string, string>
+  /** error ของช่องคำอธิบายรูป ผูกกับ key ของตัวเลือกเหมือน choiceText */
+  choiceAlt?: Record<string, string>
   answer?: string
 }
 
@@ -88,7 +102,7 @@ export function newChoiceKey(): string {
 }
 
 export function emptyChoice(): ChoiceDraft {
-  return { key: newChoiceKey(), text: '', imageLink: null, imageAlt: '' }
+  return { key: newChoiceKey(), text: '', imageLink: null, imageAlt: '', newImage: null, removeImage: false }
 }
 
 /** "1.00" → "1", "0.50" → "0.5" (ช่องกรอกไม่ต้องมี .00 ท้าย ; ไม่ใส่จุลภาคหลักพัน) */
@@ -128,6 +142,8 @@ export function formFromQuestion(question: QuizQuestion): QuestionForm {
     text: choice.text,
     imageLink: choice.image_link,
     imageAlt: choice.image_alt,
+    newImage: null,
+    removeImage: false,
   }))
   const correct = choices.find((choice) => choice.is_correct)
   return {
@@ -139,14 +155,26 @@ export function formFromQuestion(question: QuizQuestion): QuestionForm {
   }
 }
 
-/** ฟอร์ม 2 ชุดเหมือนกันไหม (ใช้หาว่ามีการแก้ที่ยังไม่บันทึก) — ไม่สน key ของตัวเลือกใหม่ */
+/**
+ * ฟอร์ม 2 ชุดเหมือนกันไหม (ใช้หาว่ามีการแก้ที่ยังไม่บันทึก) — ไม่สน key ของตัวเลือกใหม่
+ * รูปใหม่ที่เลือกไว้ / สั่งเอารูปออก / แก้คำอธิบายรูป นับเป็นการแก้ (ยังไม่ส่งจนกด "บันทึกข้อนี้" — คธ1)
+ */
 export function sameForm(a: QuestionForm, b: QuestionForm): boolean {
   const normal = (form: QuestionForm) =>
     form.kind === 'mcq'
       ? {
           text: form.text,
           points: form.points,
-          choices: form.choices.map((choice) => [choice.id ?? null, choice.text]),
+          choices: form.choices.map((choice) => [
+            choice.id ?? null,
+            choice.text,
+            choice.imageAlt,
+            choice.removeImage,
+            // File เทียบด้วย JSON ไม่ได้ — ใช้ชื่อ + ขนาด + เวลาแก้ไฟล์แทน
+            choice.newImage
+              ? `${choice.newImage.name}:${choice.newImage.size}:${choice.newImage.lastModified}`
+              : null,
+          ]),
           correct: form.choices.findIndex((choice) => choice.key === form.correctKey),
         }
       : { text: form.text, points: form.points, answer: form.answer }
@@ -170,15 +198,20 @@ export function validateQuestion(form: QuestionForm): QuestionErrors {
     errors.choices = 'correct_choice_required'
   }
   const choiceText: Record<string, string> = {}
+  const choiceAlt: Record<string, string> = {}
   const seen = new Set<string>()
   for (const choice of form.choices) {
     // เทียบซ้ำแบบตัดช่องว่างหัวท้าย ตัวพิมพ์เล็ก / ใหญ่นับว่าต่างกัน (same_text() ของ backend)
     const text = choice.text.trim()
-    if (!text && !choice.imageLink) choiceText[choice.key] = 'choice_text_or_image_required'
+    const image = choiceHasImage(choice)
+    if (!text && !image) choiceText[choice.key] = 'choice_text_or_image_required'
     else if (text && seen.has(text)) choiceText[choice.key] = 'choice_duplicate'
+    // มีแต่รูป → ต้องบอกว่ารูปคืออะไร ให้โปรแกรมอ่านหน้าจออ่านได้ (validate_mcq ของ backend)
+    if (image && !text && !choice.imageAlt.trim()) choiceAlt[choice.key] = 'image_alt_required'
     if (text) seen.add(text)
   }
   if (Object.keys(choiceText).length > 0) errors.choiceText = choiceText
+  if (Object.keys(choiceAlt).length > 0) errors.choiceAlt = choiceAlt
   return errors
 }
 
@@ -188,7 +221,8 @@ export function hasErrors(errors: QuestionErrors): boolean {
     errors.points ||
     errors.choices ||
     errors.answer ||
-    (errors.choiceText && Object.keys(errors.choiceText).length > 0),
+    (errors.choiceText && Object.keys(errors.choiceText).length > 0) ||
+    (errors.choiceAlt && Object.keys(errors.choiceAlt).length > 0),
   )
 }
 
@@ -209,15 +243,29 @@ export function buildQuestionInput(form: QuestionForm, creating: boolean): Quest
     ...(choice.id !== undefined ? { id: choice.id } : {}),
     text: choice.text.trim(),
     is_correct: choice.key === form.correctKey,
-    // ส่งคำอธิบายรูปเดิมกลับไปด้วย — ไม่ส่ง = backend ตั้งเป็นค่าว่าง (รูปที่ไม่มีข้อความจะบันทึกไม่ได้)
-    ...(choice.imageLink ? { image_alt: choice.imageAlt } : {}),
+    // ส่งคำอธิบายรูปทุกครั้งที่มีรูป — ไม่ส่ง = backend ตั้งเป็นค่าว่าง (รูปที่ไม่มีข้อความจะบันทึกไม่ได้)
+    ...(choiceHasImage(choice) ? { image_alt: choice.imageAlt.trim() } : {}),
+    // เอารูปเดิมออกโดยไม่ได้เลือกรูปใหม่แทน (เลือกรูปใหม่ = backend แทนรูปเดิมให้เอง)
+    ...(choice.removeImage && choice.imageLink && !choice.newImage ? { remove_image: true } : {}),
   }))
   return { ...(creating ? { question_type: 'mcq' as const } : {}), ...base, choices }
 }
 
+/** รูปใหม่ของตัวเลือก {ลำดับแถว: ไฟล์} ตามลำดับเดียวกับ choices ที่ส่ง (choice_image_N — §11.5) */
+export function questionImages(form: QuestionForm): QuestionImages {
+  const images: QuestionImages = new Map()
+  if (form.kind === 'mcq') {
+    form.choices.forEach((choice, index) => {
+      if (choice.newImage) images.set(index, choice.newImage)
+    })
+  }
+  return images
+}
+
 /**
  * error รายช่องจาก backend → ช่องในฟอร์ม (ชื่อช่องแบบ "choices.2.text" นับจาก 0 — docs/api.md §11.4)
- * ช่องที่หน้านี้ไม่มี (เช่น choices.0.image_alt) รวมไปที่ข้อความของกลุ่มตัวเลือก
+ * choices.N.image_alt → ช่องคำอธิบายรูป ; ไฟล์ choice_image_N ผิด → ใต้ตัวเลือกแถวนั้น ;
+ * ช่องอื่นที่หน้านี้ไม่มี รวมไปที่ข้อความของกลุ่มตัวเลือก
  */
 export function errorsFromServer(fields: Record<string, string[]>, form: QuestionForm): QuestionErrors {
   const errors: QuestionErrors = {}
@@ -228,14 +276,19 @@ export function errorsFromServer(fields: Record<string, string[]>, form: Questio
   if (first('choices')) errors.choices = first('choices')
   if (form.kind === 'mcq') {
     const choiceText: Record<string, string> = {}
+    const choiceAlt: Record<string, string> = {}
     for (const [name, codes] of Object.entries(fields)) {
+      if (!codes[0]) continue
+      const image = /^choice_image_(\d+)$/.exec(name)
       const match = /^choices\.(\d+)\.(\w+)$/.exec(name)
-      if (!match || !codes[0]) continue
-      const choice = form.choices[Number(match[1])]
-      if (choice && match[2] === 'text') choiceText[choice.key] = codes[0]
-      else errors.choices ??= codes[0]
+      const choice = form.choices[Number((image ?? match)?.[1] ?? -1)]
+      if (choice && image) choiceText[choice.key] = codes[0]
+      else if (choice && match?.[2] === 'text') choiceText[choice.key] = codes[0]
+      else if (choice && match?.[2] === 'image_alt') choiceAlt[choice.key] = codes[0]
+      else if (match || image) errors.choices ??= codes[0]
     }
     if (Object.keys(choiceText).length > 0) errors.choiceText = choiceText
+    if (Object.keys(choiceAlt).length > 0) errors.choiceAlt = choiceAlt
   }
   return errors
 }
