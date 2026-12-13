@@ -118,11 +118,17 @@ export type AttemptQuestion = {
  */
 export type AnswerResponse = { choice?: number; pairs?: Record<string, string> }
 
-/** ผลรายข้อหลังส่ง (หน้าผล — ขั้น 5.7) ; ไม่บอกคำตอบที่ถูก (ขถ1) */
+/** ผลของข้อ: ถูก / ผิด / ถูกบางส่วน (จับคู่ถูกบางคู่) / ไม่ได้ตอบ */
+export type ResultKind = 'correct' | 'wrong' | 'partial' | 'unanswered'
+
+/**
+ * ผลรายข้อหลังส่ง (หน้าผล — ขั้น 5.7 ; docs/api.md §12.4) — **ไม่บอกคำตอบที่ถูก** (ขถ1)
+ * - `pair_results` เฉพาะข้อจับคู่ที่ตอบแล้ว: `{"<id คู่ปกติ>": ที่ฉันเลือกถูกไหม}` (คู่ที่ไม่ได้เลือก = false) ; อื่น ๆ = null
+ */
 export type QuestionResult = {
-  result: 'correct' | 'wrong' | 'partial' | 'unanswered'
+  result: ResultKind
   points_awarded: string | null
-  pair_results: Record<string, boolean>
+  pair_results: Record<string, boolean> | null
 }
 
 /** การทำ 1 ครั้ง (`attempt` ใน docs/api.md §12.3) */

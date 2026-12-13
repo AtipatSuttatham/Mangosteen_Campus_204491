@@ -66,3 +66,40 @@ export function StudentQuizTile({
     </span>
   )
 }
+
+/** ☰ ปุ่มเปิดรายการข้อ (แถบบนของหน้าทำ / หน้าผล บนมือถือ) */
+export function MenuIcon() {
+  return (
+    <LineIcon strokeWidth={1.8}>
+      <path d="M4 7h16M4 12h16M4 17h10" />
+    </LineIcon>
+  )
+}
+
+/** ✕ ป้าย "ผิด" ในหน้าผล */
+export function WrongIcon() {
+  return (
+    <LineIcon size={15} strokeWidth={2.2}>
+      <path d="M7 7l10 10M17 7L7 17" />
+    </LineIcon>
+  )
+}
+
+/** ◐ ป้าย "ถูกบางส่วน" ในหน้าผล (วงกลมทึบครึ่งเดียว) */
+export function PartialIcon() {
+  return (
+    <LineIcon size={15} strokeWidth={2}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+    </LineIcon>
+  )
+}
+
+/** ✕ ปิดแถบเตือนเวลา / แผ่นรายการข้อ (หน้าทำ / หน้าผล) */
+export function CloseIcon() {
+  return (
+    <LineIcon size={20}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </LineIcon>
+  )
+}

@@ -1,5 +1,6 @@
 /**
  * หน้าทำแบบทดสอบ /courses/:courseId/quizzes/:quizId/attempts/:attemptId (ขั้น 5.6 ข — UC-16)
+ * ส่งแล้ว → ที่อยู่เดียวกันแสดงหน้าผล (QuizResultScreen.tsx — ขั้น 5.7 ก)
  * หน้าตาตาม board แถวก้อน 5: "ทำแบบทดสอบ" (จอใหญ่ + มือถือ), "เตือนเวลา", "ยืนยันส่ง", "หมดเวลา"
  *
  *   จอใหญ่ (ไม่มี sidebar — ขฟ1: ให้ทั้งจอเป็นของข้อสอบ)
@@ -19,17 +20,18 @@
  * - ครบเวลา → รอคำตอบที่กำลังบันทึก → ขอส่ง (backend บันทึกเป็น "ส่งอัตโนมัติ" เวลาส่ง = due_at)
  *   → หน้าต่าง "หมดเวลาแล้ว" ; ส่งไม่สำเร็จก็ไม่เป็นไร — backend ปิดให้เองตอนมีคำขอถัดไป (lazy)
  * - บันทึกคำตอบแล้วได้ 409 quiz_time_over (นาฬิกาเครื่องช้ากว่าจริง) → หน้าต่างหมดเวลาเหมือนกัน
- * - 409 quiz_attempt_submitted (ส่งจากอีกแท็บ) → กลับหน้าแบบทดสอบพร้อมข้อความ
+ * - 409 quiz_attempt_submitted (ส่งจากอีกแท็บ) → แสดงผลของครั้งนี้พร้อมข้อความ "ส่งไปแล้ว"
  *
  * ออกจากหน้า: ระหว่างมีคำตอบที่ยังบันทึกไม่เสร็จ / บันทึกไม่ได้ → ถามก่อน (useLeaveGuard) ;
  * คำตอบที่บันทึกแล้วไม่หาย — ปิดหน้าแล้วกลับมาทำต่อได้ภายในเวลาที่เหลือ (ขท1)
  *
- * หลังส่ง: ยังไม่มีหน้าผล (ขั้น 5.7) → กลับหน้าก่อนเริ่มพร้อมแถบเขียว "ส่งคำตอบแล้ว" (คบ1)
+ * หลังส่ง / ส่งแล้ว: ที่อยู่เดิมแสดงหน้าผล (QuizResultScreen — ขั้น 5.7 ก คป1) พร้อมแถบ "ส่งคำตอบแล้ว"
+ * (5.6 ข เคยพากลับหน้าก่อนเริ่ม เพราะตอนนั้นยังไม่มีหน้าผล)
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createRef, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { fetchStudentCourse } from '../../../api/courses'
 import { errorMessage } from '../../../api/errors'
@@ -37,10 +39,12 @@ import { fetchAttempt, fetchStudentQuiz, submitAttempt, type Attempt } from '../
 import { Button, ConfirmDialog, Dialog, Logo } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/datetime'
 import { useLeaveGuard } from '../../../lib/useLeaveGuard'
+import { countedAttemptId } from './studentQuizLabels'
+import { QuizResultScreen, type FinishNotice } from './QuizResultScreen'
 import { refreshStudentQuiz, studentAttemptKey, studentCourseKey, studentQuizKey } from '../courseCache'
 import { BackIcon, WarnIcon } from '../icons'
 import { AnsweredProgress, QuestionNav } from './QuestionNav'
-import { ClockIcon } from './studentQuizIcons'
+import { ClockIcon, CloseIcon, MenuIcon } from './studentQuizIcons'
 import { SubmitDialog, TimeUpDialog, type SubmitProblem } from './TakeDialogs'
 import { TakeQuestion } from './TakeQuestion'
 import {
@@ -52,6 +56,7 @@ import {
   type ClockLevel,
 } from './takeLabels'
 import { useAnswerSaver, type ClosedCode } from './useAnswerSaver'
+import { useQuestionScroll } from './useQuestionScroll'
 import { useQuizClock } from './useQuizClock'
 
 /**
@@ -62,9 +67,6 @@ import { useQuizClock } from './useQuizClock'
 const DOCK_BUTTON =
   'min-w-0 px-1.5! leading-tight whitespace-normal! max-[359px]:text-sm! aria-disabled:cursor-default aria-disabled:opacity-50'
 
-/** ข้อความที่หน้าก่อนเริ่มแสดงหลังออกจากหน้าทำ (ส่ง location.state) */
-export type TakeNotice = 'submitted' | 'time_up' | 'already_submitted'
-
 export default function QuizTakePage() {
   const { t } = useTranslation()
   const params = useParams()
@@ -73,6 +75,9 @@ export default function QuizTakePage() {
   const attemptId = Number(params.attemptId)
   const valid = [courseId, quizId, attemptId].every((id) => Number.isInteger(id) && id > 0)
   const introPath = `/courses/${courseId}/quizzes/${quizId}`
+  const queryClient = useQueryClient()
+  // ข้อความบนหน้าผลเมื่อเพิ่งทำเสร็จในหน้านี้ (เปิดดูผลจากลิงก์ "ดูผล" = ไม่มีข้อความ)
+  const [notice, setNotice] = useState<FinishNotice | null>(null)
 
   const attemptQuery = useQuery({
     queryKey: studentAttemptKey(courseId, attemptId),
@@ -97,14 +102,34 @@ export default function QuizTakePage() {
   const notFound =
     !valid || (error instanceof ApiError && error.status === 404) || (attempt && attempt.quiz.id !== quizId)
 
-  if (attempt && !notFound && attempt.status !== 'in_progress') {
-    // ส่งไปแล้ว (เปิดที่อยู่เก่า / ย้อนกลับมา) → หน้าก่อนเริ่มที่มีการทำที่ผ่านมา
-    return <Navigate to={introPath} replace state={{ notice: 'already_submitted' satisfies TakeNotice }} />
+  /**
+   * ออกจากหน้าทำ (ส่งเอง / หมดเวลา / ส่งไปแล้วจากอีกแท็บ) → แสดงผลที่ที่อยู่เดิม (ขั้น 5.7 ก — คป1)
+   * - มีผลจากการส่งอยู่แล้ว (submit ตอบการทำที่ตรวจแล้วกลับมา) → ใส่แคชตรง ๆ ไม่ต้องขอซ้ำ
+   * - ไม่มี (ส่งอัตโนมัติไม่สำเร็จ / ส่งจากอีกแท็บ) → ขอใหม่ — backend ปิดการทำที่เลยเวลาให้ก่อนตอบ (lazy)
+   * (เดิม 5.6 ข พากลับหน้าก่อนเริ่ม — ตอนนั้นยังไม่มีหน้าผล)
+   */
+  const finish = (kind: FinishNotice, submitted?: Attempt) => {
+    setNotice(kind)
+    if (submitted) queryClient.setQueryData(studentAttemptKey(courseId, attemptId), submitted)
+    else void queryClient.invalidateQueries({ queryKey: studentAttemptKey(courseId, attemptId) })
+    void refreshStudentQuiz(queryClient, courseId, quizId)
+    window.scrollTo({ top: 0 })
   }
+
+  // ครั้งที่นับ = คะแนนสูงสุดในการทำทั้งหมด (รายการเดียวกับหน้าก่อนเริ่ม)
+  const countedId = countedAttemptId(quizQuery.data?.attempts ?? [])
 
   return (
     <div className="min-h-dvh bg-canvas text-ink">
-      {attempt && !notFound ? (
+      {attempt && !notFound && attempt.status !== 'in_progress' ? (
+        <QuizResultScreen
+          attempt={attempt}
+          courseName={courseQuery.data?.name ?? ''}
+          introPath={introPath}
+          counted={countedId === attempt.id}
+          notice={notice}
+        />
+      ) : attempt && !notFound ? (
         <TakeScreen
           courseId={courseId}
           introPath={introPath}
@@ -112,6 +137,7 @@ export default function QuizTakePage() {
           receivedAt={dataUpdatedAt}
           courseName={courseQuery.data?.name ?? ''}
           maxAttempts={quizQuery.data?.max_attempts ?? null}
+          onFinished={finish}
         />
       ) : (
         <div className="mx-auto flex max-w-xl flex-col items-start gap-4 px-4 py-10">
@@ -161,22 +187,21 @@ type TakeScreenProps = {
   receivedAt: number
   courseName: string
   maxAttempts: number | null
+  /** ทำเสร็จ → หน้าแสดงผลแทน (submitted = ผลที่ submit ตอบกลับมา ถ้ามี) */
+  onFinished: (notice: FinishNotice, submitted?: Attempt) => void
 }
 
-function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxAttempts }: TakeScreenProps) {
+function TakeScreen({ courseId, attempt, receivedAt, courseName, maxAttempts, onFinished }: TakeScreenProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const questions = attempt.questions
 
-  // ---- ออกจากหน้า: ตั้งค่าก่อน แล้วค่อยพาไปใน effect (ตัวกันออกจากหน้าจะได้ปิดก่อนเปลี่ยนหน้า) ----
-  const [exit, setExit] = useState<TakeNotice | null>(null)
   // 409 quiz_time_over ตอนบันทึกคำตอบ (นาฬิกาเครื่องช้ากว่าจริง)
   const [closedByServer, setClosedByServer] = useState(false)
 
   const onClosed = (code: ClosedCode) => {
     if (code === 'quiz_time_over') setClosedByServer(true)
-    else setExit('already_submitted')
+    else onFinished('already_submitted')
   }
   const saver = useAnswerSaver({ courseId, attemptId: attempt.id, initial: attempt.answers, onClosed })
 
@@ -191,13 +216,8 @@ function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxA
   )
   const answeredCount = states.filter((state) => state === 'answered').length
 
-  // ---- หัวข้อของแต่ละข้อ (ใช้เลื่อน / โฟกัส / หาข้อที่กำลังดู) ----
-  const headingRefs = useMemo<RefObject<HTMLHeadingElement | null>[]>(
-    () => questions.map(() => createRef<HTMLHeadingElement>()),
-    [questions],
-  )
-  const headerRef = useRef<HTMLElement>(null)
-  const [current, setCurrent] = useState(0)
+  // ---- ข้อที่กำลังดู + เลื่อน / โฟกัสหัวข้อ (ใช้ร่วมกับหน้าผล) ----
+  const { headingRefs, headerRef, current, scrollTo } = useQuestionScroll(questions.length)
 
   // ---- หน้าต่าง ----
   const [submitOpen, setSubmitOpen] = useState(false)
@@ -207,14 +227,18 @@ function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxA
   const [warnDismissed, setWarnDismissed] = useState(false)
 
   // ---- ครบเวลา: รอคำตอบที่กำลังบันทึก แล้วขอส่ง (backend บันทึกเป็นส่งอัตโนมัติ) ----
+  // เก็บผลที่ได้ไว้ ให้ปุ่ม "ดูผลการทำแบบทดสอบ" แสดงผลได้ทันทีโดยไม่ต้องขอใหม่
+  const autoResult = useRef<Attempt | null>(null)
   useEffect(() => {
     if (!timeUp) return
     let active = true
     void (async () => {
       await saver.flush()
       // ส่งไม่สำเร็จ (เน็ตหลุด) ไม่เป็นไร: backend ปิดการทำที่เลยเวลาให้เองตอนมีคำขอถัดไป
-      await submitAttempt(courseId, attempt.id).catch(() => undefined)
-      if (active) void refreshStudentQuiz(queryClient, courseId, attempt.quiz.id)
+      const result = await submitAttempt(courseId, attempt.id).catch(() => null)
+      if (!active) return
+      autoResult.current = result
+      void refreshStudentQuiz(queryClient, courseId, attempt.quiz.id)
     })()
     return () => {
       active = false
@@ -224,55 +248,14 @@ function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxA
   }, [timeUp])
 
   // ---- ถามก่อนออกจากหน้า ระหว่างมีคำตอบที่ยังบันทึกไม่เสร็จ ----
-  const leaveGuard = useLeaveGuard(saver.pending && exit === null && !timeUp)
+  // (ทำเสร็จแล้วหน้านี้ถูกแทนด้วยหน้าผลที่ที่อยู่เดิม — ไม่มีการเปลี่ยนหน้า ตัวกันจึงไม่ขวาง)
+  const leaveGuard = useLeaveGuard(saver.pending && !timeUp)
 
-  useEffect(() => {
-    if (exit === null) return
-    // ล้างแคชการทำ "หลัง" เปลี่ยนหน้าเสร็จ (กลับมาที่อยู่นี้อีกต้องโหลดสถานะใหม่) — ถ้าล้างก่อน หน้านี้ที่ยังเปิดอยู่
-    // จะโหลดใหม่ทันที เห็นว่าส่งแล้ว แล้วพาไปพร้อมข้อความ "ส่งไปแล้ว" แทน "ส่งคำตอบแล้ว" (พบตอนทดสอบใน Chrome)
-    void Promise.resolve(navigate(introPath, { replace: true, state: { notice: exit } })).then(() =>
-      queryClient.removeQueries({ queryKey: studentAttemptKey(courseId, attempt.id) }),
-    )
-  }, [exit, navigate, introPath, queryClient, courseId, attempt.id])
-
-  // ---- ข้อที่กำลังดู: ข้อสุดท้ายที่หัวข้อเลื่อนขึ้นมาถึงใต้แถบบน ----
-  useEffect(() => {
-    let frame = 0
-    const update = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const line = (headerRef.current?.getBoundingClientRect().bottom ?? 0) + 80
-        const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
-        let index = 0
-        headingRefs.forEach((ref, i) => {
-          const section = ref.current?.closest('section')
-          if (section && section.getBoundingClientRect().top <= line) index = i
-        })
-        setCurrent(atBottom ? headingRefs.length - 1 : index)
-      })
-    }
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
-    }
-  }, [headingRefs])
-
-  // ---- ไปที่ข้อ: ปิดหน้าต่างก่อน แล้วค่อยเลื่อน + โฟกัส ----
-  // รอรอบถัดไป (setTimeout 0): หน้าต่างที่ปิดจะคืนโฟกัสให้ปุ่มที่เปิดมันตอนปิด — ถ้าโฟกัสหัวข้อทันที จะถูกดึงกลับไป
+  // ---- ไปที่ข้อ: ปิดหน้าต่างก่อน แล้วค่อยเลื่อน + โฟกัส (scrollTo รอรอบถัดไปให้หน้าต่างปิดเสร็จ) ----
   const jumpTo = (index: number) => {
     setSubmitOpen(false)
     setSheetOpen(false)
-    setCurrent(index)
-    window.setTimeout(() => {
-      const heading = headingRefs[index]?.current
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      heading?.closest('section')?.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
-      heading?.focus({ preventScroll: true })
-    }, 0)
+    scrollTo(index)
   }
 
   // ---- ส่งคำตอบ ----
@@ -298,9 +281,8 @@ function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxA
       // คำตอบสุดท้ายต้องถึง backend ก่อนตรวจ
       await saver.flush()
       const result = await submitAttempt(courseId, attempt.id)
-      await refreshStudentQuiz(queryClient, courseId, attempt.quiz.id)
       setSubmitOpen(false)
-      setExit(result.status === 'auto_submitted' ? 'time_up' : 'submitted')
+      onFinished(result.status === 'auto_submitted' ? 'time_up' : 'submitted', result)
     } catch (caught) {
       setSubmitError(errorMessage(caught instanceof ApiError ? caught.code : 'unknown'))
       setSubmitting(false)
@@ -467,12 +449,12 @@ function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxA
         />
       )}
 
-      {timeUp && exit === null && (
+      {timeUp && (
         <TimeUpDialog
           submittedAt={attempt.due_at}
           answered={states.filter((state) => state !== 'unanswered').length}
           total={questions.length}
-          onDone={() => setExit('time_up')}
+          onDone={() => onFinished('time_up', autoResult.current ?? undefined)}
         />
       )}
 
@@ -584,41 +566,5 @@ function NavSheet({
         </Button>
       </div>
     </Dialog>
-  )
-}
-
-/** ☰ ปุ่มเปิดรายการข้อ */
-function MenuIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M4 7h16M4 12h16M4 17h10" />
-    </svg>
-  )
-}
-
-/** ✕ */
-function CloseIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
   )
 }

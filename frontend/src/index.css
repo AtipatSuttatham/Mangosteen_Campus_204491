@@ -64,6 +64,9 @@
   --color-bad-line: #f1c7c2;
   /* ปุ่มแดงทึบ (Button แบบ danger) ตอนเอาเมาส์ชี้ — ตาม .btnd:hover ใน board "หน้าต่างยืนยัน" (ขั้น 2.6) */
   --color-bad-hover: #7f1b14;
+  /* แถบซ้ายของข้อที่ "ถูกบางส่วน" ในหน้าผลการทำ — ตาม .q.r.rs-part ใน board "ผลการทำ แสดงรายข้อ" (ขั้น 5.7 ก)
+     (สีตัวอักษร warn เข้มเกินไปเมื่อเป็นแถบหนาข้างข้อ ส่วน warn-soft อ่อนจนมองไม่เห็น) */
+  --color-warn-edge: #c77a2e;
   --color-mute: #5f4c59;
   --color-mute-soft: #efe7ec;
 

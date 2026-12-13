@@ -297,6 +297,12 @@ describe('หน้าก่อนเริ่มทำ', () => {
     expect(rows[1]).toHaveTextContent('221 พ.ย. 2569 10:14ส่งแล้วครั้งที่นับ7.5 / 10')
     expect(rows[2]).toHaveTextContent('120 พ.ย. 2569 14:20ส่งอัตโนมัติเมื่อหมดเวลา6.5 / 10')
     expect(rows[2]).not.toHaveTextContent('ครั้งที่นับ')
+    // ดูผล (ขั้น 5.7 ก): เฉพาะครั้งที่ส่งแล้ว → หน้าผลที่ที่อยู่ของการทำครั้งนั้น
+    expect(within(rows[0]!).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(rows[1]!).getByRole('link', { name: 'ดูผลการทำครั้งที่ 2' })).toHaveAttribute(
+      'href',
+      '/courses/5/quizzes/1/attempts/2',
+    )
   })
 
   it('ไม่พบแบบทดสอบ (404) → ข้อความไม่พบ', async () => {

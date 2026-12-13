@@ -16,12 +16,11 @@
 import { forwardRef, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnswerResponse, AttemptChoice, AttemptQuestion } from '../../../api/studentQuizzes'
-import type { QuizMedia } from '../../../api/quizzes'
-import { Dialog, DialogBody, DialogHeader, Markdown, Select } from '../../../components/ui'
+import { Select } from '../../../components/ui'
 import { CheckIcon, ChevronIcon, RefreshIcon, WarnIcon } from '../icons'
-import { ExpandBox, FileImage, FileVideo } from '../lesson/MediaBox'
 import { ExpandIcon } from '../lesson/lessonIcons'
 import { questionPointsLabel, questionTypeName } from '../quizzes/quizLabels'
+import { ImageZoomDialog, QuestionMediaList, QuestionText } from './questionParts'
 import { answerState, matchingResponse, pairedCount } from './takeLabels'
 import type { SaveState } from './useAnswerSaver'
 
@@ -73,15 +72,7 @@ export const TakeQuestion = forwardRef<HTMLHeadingElement, TakeQuestionProps>(fu
         </span>
       </div>
 
-      <Markdown
-        text={question.text}
-        headingLevel={3}
-        // บล็อกโค้ดในโจทย์เป็นพื้นม่วงเข้มตาม board (โจทย์วิชาเขียนโปรแกรมมีโค้ดบ่อย — อ่านง่ายกว่าพื้นอ่อน)
-        className={
-          'mt-2.5 text-base font-medium lg:text-[17px] lg:leading-[1.65] ' +
-          '[&_pre]:bg-brand-hover [&_pre]:px-5 [&_pre]:py-4 [&_pre]:text-[15px] [&_pre]:leading-[1.75] [&_pre]:font-normal [&_pre]:text-white'
-        }
-      />
+      <QuestionText text={question.text} />
 
       {question.media.length > 0 && <QuestionMediaList media={question.media} number={number} />}
 
@@ -178,44 +169,6 @@ function SaveIndicator({
     )
   }
   return <span className="text-[13.5px] font-semibold text-ink-muted">{t('take.notAnswered')}</span>
-}
-
-/** รูป / วิดีโอประกอบโจทย์ (ข้อละไม่เกิน 3 ชิ้น) — ใช้ตัวแสดงผลเดียวกับหน้าบทเรียน (กว้าง 320px + ปุ่มขยาย — กณ1) */
-function QuestionMediaList({ media, number }: { media: QuizMedia[]; number: number }) {
-  const { t } = useTranslation()
-  return (
-    <div className="mt-3.5 flex flex-col gap-3">
-      {media.map((item, index) => {
-        const title = item.alt_text || t('take.mediaTitle', { number, index: index + 1 })
-        if (item.media_type === 'youtube' && item.youtube_id) {
-          return (
-            <ExpandBox key={item.id} title={title}>
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${item.youtube_id}`}
-                title={t('lesson.youtubeTitle', { title })}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-                loading="lazy"
-                className="block aspect-video w-full rounded-[12px] border-0 bg-ink"
-              />
-            </ExpandBox>
-          )
-        }
-        if (!item.file_link) return null
-        return (
-          <ExpandBox key={item.id} title={title}>
-            {item.media_type === 'video' ? (
-              // ไม่ให้ดาวน์โหลด: สื่อในโจทย์ไม่ใช่เนื้อหาให้เก็บไว้ (ลดการส่งต่อข้อสอบ)
-              <FileVideo contentId={item.id} title={title} src={item.file_link} allowDownload={false} />
-            ) : (
-              <FileImage contentId={item.id} title={title} src={item.file_link} />
-            )}
-          </ExpandBox>
-        )
-      })}
-    </div>
-  )
 }
 
 const OPTION_CARD =
@@ -339,33 +292,6 @@ function ImageChoice({
         <ImageZoomDialog src={choice.image_link} alt={alt} title={label} onClose={() => setZoomed(false)} />
       )}
     </div>
-  )
-}
-
-/** ดูรูปตัวเลือกขนาดใหญ่ (หน้าต่างกว้าง 880px ; มือถือเต็มจอ) */
-function ImageZoomDialog({
-  src,
-  alt,
-  title,
-  onClose,
-}: {
-  src: string
-  alt: string
-  title: string
-  onClose: () => void
-}) {
-  const titleId = useId()
-  return (
-    <Dialog labelledBy={titleId} onClose={onClose} size="xl">
-      <DialogHeader titleId={titleId} title={title} onClose={onClose} />
-      <DialogBody>
-        <img
-          src={src}
-          alt={alt}
-          className="block h-auto max-h-[70vh] w-full rounded-[12px] bg-surface object-contain"
-        />
-      </DialogBody>
-    </Dialog>
   )
 }
 

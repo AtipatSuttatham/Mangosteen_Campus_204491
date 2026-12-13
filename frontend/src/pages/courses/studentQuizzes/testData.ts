@@ -99,3 +99,23 @@ export function makeFullAttempt(id: number, overrides: Partial<Attempt> = {}): A
     ...overrides,
   }
 }
+
+/**
+ * การทำที่ส่งแล้ว + ผลรายข้อ (หน้าผล ขั้น 5.7 ก) — ข้อ 1 ถูก (เลือก 11) / ข้อ 2 ไม่ได้ตอบ /
+ * ข้อ 3 จับคู่ถูก 1 จาก 2 คู่ ; คะแนน 1.5 / 3 ส่งหลังเริ่ม 14 นาที
+ */
+export function makeResultAttempt(id: number, overrides: Partial<Attempt> = {}): Attempt {
+  return makeFullAttempt(id, {
+    status: 'submitted',
+    submitted_at: '2026-11-21T07:14:00Z',
+    score: '1.50',
+    graded_at: '2026-11-21T07:14:00Z',
+    answers: { '1': { choice: 11 }, '3': { pairs: { '31': '3', '32': 'int' } } },
+    results: {
+      '1': { result: 'correct', points_awarded: '1.00', pair_results: null },
+      '2': { result: 'unanswered', points_awarded: '0.00', pair_results: null },
+      '3': { result: 'partial', points_awarded: '0.50', pair_results: { '31': true, '32': false } },
+    },
+    ...overrides,
+  })
+}

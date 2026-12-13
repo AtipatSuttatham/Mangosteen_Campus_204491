@@ -1580,8 +1580,6 @@ export const th = {
     startNoteUntimed:
       'คำตอบบันทึกทุกครั้งที่ตอบ ปิดหน้าแล้วกลับมาทำต่อได้ ถ้าทำหลายครั้ง ระบบนับครั้งที่ได้คะแนนสูงสุด',
     resumeNote: 'คุณยังทำครั้งนี้ไม่เสร็จ คำตอบที่ตอบไว้ยังอยู่ ถ้าจับเวลา นาฬิกายังเดินอยู่',
-    noticeSubmitted: 'ส่งคำตอบแล้ว',
-    noticeTimeUp: 'หมดเวลา ระบบส่งคำตอบที่บันทึกไว้ให้แล้ว',
     used: 'ทำแล้ว {{count}} จาก {{max}} ครั้ง',
     usedUnlimited: 'ทำแล้ว {{count}} ครั้ง',
     // หน้าก่อนเริ่มทำ
@@ -1616,6 +1614,9 @@ export const th = {
     statusAuto: 'ส่งอัตโนมัติเมื่อหมดเวลา',
     statusInProgress: 'กำลังทำ',
     counted: 'ครั้งที่นับ',
+    // ลิงก์ไปหน้าผลการทำ (ขั้น 5.7 ก — board "ก่อนเริ่มทำแบบทดสอบ" คอลัมน์ท้าย)
+    viewResult: 'ดูผล',
+    viewResultLabel: 'ดูผลการทำครั้งที่ {{number}}',
   },
   // หน้าทำแบบทดสอบ (ขั้น 5.6 ข — board "ทำแบบทดสอบ" / "เตือนเวลา" / "ยืนยันส่ง" / "หมดเวลา")
   take: {
@@ -1686,6 +1687,43 @@ export const th = {
     leaveBody: 'ยังมีคำตอบที่บันทึกไม่เสร็จ ถ้าออกตอนนี้ คำตอบล่าสุดของข้อนั้นอาจหายไป',
     leaveConfirm: 'ออกจากหน้านี้',
     leaveStay: 'อยู่ต่อ',
+    viewResult: 'ดูผลการทำแบบทดสอบ',
+  },
+  // หน้าผลการทำแบบทดสอบของผู้เรียน (ขั้น 5.7 ก — board "ผลการทำ แสดงรายข้อ" จอใหญ่ / มือถือ + "แสดงเฉพาะคะแนนรวม")
+  // หน้าผลไม่บอกคำตอบที่ถูก (ขถ1) — ข้อความทุกตัวพูดแค่ "คำตอบของคุณถูกไหม"
+  result: {
+    attemptChip: 'ผลการทำครั้งที่ {{number}}',
+    scoreLabel: 'คะแนนครั้งที่ {{number}}',
+    outOf: '/ {{total}}',
+    countedBadge: 'ครั้งที่นับ (คะแนนสูงสุด)',
+    submittedSpent: 'ส่งเมื่อ {{date}} ใช้เวลา {{minutes}} นาที',
+    submittedQuick: 'ส่งเมื่อ {{date}} ใช้เวลาไม่ถึง 1 นาที',
+    colorNote: 'สีเขียวและแดงบอกว่าคำตอบของคุณถูกหรือผิด หน้านี้ไม่แสดงคำตอบที่ถูก',
+    totalOnly: 'ผู้สอนตั้งให้แบบทดสอบนี้แสดงเฉพาะคะแนนรวม จึงไม่มีผลรายข้อ',
+    noticeSubmitted: 'ส่งคำตอบแล้ว',
+    noticeTimeUp: 'หมดเวลาแล้ว ระบบส่งคำตอบที่บันทึกไว้ให้แล้ว',
+    noticeAlready: 'การทำครั้งนี้ส่งไปแล้ว นี่คือผลของครั้งนี้',
+    flagCorrect: 'ถูก',
+    flagWrong: 'ผิด',
+    flagPartial: 'ถูกบางส่วน',
+    flagUnanswered: 'ไม่ได้ตอบ',
+    pointsLabel: 'ได้ {{points}} คะแนน',
+    yourAnswer: 'คำตอบของคุณ',
+    yourAnswerWrong: 'คำตอบของคุณ (ผิด)',
+    pairRight: 'ถูก',
+    pairWrong: 'ผิด',
+    pairEmpty: 'ไม่ได้เลือก',
+    pairWith: 'จับคู่กับ',
+    pairsCount: 'ถูก {{right}} จาก {{total}} คู่',
+    pairsCountHidden: 'ถูก {{right}} จาก {{total}} คู่ คู่ที่ผิดไม่แสดงคำตอบที่ถูก',
+    unsupported: 'ข้อชนิด{{type}}ยังแสดงผลในหน้านี้ไม่ได้',
+    choicesLabel: 'ตัวเลือกของข้อ {{number}}',
+    countsSummary: 'ถูก {{correct}} ข้อ ผิด {{wrong}} ข้อ ถูกบางส่วน {{partial}} ข้อ',
+    countsShort: 'ถูก {{correct}} ผิด {{wrong}} บางส่วน {{partial}}',
+    legendCorrect: 'ถูก',
+    legendWrong: 'ผิด หรือไม่ได้ตอบ',
+    legendPartial: 'ถูกบางส่วน',
+    navLabel: 'ไปข้อ {{number}} {{state}}',
   },
 
   // ช่องเลือกวันเวลาแบบแยกช่อง ปี พ.ศ. (components/ui/DateTimeField — ขั้น 5.5 ก1 แบบ คต1)

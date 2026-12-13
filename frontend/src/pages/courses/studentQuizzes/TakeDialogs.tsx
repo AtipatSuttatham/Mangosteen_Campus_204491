@@ -3,8 +3,8 @@
  *
  *   SubmitDialog   ยืนยันส่ง (board "ยืนยันส่ง" C5QuizConfirmSubmit) — บอกข้อที่ยังตอบไม่ครบ + ปุ่มไปที่ข้อนั้น
  *                  + เวลาที่เหลือ (นาฬิกายังเดินระหว่างหน้าต่างเปิด) ; โฟกัส "กลับไปทำต่อ" ก่อน (กติกา ConfirmDialog)
- *   TimeUpDialog   หมดเวลา (board "หมดเวลา" C5QuizTimeUp) — ระบบส่งให้แล้ว ; มีปุ่มเดียวพากลับหน้าแบบทดสอบ
- *                  (board ให้ไป "ดูผล" — หน้าผลมาในขั้น 5.7 ; ตอนนี้พาไปหน้าก่อนเริ่มที่มีการทำที่ผ่านมา)
+ *   TimeUpDialog   หมดเวลา (board "หมดเวลา" C5QuizTimeUp) — ระบบส่งให้แล้ว ; มีปุ่มเดียว "ดูผลการทำแบบทดสอบ"
+ *                  (แสดงผลที่ที่อยู่เดิม — ขั้น 5.7 ก)
  */
 import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -180,7 +180,7 @@ export function TimeUpDialog({ submittedAt, answered, total, onDone }: TimeUpDia
         </div>
         <p className="mt-3 mb-0 text-[13.5px] leading-[1.6] text-ink-muted">{t('take.timeUpNote')}</p>
         <Button className="mt-6" onClick={onDone}>
-          {t('take.backToQuiz')}
+          {t('take.viewResult')}
         </Button>
       </div>
     </Dialog>

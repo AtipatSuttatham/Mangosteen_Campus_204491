@@ -1,20 +1,23 @@
 /**
  * "การทำที่ผ่านมา" ในหน้าก่อนเริ่ม (ขั้น 5.6 ก — board "ก่อนเริ่มทำแบบทดสอบ — การทำที่ผ่านมา + ครั้งที่นับ")
  *
- *   จอใหญ่ (ตาราง):  ครั้งที่ │ ส่งเมื่อ │ สถานะ │ คะแนน
- *                     2      21 พ.ย. … [ส่งแล้ว]                      [☆ ครั้งที่นับ] 7.5 / 10
- *                     1      20 พ.ย. … [⏱ ส่งอัตโนมัติเมื่อหมดเวลา]             6.5 / 10
+ *   จอใหญ่ (ตาราง):  ครั้งที่ │ ส่งเมื่อ │ สถานะ │ คะแนน │
+ *                     2      21 พ.ย. … [ส่งแล้ว]                      [☆ ครั้งที่นับ] 7.5 / 10   ดูผล
+ *                     1      20 พ.ย. … [⏱ ส่งอัตโนมัติเมื่อหมดเวลา]             6.5 / 10   ดูผล
  *   มือถือ (การ์ด — ตาราง ↔ การ์ดสลับที่ 1024px ตามกติกาข้ามก้อน):
  *                     ครั้งที่ 2  [ส่งแล้ว]                    7.5 / 10
  *                     ส่งเมื่อ 21 พ.ย. …   [☆ ครั้งที่นับ]
+ *                     ดูผล
  *
  * - เรียงครั้งล่าสุดก่อน (backend ส่งมาแบบนี้)
  * - ครั้งที่นับ = ครั้งที่ได้คะแนนสูงสุด (ระบบนับครั้งนี้ — block-5.md "ทำได้หลายครั้ง") ; เท่ากันนับครั้งที่ทำก่อน
  * - ครั้งที่ยังทำอยู่: ป้าย "กำลังทำ" ไม่มีเวลาส่ง / คะแนน (—)
- * - ปุ่ม "ดูผล" ใน board ยังไม่มี — หน้าผลการทำทำในขั้น 5.7 (กติกา "แสดงเฉพาะสิ่งที่ทำงานได้แล้ว")
+ * - "ดูผล" (ขั้น 5.7 ก) → หน้าผลการทำ ที่อยู่เดียวกับหน้าทำ (ส่งแล้ว = แสดงผล) ; ครั้งที่ยังทำอยู่ไม่มีลิงก์
+ *   (ทำต่อใช้ปุ่ม "ทำต่อ" ด้านบน) ; ชื่อลิงก์สำหรับโปรแกรมอ่านหน้าจอบอกครั้งที่ ("ดูผลการทำครั้งที่ 2")
  */
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import type { AttemptSummary } from '../../../api/studentQuizzes'
 import { StatusBadge } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/datetime'
@@ -25,9 +28,11 @@ type AttemptHistoryProps = {
   attempts: AttemptSummary[]
   /** คะแนนเต็มของแบบทดสอบ (ตัวหลังของ "7.5 / 10") */
   totalPoints: string
+  /** ที่อยู่หน้าผลของการทำ 1 ครั้ง */
+  resultPath: (attemptId: number) => string
 }
 
-export function AttemptHistory({ attempts, totalPoints }: AttemptHistoryProps) {
+export function AttemptHistory({ attempts, totalPoints, resultPath }: AttemptHistoryProps) {
   const { t } = useTranslation()
   const countedId = countedAttemptId(attempts)
   const headingId = useId()
@@ -64,6 +69,17 @@ export function AttemptHistory({ attempts, totalPoints }: AttemptHistoryProps) {
       <span className="font-sans text-sm font-normal text-ink-muted">{t('studentQuizzes.pendingGrade')}</span>
     )
 
+  const resultLink = (attempt: AttemptSummary) =>
+    attempt.status === 'in_progress' ? null : (
+      <Link
+        to={resultPath(attempt.id)}
+        aria-label={t('studentQuizzes.viewResultLabel', { number: attempt.attempt_number })}
+        className="inline-flex h-9 items-center rounded-control px-2 text-[14.5px] font-semibold text-brand hover:bg-track focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        {t('studentQuizzes.viewResult')}
+      </Link>
+    )
+
   return (
     <section
       aria-labelledby={headingId}
@@ -89,8 +105,11 @@ export function AttemptHistory({ attempts, totalPoints }: AttemptHistoryProps) {
             <th scope="col" className="px-4 py-3 font-semibold">
               {t('studentQuizzes.colStatus')}
             </th>
-            <th scope="col" className="py-3 pr-6 pl-4 text-right font-semibold">
+            <th scope="col" className="px-4 py-3 text-right font-semibold">
               {t('studentQuizzes.colScore')}
+            </th>
+            <th scope="col" className="py-3 pr-6 pl-2">
+              <span className="sr-only">{t('studentQuizzes.viewResult')}</span>
             </th>
           </tr>
         </thead>
@@ -100,7 +119,7 @@ export function AttemptHistory({ attempts, totalPoints }: AttemptHistoryProps) {
               <td className="py-3 pr-4 pl-6 tabular-nums">{attempt.attempt_number}</td>
               <td className="px-4 py-3">{submitted(attempt)}</td>
               <td className="px-4 py-3">{statusBadge(attempt)}</td>
-              <td className="py-3 pr-6 pl-4 text-right">
+              <td className="px-4 py-3 text-right">
                 <span className="inline-flex items-center gap-2.5">
                   {attempt.id === countedId && countedBadge}
                   <span className="font-display text-[19px] font-semibold tabular-nums">
@@ -108,6 +127,7 @@ export function AttemptHistory({ attempts, totalPoints }: AttemptHistoryProps) {
                   </span>
                 </span>
               </td>
+              <td className="py-1.5 pr-4 pl-2 text-right">{resultLink(attempt)}</td>
             </tr>
           ))}
         </tbody>
@@ -131,6 +151,9 @@ export function AttemptHistory({ attempts, totalPoints }: AttemptHistoryProps) {
               {t('studentQuizzes.submittedAt', { date: submitted(attempt) })}
             </span>
             <span>{attempt.id === countedId && countedBadge}</span>
+            {attempt.status !== 'in_progress' && (
+              <span className="-ml-2 col-span-2">{resultLink(attempt)}</span>
+            )}
           </li>
         ))}
       </ul>
