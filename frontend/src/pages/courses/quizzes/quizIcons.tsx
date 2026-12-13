@@ -69,3 +69,21 @@ export function PlayIcon() {
     </svg>
   )
 }
+
+/** ลูกศรจากฝั่งซ้ายไปฝั่งขวาของคู่ (จอใหญ่ — แถวเดียว [ซ้าย] → [ขวา] ตาม board จับคู่ ขั้น 5.5 ข) */
+export function PairArrowIcon() {
+  return (
+    <LineIcon size={18} strokeWidth={1.8}>
+      <path d="M4 12h15M14 7l5 5-5 5" />
+    </LineIcon>
+  )
+}
+
+/** ลูกศรหักลง ↳ (มือถือ — บรรทัดล่างของการ์ดคู่คือคำตอบของบรรทัดบน ตาม board จับคู่มือถือ) */
+export function PairTurnIcon() {
+  return (
+    <LineIcon size={18} strokeWidth={1.8}>
+      <path d="M6 4v8a3 3 0 0 0 3 3h10M15 11l4 4-4 4" />
+    </LineIcon>
+  )
+}

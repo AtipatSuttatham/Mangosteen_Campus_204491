@@ -20,10 +20,12 @@
  *     ข้อใหม่แนบได้เลย ระบบบันทึกข้อให้ก่อน (คท3 — ตัวแก้นี้ให้ checkBeforeAttach / saveBeforeAttach)
  *   - รูปของตัวเลือก = ส่งพร้อม "บันทึกข้อนี้" (คธ1 — ตัวเลือกที่มีแต่รูปต้องได้รูปในคำขอเดียวกับการบันทึก)
  *     ระหว่างรอมีป้าย "รอบันทึกพร้อมข้อนี้" ; มีแต่รูปต้องกรอกคำอธิบายรูป
+ * - ขั้น 5.5 ข: ข้อจับคู่ = MatchingPairs.tsx (คู่ + ตัวหลอก + ตัวเลือกที่ผู้เรียนเห็น) ; รูปฝั่งซ้ายของคู่ใช้หน้าต่าง
+ *   เลือกไฟล์ / การตรวจไฟล์ชุดเดียวกับรูปของตัวเลือก (attachImage) ; ชิ้นส่วนที่ใช้ร่วมอยู่ใน editorParts.tsx
  * - ปุ่มที่กดไม่ได้ชั่วคราว (ลบตัวเลือกเมื่อเหลือ 2 / เพิ่มเมื่อครบ 6) ใช้ aria-disabled ไม่ใช่ disabled —
  *   ปุ่มที่ disabled ขณะโฟกัสอยู่ Chrome ทิ้งโฟกัสไปต้นหน้า (กติกาโฟกัส กภ1)
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../../api/client'
 import { errorMessage, fieldErrorMessage } from '../../../api/errors'
@@ -32,6 +34,8 @@ import { Button, StatusBadge } from '../../../components/ui'
 import { ContentKindIcon } from '../content/contentIcons'
 import { LOCKED } from '../content/RowControls'
 import { CheckIcon, InfoIcon, PlusIcon } from '../icons'
+import { FieldError, IMAGE_BUTTON, INPUT, ImageThumb } from './editorParts'
+import { MatchingPairs } from './MatchingPairs'
 import { QuestionMediaSection } from './QuestionMediaSection'
 import {
   MCQ_MAX_CHOICES,
@@ -45,6 +49,7 @@ import {
   formFromQuestion,
   hasErrors,
   newQuestionForm,
+  pointsPerPair,
   questionImages,
   sameForm,
   validateQuestion,
@@ -62,67 +67,12 @@ const TEXTAREA =
   'focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
   'disabled:border-line disabled:bg-canvas disabled:text-ink-muted'
 
-/** ช่องกรอกบรรทัดเดียว (ตัวเลือก / คะแนน) — หน้าตาเดียวกับ TextField */
-const INPUT =
-  'h-[46px] w-full min-w-0 rounded-control border bg-surface px-3.5 text-[15px] text-ink ' +
-  'focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
-  'disabled:border-line disabled:bg-canvas disabled:text-ink-muted'
-
 /** ปุ่มลบตัวเลือก: ไอคอนไม่มีกรอบ สีรอง (ตาม .xbtn ใน board — การลบเป็นเรื่องรอง ไม่แข่งกับช่องกรอก) */
 const REMOVE_BUTTON =
   'inline-flex h-[46px] w-9 shrink-0 cursor-pointer items-center justify-center rounded-control border-0 ' +
   'bg-transparent p-0 text-ink-muted not-aria-disabled:hover:bg-track not-aria-disabled:hover:text-brand ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
   LOCKED
-
-/** ปุ่มใส่รูปให้ตัวเลือก: กรอบเหมือนช่องกรอก ไอคอนรูปภาพ (ตาม board ปรนัย) */
-const IMAGE_BUTTON =
-  'inline-flex size-[46px] shrink-0 cursor-pointer items-center justify-center rounded-control border ' +
-  'border-line-strong bg-surface p-0 text-brand not-aria-disabled:hover:border-brand ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-  LOCKED
-
-/**
- * รูปของตัวเลือกในตัวแก้: รูปที่เพิ่งเลือก (ยังไม่ส่ง) แสดงจากไฟล์ในเครื่อง ; ไม่งั้นแสดงรูปที่บันทึกไว้
- * รูปเป็นของตกแต่ง (alt ว่าง) — คำอธิบายรูปอยู่ในช่องข้าง ๆ แล้ว
- */
-function ChoiceThumb({ file, link }: { file: File | null; link: string | null }) {
-  const localRef = useRef<HTMLImageElement>(null)
-  // ลิงก์ชั่วคราวของไฟล์ในเครื่อง สร้าง + คืนใน effect เดียวกัน แล้วใส่ให้ <img> ตรง ๆ
-  // ทำไมไม่ใช้ useMemo สร้างลิงก์: StrictMode (โหมดพัฒนา) เรียก cleanup ของ effect 1 รอบ → ลิงก์ถูกคืน
-  // แต่ useMemo ยังใช้ลิงก์เดิม รูปจึงแตก (พบตอนทดสอบใน Chrome ขั้น 5.5 ก3)
-  // jsdom (test) ไม่มี URL.createObjectURL → ไม่แสดงตัวอย่าง (ไม่กระทบการทำงาน)
-  useEffect(() => {
-    const image = localRef.current
-    if (!file || !image || typeof URL.createObjectURL !== 'function') return
-    const url = URL.createObjectURL(file)
-    image.src = url
-    return () => URL.revokeObjectURL(url)
-  }, [file])
-  return (
-    <span className="flex h-[120px] w-full items-center justify-center overflow-hidden rounded-[7px] border border-line-soft bg-canvas-soft text-brand lg:h-24 lg:w-[150px]">
-      {file ? (
-        <img ref={localRef} alt="" className="size-full object-contain" />
-      ) : link ? (
-        <img src={link} alt="" className="size-full object-contain" />
-      ) : (
-        <ContentKindIcon kind="image" />
-      )}
-    </span>
-  )
-}
-
-/** ข้อความ error ใต้ช่อง (หน้าตาเดียวกับ TextField) */
-function FieldError({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <p id={id} role="alert" className="m-0 flex items-start gap-2 text-[14.5px] leading-[1.55] text-danger">
-      <span className="mt-0.5 shrink-0">
-        <InfoIcon />
-      </span>
-      {children}
-    </p>
-  )
-}
 
 function RemoveIcon() {
   return (
@@ -211,11 +161,12 @@ export function QuestionEditor({
   const choiceRefs = useRef(new Map<string, HTMLInputElement>())
   const addButtonRef = useRef<HTMLButtonElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
-  /** ตัวเลือกที่กำลังเลือกรูปให้ (หน้าต่างเลือกไฟล์มีบานเดียวใช้ร่วมกัน) */
+  /** ตัวเลือก / คู่ที่กำลังเลือกรูปให้ (หน้าต่างเลือกไฟล์มีบานเดียวใช้ร่วมกัน) */
   const pickingKey = useRef<string | null>(null)
   /**
    * สิ่งที่ต้องโฟกัสหลังวาดใหม่: key ของช่องตัวเลือก (หลังเพิ่ม / ลบตัวเลือก), 'add' (ปุ่มเพิ่มตัวเลือก),
-   * 'alt:<key>' (ช่องคำอธิบายรูปหลังใส่รูป), 'image:<key>' (ปุ่มใส่รูปหลังเอารูปออก)
+   * หรือค่า data-focus ของช่อง / ปุ่มที่เกิดใหม่ เช่น 'alt:<key>' (ช่องคำอธิบายรูปหลังใส่รูป),
+   * 'image:<key>' (ปุ่มใส่รูปหลังเอารูปออก), 'left:<key>' / 'dist:<key>' / 'add-distractor' (ข้อจับคู่)
    */
   const focusNext = useRef<string | 'add' | null>(null)
 
@@ -240,12 +191,11 @@ export function QuestionEditor({
     const target = focusNext.current
     if (target === null) return
     focusNext.current = null
+    const choice = choiceRefs.current.get(target)
     if (target === 'add') addButtonRef.current?.focus()
-    else choiceRefs.current.get(target)?.focus()
-    // ช่อง / ปุ่มที่เกิดใหม่หลังใส่ / เอารูปออก — หาด้วย data-focus (ไม่ต้องเก็บ ref ทุกช่อง)
-    if (target.includes(':')) {
-      document.querySelector<HTMLElement>(`[data-focus="${target}"]`)?.focus()
-    }
+    else if (choice) choice.focus()
+    // ช่อง / ปุ่มที่เกิดใหม่ — หาด้วย data-focus (ไม่ต้องเก็บ ref ทุกช่อง)
+    else document.querySelector<HTMLElement>(`[data-focus="${target}"]`)?.focus()
   })
 
   const disabled = locked || saving
@@ -327,25 +277,40 @@ export function QuestionEditor({
   }
 
   /**
-   * เลือกรูปให้ตัวเลือก: ตรวจชนิด / ขนาดในหน้า (ไม่ผ่าน = ข้อความแดงใต้ตัวเลือก ไม่ใส่รูป) ;
+   * เลือกรูปให้ตัวเลือกปรนัย / ฝั่งซ้ายของคู่: ตรวจชนิด / ขนาดในหน้า (ไม่ผ่าน = ข้อความแดงใต้แถวนั้น ไม่ใส่รูป ;
+   * รูปฝั่งซ้ายใช้กติกาเดียวกับรูปของตัวเลือก — 'choice' ใน quizFileRules) ;
    * ผ่าน = เก็บไว้ในฟอร์มรอส่งพร้อม "บันทึกข้อนี้" (คธ1) — แทนรูปเดิมถ้ามี
    */
-  function attachChoiceImage(key: string, file: File) {
-    if (form.kind !== 'mcq') return
+  function attachImage(key: string, file: File) {
     const problem = checkQuizFile(file, 'choice')
-    if (problem) {
-      setErrors((current) => ({ ...current, choiceText: { ...current.choiceText, [key]: problem } }))
-      return
-    }
-    const choices = form.choices.map((choice) =>
-      choice.key === key ? { ...choice, newImage: file, removeImage: false } : choice,
-    )
-    update({ ...form, choices }, (current) => {
-      const choiceText = { ...current.choiceText }
-      delete choiceText[key]
-      return { ...current, choiceText, choices: undefined }
-    })
-    // ช่องคำอธิบายรูปปรากฏขึ้นมาใหม่ — โฟกัสให้กรอกต่อได้เลย (ตัวเลือกที่มีแต่รูปต้องกรอก)
+    if (form.kind === 'mcq') {
+      if (problem) {
+        setErrors((current) => ({ ...current, choiceText: { ...current.choiceText, [key]: problem } }))
+        return
+      }
+      const choices = form.choices.map((choice) =>
+        choice.key === key ? { ...choice, newImage: file, removeImage: false } : choice,
+      )
+      update({ ...form, choices }, (current) => {
+        const choiceText = { ...current.choiceText }
+        delete choiceText[key]
+        return { ...current, choiceText, choices: undefined }
+      })
+    } else if (form.kind === 'matching') {
+      if (problem) {
+        setErrors((current) => ({ ...current, pairLeft: { ...current.pairLeft, [key]: problem } }))
+        return
+      }
+      const pairs = form.pairs.map((pair) =>
+        pair.key === key ? { ...pair, newImage: file, removeImage: false } : pair,
+      )
+      update({ ...form, pairs }, (current) => {
+        const pairLeft = { ...current.pairLeft }
+        delete pairLeft[key]
+        return { ...current, pairLeft, pairs: undefined }
+      })
+    } else return
+    // ช่องคำอธิบายรูปปรากฏขึ้นมาใหม่ — โฟกัสให้กรอกต่อได้เลย (แถวที่มีแต่รูปต้องกรอก)
     focusNext.current = `alt:${key}`
   }
 
@@ -361,6 +326,14 @@ export function QuestionEditor({
   const typeName = questionTypeName(t, kind)
   const textError = message(errors.text)
   const pointsError = message(errors.points)
+  // จับคู่: บอกคะแนนต่อคู่ (แบ่งเท่ากันทุกคู่ — block-5.md "คะแนนต่อข้อ") ; คะแนน 0 / ยังกรอกไม่ถูก = ข้อความปกติ
+  const perPair = form.kind === 'matching' ? pointsPerPair(form.points, form.pairs.length) : null
+  const pointsHint = perPair
+    ? t(perPair.exact ? 'quizzes.matchingPointsHint' : 'quizzes.matchingPointsHintApprox', {
+        count: form.kind === 'matching' ? form.pairs.length : 0,
+        each: perPair.each,
+      })
+    : t('quizzes.pointsHint')
 
   return (
     <form
@@ -413,7 +386,7 @@ export function QuestionEditor({
         <textarea
           ref={textRef}
           id={ids.text}
-          rows={kind === 'mcq' ? 7 : 3}
+          rows={kind === 'true_false' ? 3 : kind === 'mcq' ? 7 : 2}
           maxLength={QUESTION_TEXT_MAX}
           disabled={disabled}
           aria-invalid={textError ? true : undefined}
@@ -454,7 +427,24 @@ export function QuestionEditor({
         </p>
       )}
 
-      {kind === 'mcq' ? (
+      {kind === 'matching' ? (
+        <MatchingPairs
+          form={form as QuestionForm & { kind: 'matching' }}
+          errors={errors}
+          disabled={disabled}
+          locked={locked}
+          message={message}
+          onChange={(next, clear) => update(next, clear)}
+          onPickImage={(key) => {
+            if (disabled) return
+            pickingKey.current = key
+            imageInputRef.current?.click()
+          }}
+          requestFocus={(target) => {
+            focusNext.current = target
+          }}
+        />
+      ) : kind === 'mcq' ? (
         <>
           <McqChoices
             form={form}
@@ -475,20 +465,6 @@ export function QuestionEditor({
               focusNext.current = target
             }}
           />
-          {/* ช่องเลือกรูปของตัวเลือก (ซ่อน) — ปุ่มรูปภาพ / "เปลี่ยนรูป" ของแต่ละตัวเลือกสั่งเปิด */}
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept={quizAccept('choice')}
-            className="hidden"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file && pickingKey.current) attachChoiceImage(pickingKey.current, file)
-            }}
-          />
         </>
       ) : (
         <TrueFalseAnswer
@@ -499,6 +475,21 @@ export function QuestionEditor({
           onChange={(answer) => update({ ...form, answer }, (current) => ({ ...current, answer: undefined }))}
         />
       )}
+
+      {/* ช่องเลือกรูปของตัวเลือก / ฝั่งซ้ายของคู่ (ซ่อน) — ปุ่มรูปภาพ / "เปลี่ยนรูป" ของแต่ละแถวสั่งเปิด */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept={quizAccept('choice')}
+        className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file && pickingKey.current) attachImage(pickingKey.current, file)
+        }}
+      />
 
       {/* คะแนน (0 ได้ = ข้อฝึกหัด — คฏ2) */}
       <div className="flex flex-col gap-1.5">
@@ -522,7 +513,7 @@ export function QuestionEditor({
           <FieldError id={ids.pointsError}>{pointsError}</FieldError>
         ) : (
           <p id={ids.pointsHint} className="m-0 text-[13.5px] leading-[1.55] text-ink-muted">
-            {t('quizzes.pointsHint')}
+            {pointsHint}
           </p>
         )}
       </div>
@@ -764,7 +755,7 @@ function McqChoices({
                 (isCorrect ? 'border-accent shadow-[inset_3px_0_0_var(--color-ok)]' : 'border-line')
               }
             >
-              <ChoiceThumb file={choice.newImage} link={choice.removeImage ? null : choice.imageLink} />
+              <ImageThumb file={choice.newImage} link={choice.removeImage ? null : choice.imageLink} />
               <div className="flex min-w-0 flex-col gap-2">
                 {choice.newImage && (
                   <StatusBadge tone="mute" size="sm" className="self-start">

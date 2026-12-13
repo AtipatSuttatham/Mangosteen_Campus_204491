@@ -1392,6 +1392,7 @@ export const th = {
     noQuestionsReadOnly: 'แบบทดสอบนี้ยังไม่มีคำถาม',
     noQuestionsMcqHint: '2–6 ตัวเลือก',
     noQuestionsTrueFalseHint: '2 ตัวเลือก',
+    noQuestionsMatchingHint: '1–10 คู่ + ตัวเลือกหลอก',
     textLabel: 'โจทย์',
     textHint: 'เขียนแบบ Markdown ได้ เช่น ใส่โค้ดในบล็อก ```',
     choicesLegend: 'ตัวเลือก {{count}} ข้อ',
@@ -1420,6 +1421,54 @@ export const th = {
     choiceChangeImageLabel: 'เปลี่ยนรูปของตัวเลือกที่ {{number}}',
     choiceRemoveImage: 'เอารูปออก',
     choiceRemoveImageLabel: 'เอารูปของตัวเลือกที่ {{number}} ออก',
+    // ── ข้อจับคู่ (ขั้น 5.5 ข — board "แก้คำถาม — จับคู่" + มือถือ (คน1) + "ข้อความเตือนเมื่อบันทึกไม่ได้") ──
+    matchingPairsLegend: 'คู่ที่ถูกต้อง {{count}} คู่',
+    matchingLeftHeader: 'ฝั่งซ้าย (ผู้เรียนเห็นตามลำดับนี้ แนบรูปได้)',
+    matchingRightHeader: 'ฝั่งขวา (ระบบสุ่มลำดับให้ผู้เรียนเสมอ)',
+    matchingMobileHint:
+      'บรรทัดบนคือฝั่งซ้าย (ผู้เรียนเห็นตามลำดับนี้ ใส่รูปได้) ; บรรทัดล่างคือคำตอบฝั่งขวา (ระบบสุ่มลำดับให้ผู้เรียนเสมอ)',
+    pairNumber: 'คู่ที่ {{number}}',
+    pairLeftLabel: 'ฝั่งซ้าย คู่ที่ {{number}}',
+    pairRightLabel: 'ฝั่งขวา คู่ที่ {{number}}',
+    pairAddImage: 'ใส่รูปให้ฝั่งซ้าย คู่ที่ {{number}}',
+    pairAltLabelFull: 'คำอธิบายรูปฝั่งซ้าย คู่ที่ {{number}}',
+    pairChangeImageLabel: 'เปลี่ยนรูปฝั่งซ้าย คู่ที่ {{number}}',
+    pairRemoveImageLabel: 'เอารูปฝั่งซ้าย คู่ที่ {{number}} ออก',
+    removePair: 'ลบคู่ที่ {{number}}',
+    addPair: 'เพิ่มคู่',
+    pairsLeft: 'เพิ่มได้อีก {{count}} คู่ (1–10 คู่)',
+    pairsFull: 'ครบ 10 คู่แล้ว (1–10 คู่)',
+    matchingHintSingle:
+      'มีคู่เดียวก็ได้ แต่ผู้เรียนต้องมีตัวเลือกอย่างน้อย 2 แบบ ถ้ามีคู่เดียวให้เพิ่มตัวเลือกหลอก',
+    matchingHintDuplicate:
+      'คำตอบฝั่งขวาซ้ำกันได้ เช่น 5 และ 10 เป็น int ทั้งคู่ ผู้เรียนจะเห็น int เป็นตัวเลือกเดียว (ตัวพิมพ์เล็กกับใหญ่นับว่าต่างกัน)',
+    matchingHintRightText: 'ฝั่งขวาเป็นข้อความเท่านั้น เพราะผู้เรียนเลือกจากช่องเลือก',
+    distractorsLegend: 'ตัวเลือกหลอก',
+    distractorsOptional: '(ไม่บังคับเมื่อมี 2 คู่ขึ้นไป)',
+    distractorsHint:
+      'ฝั่งขวาที่ไม่มีคู่ ผู้เรียนเห็นปนในช่องเลือกของทุกคู่ ทำให้เดาจากการตัดตัวเลือกไม่ได้ ไม่มีคะแนน ห้ามซ้ำกับคำตอบของคู่ใด',
+    noPair: 'ไม่มีคู่',
+    distractorLabel: 'ตัวเลือกหลอกที่ {{number}}',
+    removeDistractor: 'ลบตัวเลือกหลอกที่ {{number}}',
+    addDistractor: 'เพิ่มตัวเลือกหลอก',
+    distractorsFull: 'ตัวเลือกครบ 10 แบบแล้ว',
+    distractorsLimitHint: 'ตัวเลือกที่ไม่ซ้ำรวมไม่เกิน 10 ตัว ผู้เรียนเลือกตัวเดียวกันให้หลายคู่ได้',
+    // {{pairs}} = เลขคู่ที่รวมเป็นรายการแล้ว เช่น "1 และ 3" (numberList)
+    numberList: '{{items}} และ {{last}}',
+    distractorMatchesAnswer:
+      '{{text}} เป็นคำตอบของคู่ที่ {{pairs}} อยู่แล้ว ตัวหลอกต้องเป็นคำที่ไม่ใช่คำตอบของคู่ใด ลบแถวนี้ หรือเปลี่ยนเป็นคำอื่น',
+    optionsTitle: 'ผู้เรียนจะเห็นตัวเลือก {{count}} แบบ',
+    optionsHint: '(สุ่มลำดับทุกครั้ง ; รวมไม่เกิน 10)',
+    optionsEmpty: 'ยังไม่มีตัวเลือก กรอกคำตอบฝั่งขวาของคู่ก่อน',
+    optionUsedBy: 'ใช้กับ {{count}} คู่',
+    optionPair: 'คู่ที่ {{number}}',
+    optionDistractor: 'ตัวหลอก',
+    optionsTooFew:
+      'ต้องมีอย่างน้อย 2 แบบ ไม่อย่างนั้นช่องเลือกมีคำตอบเดียว ได้คะแนนฟรี ; เพิ่มคู่หรือตัวเลือกหลอก',
+    optionsTooMany: 'รวมได้ไม่เกิน 10 แบบ ; ลบตัวเลือกหลอก หรือให้คู่ใช้คำตอบซ้ำกัน',
+    matchingPointsHint: 'ทศนิยมได้ 2 ตำแหน่ง ; แบ่งเท่ากันทุกคู่ {{count}} คู่ = คู่ละ {{each}} คะแนน',
+    matchingPointsHintApprox:
+      'ทศนิยมได้ 2 ตำแหน่ง ; แบ่งเท่ากันทุกคู่ {{count}} คู่ = คู่ละประมาณ {{each}} คะแนน',
     // ── ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 — board "สถานะของไฟล์ประกอบโจทย์และรูปตัวเลือก" ; คธ1 / คท3) ──
     mediaLabel: 'ไฟล์ประกอบโจทย์',
     mediaOptional: '(ไม่บังคับ)',

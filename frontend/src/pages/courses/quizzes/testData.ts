@@ -1,7 +1,7 @@
 /**
  * ข้อมูลสมมติของ test หน้าแบบทดสอบฝั่งผู้สอน (ใช้เฉพาะในไฟล์ *.test.tsx — ไม่ถูกรวมในหน้าเว็บจริง)
  */
-import type { QuizChoice, QuizDetail, QuizQuestion } from '../../../api/quizzes'
+import type { QuizChoice, QuizDetail, QuizPair, QuizQuestion } from '../../../api/quizzes'
 
 export function makeQuiz(id: number, overrides: Partial<QuizDetail> = {}): QuizDetail {
   return {
@@ -55,6 +55,20 @@ export function makeChoice(id: number, overrides: Partial<QuizChoice> = {}): Qui
     image_link: null,
     image_alt: '',
     is_correct: false,
+    order: 1,
+    ...overrides,
+  }
+}
+
+/** คู่ 1 คู่ของข้อจับคู่ (ขั้น 5.5 ข) — ค่าเริ่มต้น = คู่ปกติไม่มีรูป */
+export function makePair(id: number, overrides: Partial<QuizPair> = {}): QuizPair {
+  return {
+    id,
+    left_text: `ซ้าย ${id}`,
+    left_image_link: null,
+    left_image_alt: '',
+    right_text: `ขวา ${id}`,
+    is_distractor: false,
     order: 1,
     ...overrides,
   }

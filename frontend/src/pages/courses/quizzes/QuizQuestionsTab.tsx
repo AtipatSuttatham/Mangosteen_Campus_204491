@@ -277,7 +277,9 @@ export default function QuizQuestionsTab() {
                     <span className="text-[13px] text-ink-muted">
                       {type === 'mcq'
                         ? t('quizzes.noQuestionsMcqHint')
-                        : t('quizzes.noQuestionsTrueFalseHint')}
+                        : type === 'true_false'
+                          ? t('quizzes.noQuestionsTrueFalseHint')
+                          : t('quizzes.noQuestionsMatchingHint')}
                     </span>
                   </span>
                 </button>
