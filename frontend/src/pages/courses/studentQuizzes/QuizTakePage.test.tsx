@@ -1,9 +1,10 @@
 /**
  * test หน้าทำแบบทดสอบ (ขั้น 5.6 ข — UC-16)
  * - แสดงทุกข้อในหน้าเดียว + รายการข้อ (ขฟ1) ; ตอบแล้วบันทึกทันที + สถานะการบันทึก (ขท1)
- * - ยืนยันส่ง: บอกข้อที่ยังตอบไม่ครบ → ส่ง → กลับหน้าก่อนเริ่มพร้อมแถบ "ส่งคำตอบแล้ว"
+ * - ยืนยันส่ง: บอกข้อที่ยังตอบไม่ครบ → ส่ง → หน้าผลที่ที่อยู่เดิม พร้อมแถบ "ส่งคำตอบแล้ว" (ขั้น 5.7 ก)
  * - นาฬิกา: เวลาที่เหลือมาจาก server_now (ไม่ใช่นาฬิกาเครื่อง) ; < 1 นาทีขึ้นแถบเตือน ; ครบเวลา → ส่งให้ + หน้าต่างหมดเวลา
- * - การทำที่ส่งไปแล้ว → กลับหน้าก่อนเริ่ม ; ไม่ใช่การทำของแบบทดสอบนี้ → ไม่พบ
+ * - การทำที่ส่งไปแล้ว → หน้าผล ; ไม่ใช่การทำของแบบทดสอบนี้ → ไม่พบ
+ * - หน้าผล (ขั้น 5.7 ก): คะแนน / ครั้งที่นับ / เวลาที่ใช้ / รายการข้อสีตามผล / แสดงเฉพาะคะแนนรวม
  * แทนที่ฟังก์ชันเรียก API ด้วยตัวปลอม ; ข้อมูลสมมติทั้งหมด
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -16,7 +17,7 @@ import * as coursesApi from '../../../api/courses'
 import * as studentQuizzesApi from '../../../api/studentQuizzes'
 import QuizTakePage from './QuizTakePage'
 import StudentQuizPage from './StudentQuizPage'
-import { makeFullAttempt, makeQuizDetail } from './testData'
+import { makeAttempt, makeFullAttempt, makeQuizDetail, makeResultAttempt } from './testData'
 
 vi.mock('../../../api/courses', async (importOriginal) => ({
   ...(await importOriginal<typeof coursesApi>()),
@@ -129,13 +130,9 @@ describe('หน้าทำแบบทดสอบ', () => {
     expect(saveAnswer).toHaveBeenCalledTimes(2)
   })
 
-  it('ยืนยันส่ง: บอกข้อที่ยังตอบไม่ครบ ; โฟกัส "กลับไปทำต่อ" ; ส่ง → กลับหน้าก่อนเริ่ม + แถบส่งแล้ว', async () => {
-    // โหลดครั้งแรก = กำลังทำ ; โหลดหลังส่ง = ส่งแล้ว (แบบ backend จริง) — เคยพลาด: ล้างแคชก่อนเปลี่ยนหน้า
-    // ทำให้หน้าโหลดใหม่ เห็นว่าส่งแล้ว แล้วขึ้นข้อความ "ส่งไปแล้ว" แทน "ส่งคำตอบแล้ว"
-    fetchAttempt
-      .mockResolvedValueOnce(makeFullAttempt(41, { answers: { '1': { choice: 11 } } }))
-      .mockResolvedValue(makeFullAttempt(41, { status: 'submitted' }))
-    submitAttempt.mockResolvedValue(makeFullAttempt(41, { status: 'submitted' }))
+  it('ยืนยันส่ง: บอกข้อที่ยังตอบไม่ครบ ; โฟกัส "กลับไปทำต่อ" ; ส่ง → หน้าผลที่ที่อยู่เดิม + แถบส่งแล้ว', async () => {
+    fetchAttempt.mockResolvedValue(makeFullAttempt(41, { answers: { '1': { choice: 11 } } }))
+    submitAttempt.mockResolvedValue(makeResultAttempt(41))
     const { user, router } = renderAt()
     await screen.findByRole('heading', { name: 'ข้อ 1' })
     await user.click(screen.getAllByRole('button', { name: 'ส่งคำตอบ' })[0]!)
@@ -147,9 +144,12 @@ describe('หน้าทำแบบทดสอบ', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'ส่งคำตอบ' }))
     expect(submitAttempt).toHaveBeenCalledWith(5, 41)
-    expect(await screen.findByText('ส่งคำตอบแล้ว')).toBeInTheDocument()
-    expect(screen.queryByText(/ส่งคำตอบครั้งนี้ไปแล้ว/)).not.toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/courses/5/quizzes/1')
+    // ผลมากับคำตอบของการส่ง → แสดงเลย ไม่ขอการทำซ้ำ ; ที่อยู่เดิม (กดย้อนกลับ = หน้าก่อนเริ่ม)
+    const notice = await screen.findByText('ส่งคำตอบแล้ว')
+    expect(notice).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'คะแนนครั้งที่ 2' })).toBeInTheDocument()
+    expect(fetchAttempt).toHaveBeenCalledTimes(1)
+    expect(router.state.location.pathname).toBe('/courses/5/quizzes/1/attempts/41')
   })
 
   it('"ไปที่ข้อ N" ในหน้าต่างยืนยัน → ปิดหน้าต่าง + โฟกัสหัวข้อของข้อนั้น', async () => {
@@ -165,7 +165,7 @@ describe('หน้าทำแบบทดสอบ', () => {
   it('เหลือไม่ถึง 1 นาที → นาฬิกาแดง + แถบเตือน ; ครบเวลา → ส่งให้ + หน้าต่างหมดเวลา', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     fetchAttempt.mockResolvedValue(makeFullAttempt(41, { server_now: '2026-11-21T07:19:57Z' }))
-    submitAttempt.mockResolvedValue(makeFullAttempt(41, { status: 'auto_submitted' }))
+    submitAttempt.mockResolvedValue(makeResultAttempt(41, { status: 'auto_submitted' }))
     const { user } = renderAt(undefined, { fakeTimers: true })
     expect(await screen.findByText(/เหลือเวลาไม่ถึง 1 นาที/)).toBeInTheDocument()
 
@@ -176,8 +176,9 @@ describe('หน้าทำแบบทดสอบ', () => {
     await vi.waitFor(() => expect(submitAttempt).toHaveBeenCalledWith(5, 41))
     expect(dialog).toHaveTextContent('ตอบไว้ 0 จาก 3 ข้อ')
 
-    await user.click(within(dialog).getByRole('button', { name: 'กลับไปหน้าแบบทดสอบ' }))
-    expect(await screen.findByText('หมดเวลา ระบบส่งคำตอบที่บันทึกไว้ให้แล้ว')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'ดูผลการทำแบบทดสอบ' }))
+    expect(await screen.findByText('หมดเวลาแล้ว ระบบส่งคำตอบที่บันทึกไว้ให้แล้ว')).toBeInTheDocument()
+    expect(screen.getByText('ส่งอัตโนมัติเมื่อหมดเวลา')).toBeInTheDocument()
   })
 
   it('บันทึกแล้วได้ 409 หมดเวลา (นาฬิกาเครื่องช้า) → หน้าต่างหมดเวลา', async () => {
@@ -190,11 +191,14 @@ describe('หน้าทำแบบทดสอบ', () => {
     expect(await screen.findByRole('alertdialog', { name: 'หมดเวลาแล้ว' })).toBeInTheDocument()
   })
 
-  it('การทำที่ส่งไปแล้ว → กลับหน้าก่อนเริ่ม พร้อมบอกว่าส่งไปแล้ว', async () => {
-    fetchAttempt.mockResolvedValue(makeFullAttempt(41, { status: 'submitted' }))
-    const { router } = renderAt()
-    expect(await screen.findByText(/ส่งคำตอบครั้งนี้ไปแล้ว/)).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/courses/5/quizzes/1')
+  it('บันทึกแล้วได้ 409 ส่งไปแล้ว (ส่งจากอีกแท็บ) → ขอใหม่ แล้วแสดงผลพร้อมบอกว่าส่งไปแล้ว', async () => {
+    fetchAttempt.mockResolvedValueOnce(makeFullAttempt(41)).mockResolvedValue(makeResultAttempt(41))
+    saveAnswer.mockRejectedValueOnce(new ApiError(409, 'quiz_attempt_submitted'))
+    const { user } = renderAt()
+    const first = (await screen.findByRole('heading', { name: 'ข้อ 1' })).closest('section')!
+    await user.click(within(first).getByRole('radio', { name: 'ตัวเลือก 1' }))
+    expect(await screen.findByText('การทำครั้งนี้ส่งไปแล้ว นี่คือผลของครั้งนี้')).toBeInTheDocument()
+    expect(fetchAttempt).toHaveBeenCalledTimes(2)
   })
 
   it('ไม่พบ (404) / การทำของแบบทดสอบอื่น → ข้อความไม่พบ', async () => {
@@ -208,5 +212,75 @@ describe('หน้าทำแบบทดสอบ', () => {
     renderAt()
     expect(await screen.findByText('ไม่จับเวลา')).toBeInTheDocument()
     expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+  })
+})
+
+describe('หน้าผลการทำ (ขั้น 5.7 ก)', () => {
+  it('เปิดการทำที่ส่งแล้ว → คะแนน + ครั้งที่นับ + เวลาที่ใช้ ; ไม่มีแถบข้อความ', async () => {
+    fetchAttempt.mockResolvedValue(makeResultAttempt(41))
+    fetchStudentQuiz.mockResolvedValue(
+      makeQuizDetail(1, {
+        attempts: [makeAttempt(41, { attempt_number: 2, score: '1.50' }), makeAttempt(40, { score: '1.00' })],
+      }),
+    )
+    renderAt()
+    const score = (await screen.findByRole('heading', { name: 'คะแนนครั้งที่ 2' })).closest('section')!
+    expect(score).toHaveTextContent('1.5/ 3')
+    expect(score).toHaveTextContent('ส่งเมื่อ 21 พ.ย. 2569 14:14 ใช้เวลา 14 นาที')
+    expect(await within(score).findByText('ครั้งที่นับ (คะแนนสูงสุด)')).toBeInTheDocument()
+    expect(score).toHaveTextContent('หน้านี้ไม่แสดงคำตอบที่ถูก')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+  })
+
+  it('ไม่ใช่ครั้งที่ได้คะแนนสูงสุด → ไม่มีป้ายครั้งที่นับ', async () => {
+    fetchAttempt.mockResolvedValue(makeResultAttempt(41))
+    fetchStudentQuiz.mockResolvedValue(
+      makeQuizDetail(1, {
+        attempts: [makeAttempt(41, { attempt_number: 2, score: '1.50' }), makeAttempt(40, { score: '3.00' })],
+      }),
+    )
+    renderAt()
+    await screen.findByRole('heading', { name: 'คะแนนครั้งที่ 2' })
+    await vi.waitFor(() => expect(fetchStudentQuiz).toHaveBeenCalled())
+    expect(screen.queryByText('ครั้งที่นับ (คะแนนสูงสุด)')).not.toBeInTheDocument()
+  })
+
+  it('รายการข้อ: นับถูก / ผิด / บางส่วน (ไม่ได้ตอบนับเป็นผิด) ; ชื่อปุ่มบอกผล ; กดแล้วโฟกัสหัวข้อของข้อ', async () => {
+    fetchAttempt.mockResolvedValue(makeResultAttempt(41))
+    const { user } = renderAt()
+    const nav = await screen.findByRole('complementary', { name: 'รายการข้อ' })
+    expect(nav).toHaveTextContent('ถูก 1 ข้อ ผิด 1 ข้อ ถูกบางส่วน 1 ข้อ')
+    expect(within(nav).getByRole('button', { name: 'ไปข้อ 1 ถูก' })).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: 'ไปข้อ 3 ถูกบางส่วน' })).toBeInTheDocument()
+    await user.click(within(nav).getByRole('button', { name: 'ไปข้อ 2 ไม่ได้ตอบ' }))
+    await vi.waitFor(() => expect(screen.getByRole('heading', { name: 'ข้อ 2' })).toHaveFocus())
+    // อ่านอย่างเดียว — ไม่มีช่องให้ตอบ / ปุ่มส่ง
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'ส่งคำตอบ' })).not.toBeInTheDocument()
+  })
+
+  it('ผู้สอนปิดผลรายข้อ → คะแนนรวม + บอกเหตุ + ปุ่มกลับ ; ไม่มีรายการข้อ', async () => {
+    fetchAttempt.mockResolvedValue(
+      makeResultAttempt(41, {
+        quiz: {
+          id: 1,
+          title: 'แบบทดสอบเรื่องเงื่อนไข',
+          time_limit_minutes: 20,
+          show_question_results: false,
+        },
+        questions: [],
+        answers: {},
+        results: {},
+      }),
+    )
+    renderAt()
+    expect(
+      await screen.findByText('ผู้สอนตั้งให้แบบทดสอบนี้แสดงเฉพาะคะแนนรวม จึงไม่มีผลรายข้อ'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(screen.queryByText(/หน้านี้ไม่แสดงคำตอบที่ถูก/)).not.toBeInTheDocument()
+    const backLinks = screen.getAllByRole('link', { name: 'กลับไปหน้าแบบทดสอบ' })
+    expect(backLinks.at(-1)).toHaveAttribute('href', '/courses/5/quizzes/1')
   })
 })

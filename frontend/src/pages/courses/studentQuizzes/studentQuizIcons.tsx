@@ -94,3 +94,12 @@ export function PartialIcon() {
     </LineIcon>
   )
 }
+
+/** ✕ ปิดแถบเตือนเวลา / แผ่นรายการข้อ (หน้าทำ / หน้าผล) */
+export function CloseIcon() {
+  return (
+    <LineIcon size={20}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </LineIcon>
+  )
+}

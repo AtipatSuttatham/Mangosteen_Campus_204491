@@ -13,7 +13,7 @@
  *   การทำที่ผ่านมา (AttemptHistory — ซ่อนถ้ายังไม่เคยทำ)
  *
  * - ปุ่มเริ่ม / ทำต่อ (ขั้น 5.6 ข): เริ่มใหม่ = ขอ backend สร้างการทำ → ไปหน้าทำ ; มีการทำค้าง = ไปหน้าทำของครั้งนั้นเลย
- * - กลับมาจากหน้าทำ (ส่ง / หมดเวลา) → แถบเขียวบนสุด (ยังไม่มีหน้าผลจนถึงขั้น 5.7 — คบ1)
+ * - ส่งแล้วไม่กลับมาหน้านี้ — ผลแสดงที่หน้าผลการทำ (ขั้น 5.7 ก) ; การทำที่ผ่านมามีลิงก์ "ดูผล" ทุกครั้งที่ส่งแล้ว
  * - ผู้สอน / ผู้ดูแลระบบที่อยู่เดียวกันเห็นหน้าแก้แบบทดสอบ (CourseRoutes.QuizRoute สลับตามบทบาท)
  * - ไม่พบ / ไม่มีสิทธิ์ / ที่อยู่ย่อยของผู้สอน (/questions, /settings) → "ไม่พบแบบทดสอบ" (backend ตอบ 404 เหมือนกัน)
  */
@@ -37,10 +37,9 @@ import {
   studentModulesKey,
   studentQuizKey,
 } from '../courseCache'
-import { BackIcon, CheckIcon, InfoIcon } from '../icons'
+import { BackIcon, InfoIcon } from '../icons'
 import { formatPoints } from '../quizzes/quizLabels'
 import { AttemptHistory } from './AttemptHistory'
-import type { TakeNotice } from './QuizTakePage'
 import { StudentQuizTile } from './studentQuizIcons'
 import type { QuizIntroFrom } from './StudentQuizRow'
 
@@ -53,9 +52,8 @@ export default function StudentQuizPage() {
   const rest = useMatch('/courses/:courseId/quizzes/:quizId/*')?.params['*'] ?? ''
   const valid =
     [courseId, quizId].every((id) => Number.isInteger(id) && id > 0) && rest.replace(/\/$/, '') === ''
-  const locationState = useLocation().state as { from?: QuizIntroFrom; notice?: TakeNotice } | null
+  const locationState = useLocation().state as { from?: QuizIntroFrom } | null
   const from = locationState?.from
-  const notice = locationState?.notice
 
   const quizQuery = useQuery({
     queryKey: studentQuizKey(courseId, quizId),
@@ -92,8 +90,6 @@ export default function StudentQuizPage() {
         <BackIcon />
         <span className="truncate">{courseQuery.data?.name ?? t('studentQuizzes.backFallback')}</span>
       </Link>
-
-      {notice && !notFound && <TakeNoticeBar notice={notice} />}
 
       {notFound ? (
         <Card>
@@ -133,7 +129,11 @@ export default function StudentQuizPage() {
             moduleNumber={moduleNumber(quiz, modulesQuery.data)}
           />
           {quiz.attempts.length > 0 && (
-            <AttemptHistory attempts={quiz.attempts} totalPoints={quiz.total_points} />
+            <AttemptHistory
+              attempts={quiz.attempts}
+              totalPoints={quiz.total_points}
+              resultPath={(attemptId) => `/courses/${courseId}/quizzes/${quizId}/attempts/${attemptId}`}
+            />
           )}
         </>
       )}
@@ -289,26 +289,6 @@ function StartPanel({ courseId, quiz }: { courseId: number; quiz: StudentQuizDet
         </p>
       )}
     </div>
-  )
-}
-
-/** แถบบนสุดหลังกลับมาจากหน้าทำ — ส่งเอง / หมดเวลาระบบส่งให้ / เปิดหน้าทำของครั้งที่ส่งไปแล้ว */
-function TakeNoticeBar({ notice }: { notice: TakeNotice }) {
-  const { t } = useTranslation()
-  const text =
-    notice === 'submitted'
-      ? t('studentQuizzes.noticeSubmitted')
-      : notice === 'time_up'
-        ? t('studentQuizzes.noticeTimeUp')
-        : t('errors.quiz_attempt_submitted')
-  return (
-    <p
-      role="status"
-      className="m-0 flex items-center gap-2.5 rounded-card bg-ok-soft px-4 py-3 text-[14.5px] font-semibold text-ok"
-    >
-      <CheckIcon />
-      {text}
-    </p>
   )
 }
 
