@@ -112,7 +112,7 @@ flowchart TB
 | ที่อยู่ | `router.tsx`, `pages/courses/CourseRoutes.tsx` | ที่อยู่ → หน้า ; `/courses` สลับหน้าตามบทบาท (ผู้สอน / ผู้เรียน / ผู้ดูแลระบบ) |
 | ยาม | `auth/guards.tsx` | ยังไม่ login → หน้าเข้าสู่ระบบ ; บทบาทไม่ตรง → หน้าแรก (**แค่ซ่อนหน้า สิทธิ์จริงตรวจที่ backend**) |
 | โครงหน้าจอ | `components/layout/` | sidebar (จอใหญ่) / เมนูลิ้นชัก (มือถือ) ; รายการเมนูใน `navigation.ts` |
-| หน้าจอ | `pages/` | `LoginPage`, `HomePage`, `profile/`, `admin/users/`, `courses/` (+ `content/`, `lesson/`, `settings/`, `quizzes/` — หน้าแบบทดสอบอยู่นอกหน้ารายวิชา `/courses/:id/quizzes/:quizId` มีแท็บย่อยของตัวเอง ส่งข้อมูลผ่าน `useQuizPage()` แบบ `useCoursePage()`) |
+| หน้าจอ | `pages/` | `LoginPage`, `HomePage`, `profile/`, `admin/users/`, `courses/` (+ `content/`, `lesson/`, `settings/`, `quizzes/` — หน้าแบบทดสอบอยู่นอกหน้ารายวิชา `/courses/:id/quizzes/:quizId` มีแท็บย่อยของตัวเอง (คำถาม / ตั้งค่า) ส่งข้อมูลผ่าน `useQuizPage()` แบบ `useCoursePage()` ; ตัวแก้คำถามแยกส่วนคำนวณไว้ใน `questionForm.ts` แบบ `quizSettingsForm.ts`) |
 | ชิ้นส่วนกลาง | `components/ui/`, `components/brand/` | ปุ่ม / ช่องกรอก / หน้าต่าง / ป้าย / Markdown — หน้าจอใหม่ต้องใช้ของในนี้ก่อน |
 | เรียก API | `api/*.ts` | 1 ไฟล์ต่อเรื่อง (`courses.ts`, `enrollments.ts`, `content.ts`, `adminUsers.ts`, `auth.ts`) — ชนิดข้อมูล TypeScript ใช้ชื่อ snake_case ตรงกับ JSON |
 | ตัวส่งคำขอ | `api/client.ts`, `api/upload.ts` | ต่อ `/api/v1`, แนบ token, ได้ 401 → แลกบัตรแล้วส่งซ้ำ, แปลง error เป็น `ApiError` |

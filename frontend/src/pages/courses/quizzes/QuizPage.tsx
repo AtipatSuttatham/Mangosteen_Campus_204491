@@ -5,19 +5,22 @@
  *   ‹ Python พื้นฐาน                                   ← กลับแท็บแบบทดสอบของวิชา
  *   ┌ [▣] ชื่อแบบทดสอบ [ร่าง (ผู้เรียนยังไม่เห็น)]          [เผยแพร่] ┐
  *   │     บทที่ 3   6 ข้อ 10 คะแนน   จับเวลา 20 นาที   ทำได้ 3 ครั้ง     │
- *   │ ตั้งค่า                                                    │  ← แท็บย่อย
+ *   │                          ⚠ เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่ │  ← เฉพาะร่างที่ยังเผยแพร่ไม่ได้
+ *   │ คำถาม (6)  ตั้งค่า                                           │  ← แท็บย่อย
  *   └────────────────────────────────────────────────────┘
  *   ✓ แถบข้อความหลังเผยแพร่ / ยกเลิก
- *   <แท็บย่อย>                                          ← QuizSettingsTab ตรง <Outlet />
+ *   <แท็บย่อย>                              ← QuizQuestionsTab / QuizSettingsTab ตรง <Outlet />
  *
  * - ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา — board ใช้ปุ่มกลับชื่อวิชาแทน) ; ข้อมูลวิชามาจากแคชชุดเดียวกับหน้ารายวิชา
- * - แท็บย่อยแสดงเฉพาะที่ทำงานได้แล้ว (กติกา "เมนูแสดงเฉพาะสิ่งที่ทำงานได้"): ขั้น 5.5 ก1 มีแค่ "ตั้งค่า" ;
- *   "คำถาม" เพิ่มใน ก2 (และเป็นแท็บแรก) ; "ผลการทำ" ในขั้น 5.7
+ * - แท็บย่อยแสดงเฉพาะที่ทำงานได้แล้ว (กติกา "เมนูแสดงเฉพาะสิ่งที่ทำงานได้"): "คำถาม" (ก2 — แท็บแรก + หน้าเริ่มต้น)
+ *   / "ตั้งค่า" (ก1) ; "ผลการทำ" เพิ่มในขั้น 5.7
+ * - ร่างที่ยังไม่มีคำถาม / คะแนนรวมเป็น 0: ข้อความแดงใต้ปุ่มเผยแพร่บอกก่อนกด (board "ยังไม่มีคำถาม") —
+ *   ปุ่มยังกดได้ (backend ตอบ quiz_has_no_questions / quiz_no_points แล้วแถบแดงบอกซ้ำ) เพื่อไม่ให้ปุ่มดูเสีย
  * - ผู้ดูแลระบบ: แถบส้ม "กำลังจัดการแทนผู้สอน" + ดูอย่างเดียว ; วิชาที่ปิดแล้ว: ดูอย่างเดียว (backend ตรวจซ้ำ)
  * - ไม่พบวิชา / แบบทดสอบ / ไม่มีสิทธิ์ → backend ตอบ 404 เหมือนกัน → "ไม่พบแบบทดสอบ"
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useParams } from 'react-router'
 import { useAuth } from '../../../auth/AuthContext'
@@ -27,9 +30,9 @@ import { fetchCourse } from '../../../api/courses'
 import { errorMessage } from '../../../api/errors'
 import { fetchQuiz, runQuizAction, type QuizDetail } from '../../../api/quizzes'
 import { Button, Card, StatusBadge } from '../../../components/ui'
-import { ManagingBanner, Notice, StateMessage, type NoticeValue } from '../courseBits'
+import { CountPill, ManagingBanner, Notice, StateMessage, type NoticeValue } from '../courseBits'
 import { courseKey, modulesKey, quizKey, refreshQuizzes } from '../courseCache'
-import { BackIcon } from '../icons'
+import { BackIcon, WarnIcon } from '../icons'
 import { apiMessage } from '../settings/useSettingsActions'
 import { DraftIcon, PublishedIcon, QuizTile } from './quizIcons'
 import { attemptsLabel, moduleLabel, sizeLabel, timeLabel } from './quizLabels'
@@ -95,6 +98,17 @@ export default function QuizPage() {
       setRunning(false)
     }
   }
+
+  // บอกก่อนกดเผยแพร่ว่ายังเผยแพร่ไม่ได้เพราะอะไร (เงื่อนไขเดียวกับ backend assessments/services.py)
+  const publishHintId = useId()
+  const publishHint =
+    !quiz || quiz.is_published
+      ? null
+      : quiz.question_count === 0
+        ? t('quizzes.needQuestions')
+        : Number(quiz.total_points) === 0
+          ? t('quizzes.needPoints')
+          : null
 
   const context: QuizPageContext | null =
     course && quiz ? { course, quiz, modules: modules ?? [], readOnly, isAdmin } : null
@@ -182,26 +196,42 @@ export default function QuizPage() {
                 </div>
               </div>
               {!readOnly && (
-                <Button
-                  variant={context.quiz.is_published ? 'secondary' : 'primary'}
-                  className="max-lg:w-full lg:shrink-0"
-                  disabled={running}
-                  onClick={() => void togglePublish(context.quiz)}
-                >
-                  {running
-                    ? context.quiz.is_published
-                      ? t('quizzes.unpublishing')
-                      : t('quizzes.publishing')
-                    : context.quiz.is_published
-                      ? t('quizzes.unpublish')
-                      : t('quizzes.publish')}
-                </Button>
+                <div className="flex flex-col gap-1.5 lg:shrink-0 lg:items-end">
+                  <Button
+                    variant={context.quiz.is_published ? 'secondary' : 'primary'}
+                    className="max-lg:w-full"
+                    disabled={running}
+                    aria-describedby={publishHint ? publishHintId : undefined}
+                    onClick={() => void togglePublish(context.quiz)}
+                  >
+                    {running
+                      ? context.quiz.is_published
+                        ? t('quizzes.unpublishing')
+                        : t('quizzes.publishing')
+                      : context.quiz.is_published
+                        ? t('quizzes.unpublish')
+                        : t('quizzes.publish')}
+                  </Button>
+                  {publishHint && (
+                    <p
+                      id={publishHintId}
+                      className="m-0 flex items-center gap-1.5 text-[13.5px] font-semibold text-danger"
+                    >
+                      <WarnIcon />
+                      {publishHint}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
             <nav
               aria-label={t('quizzes.tabsLabel')}
               className="mt-3 flex gap-5 overflow-x-auto border-t border-line-soft px-4 lg:mt-4 lg:gap-7 lg:px-7"
             >
+              <NavLink to="questions" className={tabClass}>
+                {t('quizzes.tabQuestions')}
+                <CountPill>{context.quiz.question_count.toLocaleString('th-TH')}</CountPill>
+              </NavLink>
               <NavLink to="settings" className={tabClass}>
                 {t('quizzes.tabSettings')}
               </NavLink>

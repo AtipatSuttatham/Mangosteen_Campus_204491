@@ -42,6 +42,7 @@ import CsvImportPage from './pages/admin/users/import/CsvImportPage'
 import { CourseRoute, MyCoursesRoute } from './pages/courses/CourseRoutes'
 import ContentTab from './pages/courses/content/ContentTab'
 import QuizPage from './pages/courses/quizzes/QuizPage'
+import QuizQuestionsTab from './pages/courses/quizzes/QuizQuestionsTab'
 import QuizSettingsTab from './pages/courses/quizzes/QuizSettingsTab'
 import QuizzesTab from './pages/courses/quizzes/QuizzesTab'
 import SettingsTab from './pages/courses/SettingsTab'
@@ -118,7 +119,7 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
         <Route path="settings" element={<SettingsTab />} />
       </Route>
       {/* หน้าแบบทดสอบ 1 ชุดของผู้สอน / ผู้ดูแลระบบ (ขั้น 5.5 ก1) — ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา ตาม board)
-          แท็บย่อย: ตั้งค่า (ก1) ; "คำถาม" เพิ่มใน ก2 และจะเป็นหน้าเริ่มต้นแทน "ตั้งค่า" */}
+          แท็บย่อย: คำถาม (ก2 — หน้าเริ่มต้น เพราะงานหลักหลังสร้างชุดคือใส่คำถาม) / ตั้งค่า (ก1) */}
       <Route
         path="/courses/:courseId/quizzes/:quizId"
         element={
@@ -127,7 +128,8 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="settings" replace />} />
+        <Route index element={<Navigate to="questions" replace />} />
+        <Route path="questions" element={<QuizQuestionsTab />} />
         <Route path="settings" element={<QuizSettingsTab />} />
       </Route>
     </Route>
