@@ -519,12 +519,14 @@ function PairRow({
         </>
       )}
 
-      {/* ลูกศรบอกว่าฝั่งขวาคือคำตอบของฝั่งซ้าย: มือถือ ↳ / จอใหญ่ → */}
+      {/* ลูกศรบอกว่าฝั่งขวาคือคำตอบของฝั่งซ้าย: มือถือ ↳ / จอใหญ่ →
+          คู่ที่มีรูป (แถวสูง เรียงชิดบน): ลูกศรชิดบนระดับเดียวกับช่องฝั่งขวา — ถ้าจัดกึ่งกลางแถว ลูกศรลอยห่างจาก
+          ช่องฝั่งขวาที่อยู่บนสุด (พบตอนทดสอบใน Chrome ขั้น 5.5 ข) ; 14px = (ช่อง 46 − ไอคอน 18) / 2 */}
       <span
         aria-hidden="true"
         className={
           'row-start-3 flex justify-center text-brand lg:col-start-3 lg:row-start-1 ' +
-          (hasImage ? 'self-center lg:mt-3' : '')
+          (hasImage ? 'self-center lg:mt-[14px] lg:self-start' : '')
         }
       >
         <span className="lg:hidden">
