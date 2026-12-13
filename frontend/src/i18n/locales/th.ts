@@ -430,6 +430,8 @@ export const th = {
     noContentTitle: 'ยังไม่มีเนื้อหาในรายวิชานี้',
     noContentBody: 'บทเรียน แบบทดสอบ และงานที่ผู้สอนเผยแพร่จะแสดงที่นี่',
     closedBody: 'รายวิชานี้ปิดแล้ว ดูข้อมูลย้อนหลังได้อย่างเดียว',
+    // แท็บของผู้เรียน (ขั้น 5.6 ก — ขภ2): บทเรียน │ แบบทดสอบ (ชื่อแท็บแบบทดสอบใช้ coursePage.tabQuizzes)
+    tabLessons: 'บทเรียน',
   },
   coursePage: {
     back: 'รายวิชาของฉัน',
@@ -942,6 +944,10 @@ export const th = {
     itemCount: '{{count}} รายการ',
     noItems: 'ยังไม่มีเนื้อหา',
     moduleEmpty: 'ยังไม่มีเนื้อหาในบทนี้',
+    // แบบทดสอบท้ายบท (ขั้น 5.6 ก — ขย2)
+    quizCount: 'แบบทดสอบ {{count}} ชุด',
+    itemAndQuizCount: '{{count}} รายการ และแบบทดสอบ {{quizzes}} ชุด',
+    moduleQuizzes: 'แบบทดสอบของบทนี้',
     loading: 'กำลังโหลดบทเรียน…',
     loadFailed: 'โหลดบทเรียนไม่สำเร็จ',
     retry: 'ลองใหม่',
@@ -1544,6 +1550,59 @@ export const th = {
     // ข้อความใต้ปุ่มเผยแพร่ในหัวหน้า (board "ยังไม่มีคำถาม") — บอกก่อนกด ไม่ต้องรอ error
     needQuestions: 'เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่',
     needPoints: 'ตั้งคะแนนอย่างน้อย 1 ข้อก่อนเผยแพร่',
+  },
+
+  // แบบทดสอบฝั่งผู้เรียน (ขั้น 5.6 ก — board แถวก้อน 5: แท็บแบบทดสอบ / ท้ายบทเรียน / ก่อนเริ่มทำ)
+  // ข้อความที่พูดเหมือนฝั่งผู้สอน ("จับเวลา 20 นาที", "6 ข้อ 10 คะแนน") ใช้กลุ่ม quizzes
+  studentQuizzes: {
+    intro: 'แบบทดสอบทั้งหมดของรายวิชา รวมชุดที่อยู่ท้ายบทเรียนของแต่ละบท',
+    emptyBody: 'แบบทดสอบที่ผู้สอนเผยแพร่จะแสดงที่นี่',
+    // กลุ่มตามสถานะ (ขภ2)
+    groupNow: 'ทำได้ตอนนี้',
+    groupSoon: 'ยังไม่เปิดให้ทำ',
+    groupFinished: 'ทำครบแล้วหรือปิดแล้ว',
+    // ข้อมูล + ป้ายในแถว
+    openUntil: 'เปิดถึง {{date}}',
+    inProgress: 'กำลังทำ',
+    notYetOpen: 'ยังไม่ถึงเวลาเปิด',
+    bestScore: 'คะแนนที่นับ {{score}}',
+    notTaken: 'ยังไม่ได้ทำ',
+    missed: 'ไม่ได้ทำ',
+    pendingGrade: 'รอตรวจ',
+    used: 'ทำแล้ว {{count}} จาก {{max}} ครั้ง',
+    usedUnlimited: 'ทำแล้ว {{count}} ครั้ง',
+    // หน้าก่อนเริ่มทำ
+    backFallback: 'กลับไปรายวิชา',
+    moduleEyebrow: 'บทที่ {{number}} {{title}}',
+    factTime: 'เวลาทำ',
+    factQuestions: 'คำถาม',
+    factAttempts: 'ทำได้',
+    factUntil: 'เปิดให้ทำถึง',
+    factOpensAt: 'เปิดให้ทำ',
+    minutes: '{{count}} นาที',
+    points: '{{points}} คะแนน',
+    times: '{{count}} ครั้ง',
+    unlimited: 'ไม่จำกัด',
+    attemptsLeft: 'เหลือ {{count}} ครั้ง',
+    noDeadline: 'ไม่มีกำหนดปิด',
+    // เหตุที่เริ่มทำไม่ได้ (แสดงแทนปุ่มเริ่ม)
+    blockedNotOpen: 'ยังไม่ถึงเวลาเปิด เริ่มทำได้ตั้งแต่ {{date}}',
+    blockedDone: 'คุณทำแบบทดสอบนี้ครบ {{count}} ครั้งแล้ว ระบบนับครั้งที่ได้คะแนนสูงสุด',
+    blockedClosed: 'แบบทดสอบนี้ปิดแล้ว ดูการทำที่ผ่านมาได้อย่างเดียว',
+    blockedCourseClosed: 'รายวิชานี้ปิดแล้ว ดูการทำที่ผ่านมาได้อย่างเดียว',
+    // การทำที่ผ่านมา
+    historyHeading: 'การทำที่ผ่านมา',
+    colNumber: 'ครั้งที่',
+    colSubmitted: 'ส่งเมื่อ',
+    colStatus: 'สถานะ',
+    colScore: 'คะแนน',
+    attemptNumber: 'ครั้งที่ {{number}}',
+    submittedAt: 'ส่งเมื่อ {{date}}',
+    noValue: '—',
+    statusSubmitted: 'ส่งแล้ว',
+    statusAuto: 'ส่งอัตโนมัติเมื่อหมดเวลา',
+    statusInProgress: 'กำลังทำ',
+    counted: 'ครั้งที่นับ',
   },
 
   // ช่องเลือกวันเวลาแบบแยกช่อง ปี พ.ศ. (components/ui/DateTimeField — ขั้น 5.5 ก1 แบบ คต1)

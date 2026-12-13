@@ -36,6 +36,14 @@ export const studentModulesKey = (courseId: number) => ['student-modules', cours
 export const quizzesKey = (courseId: number) => ['quizzes', courseId] as const
 /** แบบทดสอบ 1 ชุด + คำถาม ฉบับผู้สอน (หน้าแบบทดสอบ — ขั้น 5.5 ก1) */
 export const quizKey = (courseId: number, quizId: number) => ['quiz', courseId, quizId] as const
+/**
+ * แบบทดสอบของวิชา ฉบับผู้เรียน (แท็บแบบทดสอบ + ท้ายบทเรียน + เลขในแท็บ — ขั้น 5.6 ก)
+ * แยกจาก quizzesKey เพราะคำตอบคนละรูปแบบ (ที่อยู่เดียวกัน backend สลับตามบทบาท — แบบ studentModulesKey)
+ */
+export const studentQuizzesKey = (courseId: number) => ['student-quizzes', courseId] as const
+/** แบบทดสอบ 1 ชุด + การทำที่ผ่านมา ฉบับผู้เรียน (หน้าก่อนเริ่ม — ขั้น 5.6 ก) */
+export const studentQuizKey = (courseId: number, quizId: number) =>
+  ['student-quiz', courseId, quizId] as const
 
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
 

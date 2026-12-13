@@ -13,8 +13,8 @@
 import type { ComponentProps } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 
-/** ระดับหัวข้อที่ใช้แทน # / ## (ตัวรอง ### ลงไปใช้ระดับถัดไป) */
-type HeadingBase = 3 | 4 | 5
+/** ระดับหัวข้อที่ใช้แทน # / ## (ตัวรอง ### ลงไปใช้ระดับถัดไป) — 2 ใช้ใต้ h1 ของหน้าโดยตรง (ขั้น 5.6 ก หน้าก่อนเริ่มทำ) */
+type HeadingBase = 2 | 3 | 4 | 5
 
 /** หัวข้อหลักใน Markdown (# / ##) */
 function MainHeading({ level, ...props }: ComponentProps<'h3'> & { level: HeadingBase }) {
@@ -24,7 +24,7 @@ function MainHeading({ level, ...props }: ComponentProps<'h3'> & { level: Headin
 
 /** หัวข้อรองใน Markdown (### ลงไป) — ไม่เกิน h6 */
 function SubHeading({ level, ...props }: ComponentProps<'h4'> & { level: HeadingBase }) {
-  const Tag = `h${Math.min(level + 1, 6) as 4 | 5 | 6}` as const
+  const Tag = `h${Math.min(level + 1, 6) as 3 | 4 | 5 | 6}` as const
   return <Tag className="m-0 mt-1 text-base leading-normal font-semibold text-ink" {...props} />
 }
 
@@ -87,13 +87,15 @@ type MarkdownProps = {
   className?: string
   /**
    * ระดับหัวข้อของ # / ## (ค่าเริ่มต้น 3) — ให้ต่ำกว่าหัวข้อของหน้าที่ครอบข้อความนี้อยู่
-   * เช่น หน้าบทเรียน: คำอธิบายหน่วย (ใต้ h3) ใช้ 4, เนื้อหา (ใต้ h4) ใช้ 5 (แก้หลังตรวจขั้น 4.7 ก)
+   * เช่น หน้าบทเรียน: คำอธิบายหน่วย (ใต้ h3) ใช้ 4, เนื้อหา (ใต้ h4) ใช้ 5 (แก้หลังตรวจขั้น 4.7 ก) ;
+   * หน้าก่อนเริ่มทำแบบทดสอบ: คำอธิบายอยู่ใต้ชื่อแบบทดสอบ (h1) ใช้ 2
    */
   headingLevel?: HeadingBase
 }
 
 /** ชุด element ต่อระดับหัวข้อ (สร้างครั้งเดียว) */
 const COMPONENTS_BY_LEVEL: Record<HeadingBase, Components> = {
+  2: { ...COMPONENTS, ...headingComponents(2) },
   3: { ...COMPONENTS, ...headingComponents(3) },
   4: { ...COMPONENTS, ...headingComponents(4) },
   5: { ...COMPONENTS, ...headingComponents(5) },

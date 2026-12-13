@@ -1,18 +1,19 @@
 /**
  * หน้ารายวิชาของผู้เรียน /courses/:courseId (ขั้น 3.7 — ผู้ใช้เลือกแบบ ก ในขั้น 3.1)
- * หน้าตาตาม board "หน้ารายวิชา (ผู้เรียน) — ยังไม่มีเนื้อหา" แถวก้อน 3 ใน design canvas
+ * หน้าตาตาม board "หน้ารายวิชา (ผู้เรียน)" แถวก้อน 3 + "บทเรียน — แบบทดสอบท้ายบท" / "แท็บแบบทดสอบ (ผู้เรียน)" แถวก้อน 5
  *
  *   ‹ รายวิชาของฉัน
- *   ┌ [204111]  Python พื้นฐาน  [ปิดรายวิชาแล้ว]                     ┐  ← ป้ายสถานะเฉพาะวิชาที่ปิด
- *   │           ปีการศึกษา 2569 ภาคเรียนที่ 1   ผู้สอน กมล ศรีวงศ์   │
- *   └─────────────────────────────────────────────────────┘
- *   ┌ เกี่ยวกับรายวิชา  (คำอธิบายแบบ Markdown — ซ่อนถ้าไม่มี)        ┐
- *   บทเรียน · หน่วยการเรียนที่เผยแพร่ (ขั้น 4.7 ก — lesson/LessonModules)
- *   ┌            ✿  ยังไม่มีเนื้อหาในรายวิชานี้                        ┐  ← ยังไม่มีหน่วยที่เผยแพร่
+ *   ┌ หัวรายวิชา + แท็บ บทเรียน │ แบบทดสอบ 4 (StudentCourseHeader — แท็บเพิ่มในขั้น 5.6 ก แบบ ขภ2) ┐
+ *   แท็บบทเรียน   /courses/:courseId
+ *     ┌ เกี่ยวกับรายวิชา  (คำอธิบายแบบ Markdown — ซ่อนถ้าไม่มี)        ┐
+ *     บทเรียน · บทที่เผยแพร่ + แบบทดสอบท้ายบท (lesson/LessonModules)
+ *     ┌            ✿  ยังไม่มีเนื้อหาในรายวิชานี้                        ┐  ← ยังไม่มีบทที่เผยแพร่
+ *   แท็บแบบทดสอบ /courses/:courseId/quizzes (studentQuizzes/StudentQuizzesTab)
  *
  * - backend ตรวจทุกครั้งว่ากำลังเรียนอยู่และวิชาเผยแพร่แล้ว ; ไม่ผ่าน = 404 → "ไม่พบรายวิชา"
  *   (เหมือนไม่มีวิชา — ไม่บอกว่าวิชามีอยู่จริงไหม)
- * - /courses/:courseId/settings เป็นของผู้สอน → ผู้เรียนเปิดแล้วได้ "ไม่พบรายวิชา" เช่นกัน
+ * - แท็บเลือกจากที่อยู่ของหน้าเอง (ไม่ใช้ <Outlet /> — แท็บลูกใน router.tsx เป็นของผู้สอน) ;
+ *   ที่อยู่ย่อยอื่น (/students, /settings ของผู้สอน) → ผู้เรียนเปิดแล้วได้ "ไม่พบรายวิชา"
  */
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -20,22 +21,29 @@ import { Link, useMatch, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { fetchStudentCourse, type StudentCourse } from '../../api/courses'
 import { errorMessage } from '../../api/errors'
-import { Button, Card, CourseBadge, Markdown, StatusBadge } from '../../components/ui'
+import { Button, Card, Markdown } from '../../components/ui'
 import { fetchStudentModules, type StudentModule } from '../../api/content'
+import { fetchStudentQuizzes } from '../../api/studentQuizzes'
 import { CalyxPattern } from '../../components/brand/CalyxPattern'
 import { StateMessage } from './courseBits'
-import { studentCourseKey, studentModulesKey } from './courseCache'
-import { BackIcon, LockIcon } from './icons'
+import { studentCourseKey, studentModulesKey, studentQuizzesKey } from './courseCache'
+import { BackIcon } from './icons'
 import { LessonModules } from './lesson/LessonModules'
 import { FreshLinksContext, useFreshLinks } from './lesson/useFreshLinks'
+import { StudentCourseHeader } from './StudentCourseHeader'
+import { StudentQuizzesTab } from './studentQuizzes/StudentQuizzesTab'
+
+/** แท็บของผู้เรียน: บทเรียน = /courses/:id (แท็บแรก) ; แบบทดสอบ = /courses/:id/quizzes */
+type StudentTab = 'lessons' | 'quizzes'
 
 export default function StudentCoursePage() {
   const { t } = useTranslation()
   const { courseId } = useParams()
   const id = Number(courseId)
-  // ที่อยู่ย่อยของผู้สอน (แท็บตั้งค่า) ไม่มีสำหรับผู้เรียน
-  const onTeacherOnlyPath = useMatch('/courses/:courseId/*')?.params['*'] !== ''
-  const validId = Number.isInteger(id) && id > 0 && !onTeacherOnlyPath
+  // แท็บจากที่อยู่ย่อย — ที่อยู่ของผู้สอน (แท็บผู้เรียน / ตั้งค่า) ไม่มีสำหรับผู้เรียน → ไม่พบ
+  const rest = (useMatch('/courses/:courseId/*')?.params['*'] ?? '').replace(/\/$/, '')
+  const tab: StudentTab | undefined = rest === '' ? 'lessons' : rest === 'quizzes' ? 'quizzes' : undefined
+  const validId = Number.isInteger(id) && id > 0 && tab !== undefined
 
   const { data, error, isPending, refetch } = useQuery({
     queryKey: studentCourseKey(id),
@@ -90,64 +98,36 @@ export default function StudentCoursePage() {
           </StateMessage>
         </Card>
       ) : (
-        <CourseContent course={data} />
+        <CourseContent course={data} tab={tab ?? 'lessons'} />
       )}
     </div>
   )
 }
 
-/** หัวรายวิชา + เกี่ยวกับรายวิชา + บทเรียน */
-function CourseContent({ course }: { course: StudentCourse }) {
+/** หัวรายวิชา + แท็บที่เปิดอยู่ (บทเรียน = เกี่ยวกับรายวิชา + บทเรียน ; แบบทดสอบ = รายการแบบทดสอบ) */
+function CourseContent({ course, tab }: { course: StudentCourse; tab: StudentTab }) {
   const { t } = useTranslation()
-  const state = course.is_closed ? 'closed' : 'published'
-  const teacher = `${course.teacher.first_name} ${course.teacher.last_name}`
   const description = course.description.trim()
 
   return (
     <>
-      {/* หัวรายวิชา: จอใหญ่ = การ์ด ; มือถือ = ไม่มีการ์ดครอบ (เหมือนหน้ารายวิชาของผู้สอน) */}
-      <section className="flex items-center gap-3.5 lg:gap-[22px] lg:rounded-card lg:border lg:border-line lg:bg-surface lg:px-7 lg:py-6">
-        <CourseBadge code={course.code} state={state} size="lg" className="max-lg:hidden" />
-        <CourseBadge code={course.code} state={state} size="md" className="lg:hidden" />
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="m-0 font-display text-2xl leading-[1.3] font-semibold lg:text-[32px]">
-              {course.name}
-            </h1>
-            {course.is_closed && (
-              <StatusBadge tone="mute" icon={<LockIcon />}>
-                {t('courses.closed')}
-              </StatusBadge>
-            )}
-          </div>
-          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-sm text-ink-muted lg:text-[14.5px]">
-            <span>
-              {t('courses.term', {
-                year: course.academic_year,
-                semester: t(`courses.semester${course.semester}`),
-              })}
-            </span>
-            <span>{t('coursePage.teacher', { name: teacher })}</span>
-          </div>
-          {course.is_closed && (
-            <p className="m-0 mt-1.5 text-[13.5px] leading-[1.55] text-ink-muted">
-              {t('studentCourses.closedBody')}
-            </p>
+      <StudentCourseHeader course={course} />
+      {tab === 'quizzes' ? (
+        <StudentQuizzesTab courseId={course.id} />
+      ) : (
+        <>
+          {/* เกี่ยวกับรายวิชา — ผู้สอนไม่ได้เขียนคำอธิบายก็ไม่แสดงส่วนนี้ */}
+          {description && (
+            <section className="rounded-card border border-line bg-surface px-[18px] py-[18px] lg:px-7 lg:py-[22px]">
+              <h2 className="m-0 mb-2 font-display text-lg font-semibold lg:text-[19px]">
+                {t('studentCourses.about')}
+              </h2>
+              <Markdown text={description} className="max-w-[720px] lg:text-[15.5px] lg:leading-[1.75]" />
+            </section>
           )}
-        </div>
-      </section>
-
-      {/* เกี่ยวกับรายวิชา — ผู้สอนไม่ได้เขียนคำอธิบายก็ไม่แสดงส่วนนี้ */}
-      {description && (
-        <section className="rounded-card border border-line bg-surface px-[18px] py-[18px] lg:px-7 lg:py-[22px]">
-          <h2 className="m-0 mb-2 font-display text-lg font-semibold lg:text-[19px]">
-            {t('studentCourses.about')}
-          </h2>
-          <Markdown text={description} className="max-w-[720px] lg:text-[15.5px] lg:leading-[1.75]" />
-        </section>
+          <Lessons courseId={course.id} />
+        </>
       )}
-
-      <Lessons courseId={course.id} />
     </>
   )
 }
@@ -158,12 +138,19 @@ const contentsOf = (modules: StudentModule[]) => modules.flatMap((module) => mod
 /**
  * ส่วนบทเรียน (ขั้น 4.7 ก): หน่วยที่เผยแพร่ + เนื้อหา ; ไม่มีหน่วยเลย = กล่อง "ยังไม่มีเนื้อหา" เดิม
  * ครอบด้วย FreshLinksContext — ปุ่มเปิด / ดาวน์โหลด / ตัวเล่น ขอลิงก์ใหม่ได้เมื่อลิงก์หมดอายุ (ขง1)
+ * + แบบทดสอบท้ายบท (ขั้น 5.6 ก — ขย2): รายการชุดเดียวกับแท็บแบบทดสอบ (แคชเดียวกัน ไม่โหลดซ้ำ) ;
+ *   ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = แสดงบทเรียนไปก่อนโดยไม่มีแบบทดสอบ (บทเรียนไม่ต้องรอ —
+ *   แท็บแบบทดสอบบอกปัญหาและมีปุ่มลองใหม่อยู่แล้ว)
  */
 function Lessons({ courseId }: { courseId: number }) {
   const { t } = useTranslation()
   const { data, error, isPending, refetch, dataUpdatedAt } = useQuery({
     queryKey: studentModulesKey(courseId),
     queryFn: () => fetchStudentModules(courseId),
+  })
+  const { data: quizzes } = useQuery({
+    queryKey: studentQuizzesKey(courseId),
+    queryFn: () => fetchStudentQuizzes(courseId),
   })
   const links = useFreshLinks({ updatedAt: dataUpdatedAt, refetch, contentsOf })
 
@@ -195,7 +182,7 @@ function Lessons({ courseId }: { courseId: number }) {
     )
   }
   if (data.length === 0) {
-    // ยังไม่มีหน่วยที่เผยแพร่ (แบบทดสอบ / งานเติมในก้อน 5–6)
+    // ยังไม่มีบทที่เผยแพร่ — แบบทดสอบที่ไม่อยู่ท้ายบทยังหาได้ที่แท็บแบบทดสอบ
     return (
       <section className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface px-6 py-12 text-center">
         <CalyxPattern size={72} strokeWidth={1.2} className="text-brand opacity-45" />
@@ -208,7 +195,7 @@ function Lessons({ courseId }: { courseId: number }) {
   }
   return (
     <FreshLinksContext value={links}>
-      <LessonModules modules={data} />
+      <LessonModules courseId={courseId} modules={data} quizzes={quizzes ?? []} />
     </FreshLinksContext>
   )
 }
