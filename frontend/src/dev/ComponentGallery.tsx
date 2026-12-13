@@ -81,7 +81,7 @@ function PaginationSample({ summary }: { summary: string }) {
 function DialogSamples() {
   const { t } = useTranslation()
   const titleId = useId()
-  const [open, setOpen] = useState<'dialog' | 'confirm' | null>(null)
+  const [open, setOpen] = useState<'dialog' | 'confirm' | 'bottom' | null>(null)
   const close = () => setOpen(null)
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -90,6 +90,9 @@ function DialogSamples() {
       </Button>
       <Button variant="secondary" onClick={() => setOpen('confirm')}>
         {t('devGallery.openConfirm')}
+      </Button>
+      <Button variant="secondary" onClick={() => setOpen('bottom')}>
+        {t('devGallery.openBottomSheet')}
       </Button>
       {open === 'dialog' && (
         <Dialog labelledBy={titleId} onClose={close} size="sm">
@@ -112,6 +115,18 @@ function DialogSamples() {
             </Button>
             <Button onClick={close}>{t('devGallery.sampleDialogSave')}</Button>
           </DialogFooter>
+        </Dialog>
+      )}
+      {open === 'bottom' && (
+        <Dialog labelledBy={titleId} onClose={close} layout="bottom">
+          <div className="flex items-start justify-between gap-3 px-4 pt-5 pb-6">
+            <h2 id={titleId} className="m-0 font-display text-lg font-semibold">
+              {t('devGallery.sampleBottomSheetTitle')}
+            </h2>
+            <Button variant="secondary" onClick={close}>
+              {t('dialog.close')}
+            </Button>
+          </div>
         </Dialog>
       )}
       {open === 'confirm' && (

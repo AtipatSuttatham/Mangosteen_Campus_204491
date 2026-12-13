@@ -17,7 +17,7 @@ import * as studentQuizzesApi from '../../../api/studentQuizzes'
 import { makeContent } from '../content/testData'
 import StudentCoursePage from '../StudentCoursePage'
 import StudentQuizPage from './StudentQuizPage'
-import { makeAttempt, makeQuizDetail, makeStudentQuiz } from './testData'
+import { makeAttempt, makeFullAttempt, makeQuizDetail, makeStudentQuiz } from './testData'
 
 vi.mock('../../../api/courses', async (importOriginal) => ({
   ...(await importOriginal<typeof coursesApi>()),
@@ -31,11 +31,13 @@ vi.mock('../../../api/studentQuizzes', async (importOriginal) => ({
   ...(await importOriginal<typeof studentQuizzesApi>()),
   fetchStudentQuizzes: vi.fn(),
   fetchStudentQuiz: vi.fn(),
+  startAttempt: vi.fn(),
 }))
 const fetchStudentCourse = vi.mocked(coursesApi.fetchStudentCourse)
 const fetchStudentModules = vi.mocked(contentApi.fetchStudentModules)
 const fetchStudentQuizzes = vi.mocked(studentQuizzesApi.fetchStudentQuizzes)
 const fetchStudentQuiz = vi.mocked(studentQuizzesApi.fetchStudentQuiz)
+const startAttempt = vi.mocked(studentQuizzesApi.startAttempt)
 
 function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -43,6 +45,7 @@ function renderAt(path: string) {
     [
       { path: '/courses/:courseId/*', element: <StudentCoursePage /> },
       { path: '/courses/:courseId/quizzes/:quizId/*', element: <StudentQuizPage /> },
+      { path: '/courses/:courseId/quizzes/:quizId/attempts/:attemptId', element: <p>หน้าทำแบบทดสอบ</p> },
     ],
     { initialEntries: [path] },
   )
@@ -219,9 +222,10 @@ describe('หน้าก่อนเริ่มทำ', () => {
       'href',
       '/courses/5/quizzes',
     )
-    // ยังไม่เคยทำ → ไม่มีส่วนการทำที่ผ่านมา ; เริ่มได้ → ไม่มีข้อความเหตุที่เริ่มไม่ได้ (ปุ่มเริ่มมาในขั้น 5.6 ข)
+    // ยังไม่เคยทำ → ไม่มีส่วนการทำที่ผ่านมา ; เริ่มได้ → ปุ่มเริ่มทำครั้งถัดไป (ขั้น 5.6 ข) + กติกาเวลา
     expect(screen.queryByRole('heading', { name: 'การทำที่ผ่านมา' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /เริ่มทำ/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'เริ่มทำครั้งที่ 3' })).toBeInTheDocument()
+    expect(screen.getByText(/เมื่อกดเริ่ม นาฬิกาจะเดินทันที/)).toBeInTheDocument()
   })
 
   it('ไม่จับเวลา / ไม่จำกัดครั้ง / ไม่มีกำหนดปิด', async () => {
@@ -305,5 +309,47 @@ describe('หน้าก่อนเริ่มทำ', () => {
     renderAt('/courses/5/quizzes/1/questions')
     expect(await screen.findByText('ไม่พบแบบทดสอบ')).toBeInTheDocument()
     expect(fetchStudentQuiz).not.toHaveBeenCalled()
+  })
+})
+
+describe('ปุ่มเริ่มทำ / ทำต่อ (ขั้น 5.6 ข)', () => {
+  it('กดเริ่ม → backend สร้างการทำ → ไปหน้าทำของครั้งนั้น', async () => {
+    fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1))
+    startAttempt.mockResolvedValue({ attempt: makeFullAttempt(41), created: true })
+    const { user, router } = renderAt('/courses/5/quizzes/1')
+    await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 1' }))
+    expect(await screen.findByText('หน้าทำแบบทดสอบ')).toBeInTheDocument()
+    expect(startAttempt).toHaveBeenCalledWith(5, 1)
+    expect(router.state.location.pathname).toBe('/courses/5/quizzes/1/attempts/41')
+  })
+
+  it('เริ่มไม่ได้ (409 — เช่นผู้สอนเพิ่งปิด) → บอกเหตุ + โหลดข้อมูลใหม่', async () => {
+    fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1))
+    startAttempt.mockRejectedValue(new ApiError(409, 'quiz_closed'))
+    const { user } = renderAt('/courses/5/quizzes/1')
+    await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 1' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(fetchStudentQuiz.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('มีการทำค้าง → ปุ่ม "ทำต่อ" เป็นลิงก์ไปหน้าทำของครั้งนั้น (ไม่สร้างครั้งใหม่)', async () => {
+    fetchStudentQuiz.mockResolvedValue(
+      makeQuizDetail(1, { state: 'in_progress', in_progress_attempt: 41, attempt_count: 1 }),
+    )
+    renderAt('/courses/5/quizzes/1')
+    expect(await screen.findByRole('link', { name: 'ทำต่อ' })).toHaveAttribute(
+      'href',
+      '/courses/5/quizzes/1/attempts/41',
+    )
+    expect(screen.queryByRole('button', { name: /เริ่มทำ/ })).not.toBeInTheDocument()
+  })
+
+  it('เริ่มไม่ได้ (ทำครบแล้ว) → ไม่มีปุ่มเริ่ม', async () => {
+    fetchStudentQuiz.mockResolvedValue(
+      makeQuizDetail(1, { state: 'done', attempts_left: 0, attempt_count: 3 }),
+    )
+    renderAt('/courses/5/quizzes/1')
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByRole('button', { name: /เริ่มทำ/ })).not.toBeInTheDocument()
   })
 })

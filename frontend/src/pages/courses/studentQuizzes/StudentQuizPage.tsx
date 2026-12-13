@@ -7,32 +7,40 @@
  *   │     แบบทดสอบท้ายบทที่ 3 (h1)                                            │
  *   │     คำอธิบาย (Markdown)                                                 │
  *   ├ เวลาทำ 20 นาที │ คำถาม 6 ข้อ 10 คะแนน │ ทำได้ 3 ครั้ง เหลือ 1 │ เปิดให้ทำถึง … ┤  ← มือถือ 2 × 2
- *   │ ⓘ เหตุที่เริ่มทำไม่ได้ (ยังไม่เปิด / ทำครบแล้ว / ปิดแล้ว)                      │
+ *   │ ⓘ เมื่อกดเริ่ม นาฬิกาจะเดินทันที…                     [เริ่มทำครั้งที่ 3]   │  ← เริ่มได้ / มีการทำค้าง (ทำต่อ)
+ *   │ ⓘ เหตุที่เริ่มทำไม่ได้ (ยังไม่เปิด / ทำครบแล้ว / ปิดแล้ว)                      │  ← เริ่มไม่ได้
  *   └──────────────────────────────────────────────────────────┘
  *   การทำที่ผ่านมา (AttemptHistory — ซ่อนถ้ายังไม่เคยทำ)
  *
- * - ปุ่ม "เริ่มทำครั้งที่ n" / "ทำต่อ" + ข้อความ "เมื่อกดเริ่ม นาฬิกาจะเดิน…" เพิ่มในขั้น 5.6 ข พร้อมหน้าทำแบบทดสอบ
- *   (กติกา "แสดงเฉพาะสิ่งที่ทำงานได้แล้ว" — ตอนนี้กดแล้วยังไม่มีหน้าไปต่อ)
+ * - ปุ่มเริ่ม / ทำต่อ (ขั้น 5.6 ข): เริ่มใหม่ = ขอ backend สร้างการทำ → ไปหน้าทำ ; มีการทำค้าง = ไปหน้าทำของครั้งนั้นเลย
+ * - กลับมาจากหน้าทำ (ส่ง / หมดเวลา) → แถบเขียวบนสุด (ยังไม่มีหน้าผลจนถึงขั้น 5.7 — คบ1)
  * - ผู้สอน / ผู้ดูแลระบบที่อยู่เดียวกันเห็นหน้าแก้แบบทดสอบ (CourseRoutes.QuizRoute สลับตามบทบาท)
  * - ไม่พบ / ไม่มีสิทธิ์ / ที่อยู่ย่อยของผู้สอน (/questions, /settings) → "ไม่พบแบบทดสอบ" (backend ตอบ 404 เหมือนกัน)
  */
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useMatch, useParams } from 'react-router'
+import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { fetchStudentModules } from '../../../api/content'
 import { fetchStudentCourse } from '../../../api/courses'
 import { errorMessage } from '../../../api/errors'
-import { fetchStudentQuiz, type StudentQuizDetail } from '../../../api/studentQuizzes'
-import { Button, Card, Markdown } from '../../../components/ui'
+import { fetchStudentQuiz, startAttempt, type StudentQuizDetail } from '../../../api/studentQuizzes'
+import { Button, buttonClassName, Card, Markdown } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/datetime'
 import { StateMessage } from '../courseBits'
-import { studentCourseKey, studentModulesKey, studentQuizKey } from '../courseCache'
-import { BackIcon, InfoIcon } from '../icons'
+import {
+  refreshStudentQuiz,
+  studentAttemptKey,
+  studentCourseKey,
+  studentModulesKey,
+  studentQuizKey,
+} from '../courseCache'
+import { BackIcon, CheckIcon, InfoIcon } from '../icons'
 import { formatPoints } from '../quizzes/quizLabels'
 import { AttemptHistory } from './AttemptHistory'
+import type { TakeNotice } from './QuizTakePage'
 import { StudentQuizTile } from './studentQuizIcons'
 import type { QuizIntroFrom } from './StudentQuizRow'
 
@@ -45,7 +53,9 @@ export default function StudentQuizPage() {
   const rest = useMatch('/courses/:courseId/quizzes/:quizId/*')?.params['*'] ?? ''
   const valid =
     [courseId, quizId].every((id) => Number.isInteger(id) && id > 0) && rest.replace(/\/$/, '') === ''
-  const from = (useLocation().state as { from?: QuizIntroFrom } | null)?.from
+  const locationState = useLocation().state as { from?: QuizIntroFrom; notice?: TakeNotice } | null
+  const from = locationState?.from
+  const notice = locationState?.notice
 
   const quizQuery = useQuery({
     queryKey: studentQuizKey(courseId, quizId),
@@ -83,6 +93,8 @@ export default function StudentQuizPage() {
         <span className="truncate">{courseQuery.data?.name ?? t('studentQuizzes.backFallback')}</span>
       </Link>
 
+      {notice && !notFound && <TakeNoticeBar notice={notice} />}
+
       {notFound ? (
         <Card>
           <StateMessage>
@@ -115,6 +127,7 @@ export default function StudentQuizPage() {
       ) : (
         <>
           <QuizIntro
+            courseId={courseId}
             quiz={quiz}
             courseClosed={courseQuery.data?.is_closed ?? false}
             moduleNumber={moduleNumber(quiz, modulesQuery.data)}
@@ -135,10 +148,15 @@ function moduleNumber(quiz: StudentQuizDetail, modules: { id: number }[] | undef
   return index >= 0 ? index + 1 : null
 }
 
-type QuizIntroProps = { quiz: StudentQuizDetail; courseClosed: boolean; moduleNumber: number | null }
+type QuizIntroProps = {
+  courseId: number
+  quiz: StudentQuizDetail
+  courseClosed: boolean
+  moduleNumber: number | null
+}
 
 /** การ์ดหัว: ชื่อ + คำอธิบาย + ข้อมูล 4 ช่อง + เหตุที่เริ่มทำไม่ได้ */
-function QuizIntro({ quiz, courseClosed, moduleNumber }: QuizIntroProps) {
+function QuizIntro({ courseId, quiz, courseClosed, moduleNumber }: QuizIntroProps) {
   const { t } = useTranslation()
   const description = quiz.description.trim()
   const blocked = blockedReason(t, quiz, courseClosed)
@@ -198,6 +216,8 @@ function QuizIntro({ quiz, courseClosed, moduleNumber }: QuizIntroProps) {
         </Fact>
       </dl>
 
+      {!blocked && <StartPanel courseId={courseId} quiz={quiz} />}
+
       {blocked && (
         <div className="px-[18px] pt-4 pb-5 lg:px-8 lg:pt-[22px] lg:pb-[26px]">
           <p className="m-0 flex items-start gap-2.5 rounded-[10px] bg-canvas px-3.5 py-3 text-sm leading-[1.55]">
@@ -209,6 +229,86 @@ function QuizIntro({ quiz, courseClosed, moduleNumber }: QuizIntroProps) {
         </div>
       )}
     </section>
+  )
+}
+
+/**
+ * ปุ่มเริ่มทำ / ทำต่อ + ข้อความบอกกติกาเวลา (board "ก่อนเริ่มทำ") — แสดงเมื่อเริ่มได้ (available) หรือมีการทำค้าง
+ * - เริ่มใหม่: backend สร้างการทำ (ถ้ามีการทำค้างอยู่แล้ว — เช่นเปิด 2 แท็บ — ได้ครั้งเดิมกลับมา) แล้วไปหน้าทำ
+ *   ข้อมูลการทำที่ได้ใส่แคชไว้เลย หน้าทำจึงไม่ต้องโหลดซ้ำ (และนาฬิกาเริ่มจากเวลาที่ได้คำตอบจริง)
+ * - เริ่มไม่ได้ (409 — เช่นผู้สอนเพิ่งปิด) → บอกเหตุในกล่อง + โหลดข้อมูลแบบทดสอบใหม่ (กล่องจะเปลี่ยนเป็นเหตุที่เริ่มไม่ได้)
+ */
+function StartPanel({ courseId, quiz }: { courseId: number; quiz: StudentQuizDetail }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const takePath = (attemptId: number) => `/courses/${courseId}/quizzes/${quiz.id}/attempts/${attemptId}`
+
+  const start = useMutation({
+    mutationFn: () => startAttempt(courseId, quiz.id),
+    onSuccess: async ({ attempt }) => {
+      queryClient.setQueryData(studentAttemptKey(courseId, attempt.id), attempt)
+      await refreshStudentQuiz(queryClient, courseId, quiz.id)
+      void navigate(takePath(attempt.id))
+    },
+    onError: () => void refreshStudentQuiz(queryClient, courseId, quiz.id),
+  })
+
+  const resumeId = quiz.in_progress_attempt
+  const message =
+    resumeId !== null
+      ? t('studentQuizzes.resumeNote')
+      : quiz.time_limit_minutes !== null
+        ? t('studentQuizzes.startNoteTimed')
+        : t('studentQuizzes.startNoteUntimed')
+
+  return (
+    <div className="flex flex-col gap-3 px-[18px] pt-4 pb-5 lg:flex-row lg:items-center lg:gap-6 lg:px-8 lg:pt-[22px] lg:pb-[26px]">
+      <p className="m-0 flex grow items-start gap-2.5 rounded-[10px] bg-canvas px-3.5 py-3 text-sm leading-[1.55]">
+        <span className="mt-0.5 flex text-ink-muted">
+          <InfoIcon />
+        </span>
+        {message}
+      </p>
+      <div className="flex shrink-0 flex-col gap-2">
+        {resumeId !== null ? (
+          <Link to={takePath(resumeId)} className={`${buttonClassName('primary')} lg:min-w-[170px]`}>
+            {t('studentQuizzes.resume')}
+          </Link>
+        ) : (
+          <Button className="lg:min-w-[170px]" onClick={() => start.mutate()} disabled={start.isPending}>
+            {start.isPending
+              ? t('studentQuizzes.starting')
+              : t('studentQuizzes.start', { number: quiz.attempt_count + 1 })}
+          </Button>
+        )}
+      </div>
+      {start.isError && (
+        <p role="alert" className="m-0 text-[14.5px] text-danger lg:basis-full">
+          {errorMessage(start.error instanceof ApiError ? start.error.code : 'unknown')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** แถบบนสุดหลังกลับมาจากหน้าทำ — ส่งเอง / หมดเวลาระบบส่งให้ / เปิดหน้าทำของครั้งที่ส่งไปแล้ว */
+function TakeNoticeBar({ notice }: { notice: TakeNotice }) {
+  const { t } = useTranslation()
+  const text =
+    notice === 'submitted'
+      ? t('studentQuizzes.noticeSubmitted')
+      : notice === 'time_up'
+        ? t('studentQuizzes.noticeTimeUp')
+        : t('errors.quiz_attempt_submitted')
+  return (
+    <p
+      role="status"
+      className="m-0 flex items-center gap-2.5 rounded-card bg-ok-soft px-4 py-3 text-[14.5px] font-semibold text-ok"
+    >
+      <CheckIcon />
+      {text}
+    </p>
   )
 }
 

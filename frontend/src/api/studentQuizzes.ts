@@ -2,13 +2,14 @@
  * ฟังก์ชันเรียก API แบบทดสอบฝั่งผู้เรียน (backend: docs/api.md §12 — ก้อน 5, UC-16)
  *
  * ขั้น 5.6 ก: รายการแบบทดสอบของวิชา (แท็บแบบทดสอบ + ท้ายบทเรียน) / หน้าก่อนเริ่ม (+ การทำที่ผ่านมา)
- * ขั้น 5.6 ข: เริ่มทำ / ดูการทำ / บันทึกคำตอบ / ส่ง (จะเพิ่มในไฟล์นี้)
+ * ขั้น 5.6 ข: เริ่มทำ / ดูการทำ (โจทย์ + คำตอบที่บันทึกแล้ว) / บันทึกคำตอบทีละข้อ / ส่ง
  *
  * ที่อยู่ `GET quizzes/` เป็นที่อยู่เดียวกับผู้สอน — backend ส่งฉบับผู้เรียนให้ตามบทบาท (แบบหน้าบทเรียนก้อน 4)
  * จึงแยกไฟล์จาก api/quizzes.ts (ฉบับผู้สอน) เพราะรูปแบบข้อมูลคนละแบบ — ฉบับนี้**ไม่มีเฉลยเด็ดขาด** (ขถ1)
  * สิทธิ์ตรวจที่ backend: ต้องกำลังเรียนในวิชาที่เผยแพร่แล้ว ; ไม่ผ่าน = 404 เหมือนไม่มีแบบทดสอบ
  */
-import { apiFetch } from './client'
+import { apiFetch, apiFetchWithStatus } from './client'
+import type { QuestionType, QuizMedia } from './quizzes'
 
 /**
  * กลุ่มของแบบทดสอบสำหรับผู้เรียนคนนี้ (backend `state_for()` ใน assessments/attempt_services.py)
@@ -79,4 +80,102 @@ export function fetchStudentQuizzes(courseId: number): Promise<StudentQuiz[]> {
 /** แบบทดสอบ 1 ชุด + การทำที่ผ่านมาของฉัน (หน้าก่อนเริ่ม) — ไม่มีโจทย์ */
 export function fetchStudentQuiz(courseId: number, quizId: number): Promise<StudentQuizDetail> {
   return apiFetch<StudentQuizDetail>(`${quizzesPath(courseId)}${quizId}/`)
+}
+
+// ---------- การทำแบบทดสอบ (ขั้น 5.6 ข) ----------
+
+/** ตัวเลือก 1 ตัวของข้อปรนัย / ถูก-ผิด ฉบับผู้เรียน — ไม่มี is_correct */
+export type AttemptChoice = { id: number; text: string; image_link: string | null; image_alt: string }
+
+/** ฝั่งซ้ายของข้อจับคู่ 1 คู่ (เฉพาะคู่ปกติ — ตัวหลอกไม่มีฝั่งซ้าย) — ไม่มีคำตอบที่ถูก */
+export type AttemptPair = {
+  id: number
+  left_text: string
+  left_image_link: string | null
+  left_image_alt: string
+}
+
+/** คำถาม 1 ข้อในการทำ — เรียงตามลำดับที่สุ่มไว้ตอนเริ่ม (คงที่ตลอดการทำครั้งนั้น — ขธ) */
+export type AttemptQuestion = {
+  id: number
+  question_type: QuestionType
+  /** โจทย์ — Markdown (ขบ1) */
+  text: string
+  /** คะแนน — ทศนิยม 2 ตำแหน่ง ; "0.00" = ข้อไม่คิดคะแนน (คฏ2) */
+  points: string
+  media: QuizMedia[]
+  /** ปรนัย / ถูก-ผิด */
+  choices: AttemptChoice[]
+  /** จับคู่: ฝั่งซ้าย */
+  pairs: AttemptPair[]
+  /** จับคู่: ข้อความฝั่งขวาที่เลือกได้ (ไม่ซ้ำ รวมตัวหลอก สุ่มลำดับเสมอ — ขผ4) */
+  options: string[]
+}
+
+/**
+ * คำตอบ 1 ข้อ (`response` ใน docs/api.md §12.3)
+ * - ปรนัย / ถูก-ผิด `{choice: id ตัวเลือก}` ; จับคู่ `{pairs: {"<id คู่>": "<ข้อความใน options>"}}` (ตอบบางคู่ได้)
+ */
+export type AnswerResponse = { choice?: number; pairs?: Record<string, string> }
+
+/** ผลรายข้อหลังส่ง (หน้าผล — ขั้น 5.7) ; ไม่บอกคำตอบที่ถูก (ขถ1) */
+export type QuestionResult = {
+  result: 'correct' | 'wrong' | 'partial' | 'unanswered'
+  points_awarded: string | null
+  pair_results: Record<string, boolean>
+}
+
+/** การทำ 1 ครั้ง (`attempt` ใน docs/api.md §12.3) */
+export type Attempt = AttemptSummary & {
+  quiz: { id: number; title: string; time_limit_minutes: number | null; show_question_results: boolean }
+  /** เวลาของเซิร์ฟเวอร์ตอนตอบ — หน้าเว็บนับถอยหลังจากผลต่างกับนาฬิกาเครื่อง (นาฬิกาเครื่องผู้เรียนอาจเพี้ยน) */
+  server_now: string
+  total_points: string
+  /** ระหว่างทำ = ทุกข้อ ; ส่งแล้วและผู้สอนปิดสวิตช์ผลรายข้อ = [] */
+  questions: AttemptQuestion[]
+  /** คำตอบที่บันทึกแล้ว {"<id ข้อ>": response} */
+  answers: Record<string, AnswerResponse>
+  results: Record<string, QuestionResult>
+}
+
+const attemptsPath = (courseId: number) => `/courses/${courseId}/attempts/`
+
+/**
+ * เริ่มทำ → การทำครั้งใหม่ (created = true) หรือการทำที่ค้างอยู่ (false — กันเปิด 2 แท็บแล้วได้ 2 ครั้ง)
+ * @throws ApiError 409 quiz_not_open / quiz_closed / quiz_no_attempts_left / quiz_empty
+ */
+export async function startAttempt(
+  courseId: number,
+  quizId: number,
+): Promise<{ attempt: Attempt; created: boolean }> {
+  const { data, status } = await apiFetchWithStatus<Attempt>(`${quizzesPath(courseId)}${quizId}/attempts/`, {
+    method: 'POST',
+  })
+  return { attempt: data, created: status === 201 }
+}
+
+/** การทำ 1 ครั้ง (โจทย์ + คำตอบที่บันทึกแล้ว / ผลหลังส่ง) — เลยเวลาแล้ว backend ปิดให้ก่อนตอบ */
+export function fetchAttempt(courseId: number, attemptId: number): Promise<Attempt> {
+  return apiFetch<Attempt>(`${attemptsPath(courseId)}${attemptId}/`)
+}
+
+/**
+ * บันทึกคำตอบ 1 ข้อ (เขียนทับ) ; null = ลบคำตอบ
+ * @throws ApiError 409 quiz_time_over (หมดเวลา — backend ส่งให้แล้ว) / quiz_attempt_submitted (ส่งไปแล้ว)
+ */
+export function saveAnswer(
+  courseId: number,
+  attemptId: number,
+  questionId: number,
+  response: AnswerResponse | null,
+): Promise<unknown> {
+  return apiFetch(`${attemptsPath(courseId)}${attemptId}/answers/${questionId}/`, {
+    method: 'PUT',
+    body: { response },
+  })
+}
+
+/** ส่งคำตอบ (ตรวจทันที — ขฝ1) ; เลยเวลาแล้ว = ส่งอัตโนมัติ ; ส่งซ้ำ = ผลเดิม */
+export function submitAttempt(courseId: number, attemptId: number): Promise<Attempt> {
+  return apiFetch<Attempt>(`${attemptsPath(courseId)}${attemptId}/submit/`, { method: 'POST' })
 }

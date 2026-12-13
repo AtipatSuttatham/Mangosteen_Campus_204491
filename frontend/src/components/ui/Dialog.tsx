@@ -50,8 +50,11 @@ type DialogProps = {
   describedBy?: string
   /** alertdialog = หน้าต่างยืนยันที่ต้องตอบก่อนทำอย่างอื่น */
   role?: 'dialog' | 'alertdialog'
-  /** sheet = มือถือเต็มจอ / จอใหญ่กลางจอ (ฟอร์ม) ; center = กลางจอทุกขนาด (หน้าต่างยืนยัน) */
-  layout?: 'sheet' | 'center'
+  /**
+   * sheet = มือถือเต็มจอ / จอใหญ่กลางจอ (ฟอร์ม) ; center = กลางจอทุกขนาด (หน้าต่างยืนยัน) ;
+   * bottom = แผ่นเลื่อนขึ้นจากล่างจอ กว้างเต็มจอ มุมบนโค้ง (รายการข้อของหน้าทำแบบทดสอบบนมือถือ — ขั้น 5.6 ข)
+   */
+  layout?: 'sheet' | 'center' | 'bottom'
   size?: DialogSize
   /** ตัวที่ได้โฟกัสเมื่อเปิด — ไม่ส่ง = สิ่งแรกที่กดได้ (ปุ่ม ✕) */
   initialFocusRef?: RefObject<HTMLElement | null>
@@ -105,12 +108,17 @@ export function Dialog({
   }
 
   const isSheet = layout === 'sheet'
+  const isBottom = layout === 'bottom'
 
   return createPortal(
     <div
       className={
         'fixed inset-0 z-50 flex ' +
-        (isSheet ? 'lg:items-center lg:justify-center lg:p-6' : 'items-center justify-center p-4')
+        (isSheet
+          ? 'lg:items-center lg:justify-center lg:p-6'
+          : isBottom
+            ? 'items-end'
+            : 'items-center justify-center p-4')
       }
     >
       {/* พื้นมืดด้านหลัง (ตกแต่งอย่างเดียว — แตะแล้วไม่ปิด) ; มือถือแบบ sheet มองไม่เห็นเพราะหน้าต่างเต็มจอ */}
@@ -130,9 +138,12 @@ export function Dialog({
           'relative flex flex-col overflow-y-auto motion-safe:animate-dialog-in ' +
           (isSheet
             ? // มือถือ: เต็มจอ พื้นม่วงอ่อน ; จอใหญ่: กล่องขาวมุมโค้ง มีเงา สูงไม่เกินจอ
-              'h-full w-full bg-canvas lg:h-auto lg:max-h-full lg:rounded-card lg:bg-surface lg:shadow-dialog '
-            : 'max-h-full max-w-full rounded-card bg-surface shadow-dialog ') +
-          SIZE_CLASSES[size]
+              'h-full w-full bg-canvas lg:h-auto lg:max-h-full lg:rounded-card lg:bg-surface lg:shadow-dialog ' +
+              SIZE_CLASSES[size]
+            : isBottom
+              ? // กว้างเต็มจอ สูงไม่เกิน 85% (ยังเห็นหน้าด้านหลังว่าอยู่หน้าไหน) — ไม่ใช้ size
+                'max-h-[85vh] w-full rounded-t-[20px] bg-surface shadow-dialog'
+              : 'max-h-full max-w-full rounded-card bg-surface shadow-dialog ' + SIZE_CLASSES[size])
         }
       >
         {children}
