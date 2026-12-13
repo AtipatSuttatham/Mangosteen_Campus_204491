@@ -27,7 +27,7 @@
  * หลังส่ง: ยังไม่มีหน้าผล (ขั้น 5.7) → กลับหน้าก่อนเริ่มพร้อมแถบเขียว "ส่งคำตอบแล้ว" (คบ1)
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createRef, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
@@ -40,7 +40,7 @@ import { useLeaveGuard } from '../../../lib/useLeaveGuard'
 import { refreshStudentQuiz, studentAttemptKey, studentCourseKey, studentQuizKey } from '../courseCache'
 import { BackIcon, WarnIcon } from '../icons'
 import { AnsweredProgress, QuestionNav } from './QuestionNav'
-import { ClockIcon } from './studentQuizIcons'
+import { ClockIcon, MenuIcon } from './studentQuizIcons'
 import { SubmitDialog, TimeUpDialog, type SubmitProblem } from './TakeDialogs'
 import { TakeQuestion } from './TakeQuestion'
 import {
@@ -52,6 +52,7 @@ import {
   type ClockLevel,
 } from './takeLabels'
 import { useAnswerSaver, type ClosedCode } from './useAnswerSaver'
+import { useQuestionScroll } from './useQuestionScroll'
 import { useQuizClock } from './useQuizClock'
 
 /**
@@ -191,13 +192,8 @@ function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxA
   )
   const answeredCount = states.filter((state) => state === 'answered').length
 
-  // ---- หัวข้อของแต่ละข้อ (ใช้เลื่อน / โฟกัส / หาข้อที่กำลังดู) ----
-  const headingRefs = useMemo<RefObject<HTMLHeadingElement | null>[]>(
-    () => questions.map(() => createRef<HTMLHeadingElement>()),
-    [questions],
-  )
-  const headerRef = useRef<HTMLElement>(null)
-  const [current, setCurrent] = useState(0)
+  // ---- ข้อที่กำลังดู + เลื่อน / โฟกัสหัวข้อ (ใช้ร่วมกับหน้าผล) ----
+  const { headingRefs, headerRef, current, scrollTo } = useQuestionScroll(questions.length)
 
   // ---- หน้าต่าง ----
   const [submitOpen, setSubmitOpen] = useState(false)
@@ -235,44 +231,11 @@ function TakeScreen({ courseId, introPath, attempt, receivedAt, courseName, maxA
     )
   }, [exit, navigate, introPath, queryClient, courseId, attempt.id])
 
-  // ---- ข้อที่กำลังดู: ข้อสุดท้ายที่หัวข้อเลื่อนขึ้นมาถึงใต้แถบบน ----
-  useEffect(() => {
-    let frame = 0
-    const update = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const line = (headerRef.current?.getBoundingClientRect().bottom ?? 0) + 80
-        const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
-        let index = 0
-        headingRefs.forEach((ref, i) => {
-          const section = ref.current?.closest('section')
-          if (section && section.getBoundingClientRect().top <= line) index = i
-        })
-        setCurrent(atBottom ? headingRefs.length - 1 : index)
-      })
-    }
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    window.addEventListener('resize', update)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', update)
-      window.removeEventListener('resize', update)
-    }
-  }, [headingRefs])
-
-  // ---- ไปที่ข้อ: ปิดหน้าต่างก่อน แล้วค่อยเลื่อน + โฟกัส ----
-  // รอรอบถัดไป (setTimeout 0): หน้าต่างที่ปิดจะคืนโฟกัสให้ปุ่มที่เปิดมันตอนปิด — ถ้าโฟกัสหัวข้อทันที จะถูกดึงกลับไป
+  // ---- ไปที่ข้อ: ปิดหน้าต่างก่อน แล้วค่อยเลื่อน + โฟกัส (scrollTo รอรอบถัดไปให้หน้าต่างปิดเสร็จ) ----
   const jumpTo = (index: number) => {
     setSubmitOpen(false)
     setSheetOpen(false)
-    setCurrent(index)
-    window.setTimeout(() => {
-      const heading = headingRefs[index]?.current
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      heading?.closest('section')?.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
-      heading?.focus({ preventScroll: true })
-    }, 0)
+    scrollTo(index)
   }
 
   // ---- ส่งคำตอบ ----
@@ -584,24 +547,6 @@ function NavSheet({
         </Button>
       </div>
     </Dialog>
-  )
-}
-
-/** ☰ ปุ่มเปิดรายการข้อ */
-function MenuIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M4 7h16M4 12h16M4 17h10" />
-    </svg>
   )
 }
 

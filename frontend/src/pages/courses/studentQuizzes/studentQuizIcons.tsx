@@ -66,3 +66,12 @@ export function StudentQuizTile({
     </span>
   )
 }
+
+/** ☰ ปุ่มเปิดรายการข้อ (แถบบนของหน้าทำ / หน้าผล บนมือถือ) */
+export function MenuIcon() {
+  return (
+    <LineIcon strokeWidth={1.8}>
+      <path d="M4 7h16M4 12h16M4 17h10" />
+    </LineIcon>
+  )
+}
