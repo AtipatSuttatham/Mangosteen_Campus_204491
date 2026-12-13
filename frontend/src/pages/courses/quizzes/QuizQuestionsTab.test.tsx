@@ -1,5 +1,6 @@
 /**
- * test ของแท็บคำถาม /courses/:courseId/quizzes/:quizId/questions (ขั้น 5.5 ก2 ; ไฟล์ประกอบโจทย์ + รูปตัวเลือก ก3)
+ * test ของแท็บคำถาม /courses/:courseId/quizzes/:quizId/questions (ขั้น 5.5 ก2 ; ไฟล์ประกอบโจทย์ + รูปตัวเลือก ก3 ;
+ * จับคู่ ข)
  * แทนที่ฟังก์ชันเรียก API ด้วยตัวปลอม (ไม่เรียก backend จริง) ; ข้อมูลทั้งหมดเป็นข้อมูลสมมติ
  * หมายเหตุ: jsdom ไม่คำนวณ CSS → ส่วนของมือถือ (ช่องเลือกข้อ) และจอใหญ่ (รายการ) อยู่ในหน้าพร้อมกัน
  */
@@ -16,7 +17,7 @@ import * as quizzesApi from '../../../api/quizzes'
 import { makeCourse } from '../testUtils'
 import QuizPage from './QuizPage'
 import QuizQuestionsTab from './QuizQuestionsTab'
-import { makeChoice, makeQuestion, makeQuiz } from './testData'
+import { makeChoice, makePair, makeQuestion, makeQuiz } from './testData'
 
 vi.mock('../../../auth/AuthContext', async (importOriginal) => ({
   ...(await importOriginal<typeof authContext>()),
@@ -317,15 +318,15 @@ describe('ดูอย่างเดียว', () => {
     expect(screen.queryByRole('button', { name: 'บันทึกข้อนี้' })).not.toBeInTheDocument()
   })
 
-  it('ข้อชนิดที่หน้านี้ยังแก้ไม่ได้ (จับคู่) → แสดงโจทย์ + บอกเหตุผล + ลบได้', async () => {
+  it('ข้อชนิดที่หน้านี้ยังแก้ไม่ได้ (เติมคำ — ก้อน 5 ส่วนที่ 2) → แสดงโจทย์ + บอกเหตุผล + ลบได้', async () => {
     api.fetchQuiz.mockResolvedValue(
       makeQuiz(3, {
         question_count: 1,
-        questions: [makeQuestion(40, { question_type: 'matching', text: 'จับคู่ชนิดข้อมูล' })],
+        questions: [makeQuestion(40, { question_type: 'dropdown', text: 'เติมคำ' })],
       }),
     )
     renderTab()
-    expect(await screen.findByText('คำถามชนิดจับคู่ยังแก้ในหน้านี้ไม่ได้')).toBeInTheDocument()
+    expect(await screen.findByText('คำถามชนิดเติมคำยังแก้ในหน้านี้ไม่ได้')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ลบข้อนี้' })).toBeInTheDocument()
   })
 })
@@ -554,5 +555,161 @@ describe('รูปของตัวเลือก (ขั้น 5.5 ก3 — 
 
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
     expect(api.updateQuestion).toHaveBeenCalledWith(5, 31, expect.any(Object), new Map([[0, file]]))
+  })
+})
+
+describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
+  /** ข้อตัวอย่างใน board: 5→int, "5"→str, 10→int + ตัวหลอก float, bool */
+  const MATCH = makeQuestion(50, {
+    question_type: 'matching',
+    text: 'จับคู่ค่ากับชนิดข้อมูลให้ถูกต้อง',
+    points: '3.00',
+    pairs: [
+      makePair(501, { left_text: '5', right_text: 'int', order: 1 }),
+      makePair(502, { left_text: '"5"', right_text: 'str', order: 2 }),
+      makePair(503, { left_text: '10', right_text: 'int', order: 3 }),
+      makePair(504, { left_text: '', right_text: 'float', is_distractor: true, order: 4 }),
+      makePair(505, { left_text: '', right_text: 'bool', is_distractor: true, order: 5 }),
+    ],
+  })
+  beforeEach(() => {
+    api.fetchQuiz.mockResolvedValue(makeQuiz(3, { question_count: 1, questions: [MATCH] }))
+  })
+
+  it('แสดงคู่ / ตัวหลอก / ตัวเลือกที่ผู้เรียนเห็น (คำตอบซ้ำรวมเป็นตัวเดียว) / คะแนนต่อคู่', async () => {
+    renderTab()
+    const form = await editor('ข้อ 1')
+    expect(within(form).getByLabelText('ฝั่งซ้าย คู่ที่ 2')).toHaveValue('"5"')
+    expect(within(form).getByLabelText('ฝั่งขวา คู่ที่ 3')).toHaveValue('int')
+    expect(within(form).getByLabelText('ตัวเลือกหลอกที่ 2')).toHaveValue('bool')
+    expect(within(form).getByText('คู่ที่ถูกต้อง 3 คู่')).toBeInTheDocument()
+    expect(within(form).getByText('เพิ่มได้อีก 7 คู่ (1–10 คู่)')).toBeInTheDocument()
+    const options = within(form).getByRole('region', { name: /ผู้เรียนจะเห็นตัวเลือก 4 แบบ/ })
+    expect(within(options).getByText('ใช้กับ 2 คู่')).toBeInTheDocument()
+    expect(within(options).getByText('คู่ที่ 2')).toBeInTheDocument()
+    expect(within(options).getAllByText('ตัวหลอก')).toHaveLength(2)
+    expect(within(form).getByText(/แบ่งเท่ากันทุกคู่ 3 คู่ = คู่ละ 1 คะแนน/)).toBeInTheDocument()
+  })
+
+  it('แก้คำตอบ + ลบตัวหลอก → ส่งทั้งข้อ (คู่ก่อน ตัวหลอกตามหลัง ; ตัวหลอกที่ลบไม่ได้ส่ง)', async () => {
+    api.updateQuestion.mockResolvedValue(MATCH)
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    await user.clear(within(form).getByLabelText('ฝั่งขวา คู่ที่ 2'))
+    await user.type(within(form).getByLabelText('ฝั่งขวา คู่ที่ 2'), 'string')
+    await user.click(within(form).getByRole('button', { name: 'ลบตัวเลือกหลอกที่ 1' }))
+    // ลบแล้วโฟกัสตัวหลอกที่ขึ้นมาแทน (สิ่งที่โฟกัสอยู่หายไป — กติกาโฟกัส)
+    expect(within(form).getByLabelText('ตัวเลือกหลอกที่ 1')).toHaveFocus()
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(api.updateQuestion).toHaveBeenCalledWith(
+      5,
+      50,
+      {
+        text: MATCH.text,
+        points: '3',
+        pairs: [
+          { id: 501, left_text: '5', right_text: 'int', is_distractor: false },
+          { id: 502, left_text: '"5"', right_text: 'string', is_distractor: false },
+          { id: 503, left_text: '10', right_text: 'int', is_distractor: false },
+          { id: 505, left_text: '', right_text: 'bool', is_distractor: true },
+        ],
+      },
+      new Map(),
+    )
+    expect(await within(form).findByText('บันทึกแล้ว')).toBeInTheDocument()
+  })
+
+  it('ตัวหลอกซ้ำกับคำตอบ → บันทึกไม่ได้ บอกว่าซ้ำกับคู่ไหน (board ข้อความเตือน) ไม่เรียก API', async () => {
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    await user.clear(within(form).getByLabelText('ตัวเลือกหลอกที่ 1'))
+    await user.type(within(form).getByLabelText('ตัวเลือกหลอกที่ 1'), 'int')
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(
+      within(form).getByText(
+        'int เป็นคำตอบของคู่ที่ 1 และ 3 อยู่แล้ว ตัวหลอกต้องเป็นคำที่ไม่ใช่คำตอบของคู่ใด ลบแถวนี้ หรือเปลี่ยนเป็นคำอื่น',
+      ),
+    ).toBeInTheDocument()
+    expect(within(form).getByLabelText('ตัวเลือกหลอกที่ 1')).toHaveAttribute('aria-invalid', 'true')
+    expect(api.updateQuestion).not.toHaveBeenCalled()
+  })
+
+  it('เหลือคู่เดียว → ปุ่มลบคู่กดไม่ได้ (aria-disabled) ; ไม่มีตัวหลอก → กล่องตัวเลือกแดง บอกให้เพิ่ม', async () => {
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    await user.click(within(form).getByRole('button', { name: 'ลบคู่ที่ 3' }))
+    await user.click(within(form).getByRole('button', { name: 'ลบคู่ที่ 2' }))
+    const removeLast = within(form).getByRole('button', { name: 'ลบคู่ที่ 1' })
+    expect(removeLast).toHaveAttribute('aria-disabled', 'true')
+    await user.click(within(form).getByRole('button', { name: 'ลบตัวเลือกหลอกที่ 2' }))
+    await user.click(within(form).getByRole('button', { name: 'ลบตัวเลือกหลอกที่ 1' }))
+    // ไม่มีตัวหลอกเหลือ → โฟกัสปุ่มเพิ่มตัวหลอก
+    expect(within(form).getByRole('button', { name: 'เพิ่มตัวเลือกหลอก' })).toHaveFocus()
+
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(within(form).getByText(/ต้องมีอย่างน้อย 2 แบบ/)).toBeInTheDocument()
+    expect(api.updateQuestion).not.toHaveBeenCalled()
+  })
+
+  it('เพิ่มคำถามแบบจับคู่ → ฟอร์มข้อใหม่ 3 คู่ว่าง → บันทึก = สร้างพร้อมชนิด matching', async () => {
+    api.fetchQuiz.mockResolvedValue(QUIZ)
+    api.createQuestion.mockResolvedValue({ ...MATCH, id: 60, order: 3 })
+    const { user } = renderTab()
+    await editor('ข้อ 1')
+    await user.click(screen.getAllByRole('button', { name: 'เพิ่มคำถามแบบจับคู่' })[0]!)
+    const form = await editor('ข้อใหม่')
+    expect(within(form).getByText('คู่ที่ถูกต้อง 3 คู่')).toBeInTheDocument()
+    await user.type(within(form).getByLabelText('โจทย์'), 'จับคู่')
+    for (const [number, left, right] of [
+      [1, 'a', 'x'],
+      [2, 'b', 'y'],
+      [3, 'c', 'z'],
+    ] as const) {
+      await user.type(within(form).getByLabelText(`ฝั่งซ้าย คู่ที่ ${number}`), left)
+      await user.type(within(form).getByLabelText(`ฝั่งขวา คู่ที่ ${number}`), right)
+    }
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(api.createQuestion).toHaveBeenCalledWith(
+      5,
+      3,
+      expect.objectContaining({ question_type: 'matching', text: 'จับคู่' }),
+      new Map(),
+    )
+  })
+
+  it('ใส่รูปฝั่งซ้าย → รอส่งพร้อมข้อ ; มีแต่รูปต้องกรอกคำอธิบาย ; บันทึกส่งรูปตามลำดับคู่', async () => {
+    api.updateQuestion.mockResolvedValue(MATCH)
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    await user.click(within(form).getByRole('button', { name: 'ใส่รูปให้ฝั่งซ้าย คู่ที่ 2' }))
+    const file = new File(['png'], 'flow.png', { type: 'image/png' })
+    await user.upload(
+      document.querySelector<HTMLInputElement>('input[type=file]:not([accept*=".mp4"])')!,
+      file,
+    )
+    expect(within(form).getByText('รอบันทึกพร้อมข้อนี้')).toBeInTheDocument()
+    await user.clear(within(form).getByLabelText('ฝั่งซ้าย คู่ที่ 2'))
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+    expect(api.updateQuestion).not.toHaveBeenCalled()
+
+    await user.type(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2'), 'ผังงาน')
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(api.updateQuestion).toHaveBeenCalledWith(5, 50, expect.any(Object), new Map([[1, file]]))
+  })
+
+  it('backend ตอบตัวหลอกซ้ำคำตอบ (pairs.3.right_text) → ข้อความที่ตัวหลอกที่ 1', async () => {
+    api.updateQuestion.mockRejectedValue(
+      new ApiError(400, 'validation_error', { 'pairs.3.right_text': ['distractor_matches_answer'] }),
+    )
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    await user.type(within(form).getByLabelText('ตัวเลือกหลอกที่ 2'), 's')
+    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
+    expect(await within(form).findByText('ตัวหลอกซ้ำกับคำตอบของคู่อื่น')).toBeInTheDocument()
+    expect(within(form).getByLabelText('ตัวเลือกหลอกที่ 1')).toHaveAttribute('aria-invalid', 'true')
   })
 })

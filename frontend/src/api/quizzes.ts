@@ -62,7 +62,7 @@ export type QuizChoice = {
   order: number
 }
 
-/** คู่ 1 คู่ของข้อจับคู่ (ตัวแก้ทำในขั้น 5.5 ข — ตอนนี้ใช้แค่แสดง / ไม่ทำให้ข้อมูลหาย) */
+/** คู่ 1 คู่ของข้อจับคู่ — `is_distractor` = ตัวเลือกหลอก (ฝั่งขวาที่ไม่มีคู่ ฝั่งซ้ายว่าง) */
 export type QuizPair = {
   id: number
   left_text: string
@@ -182,33 +182,49 @@ export type ChoiceInput = {
   remove_image?: boolean
 }
 
+/**
+ * คู่ / ตัวหลอกของข้อจับคู่ที่ส่งตอนบันทึก (ขั้น 5.5 ข) — กติกา id / ลบแถวเดิมเหมือน ChoiceInput ;
+ * รูปฝั่งซ้ายใหม่ส่งเป็นไฟล์ pair_image_<ลำดับแถว> ; ตัวหลอก = is_distractor: true (ไม่มีฝั่งซ้าย / รูป)
+ */
+export type PairInput = {
+  id?: number
+  left_text: string
+  left_image_alt?: string
+  right_text: string
+  is_distractor: boolean
+  remove_image?: boolean
+}
+
 /** ข้อมูลข้อที่ส่งตอนเพิ่ม / บันทึก (แก้ไม่ต้องส่ง question_type — ชนิดเปลี่ยนไม่ได้) */
 export type QuestionInput =
   | { question_type?: 'mcq'; text: string; points: string; choices: ChoiceInput[] }
   | { question_type?: 'true_false'; text: string; points: string; answer: boolean }
+  | { question_type?: 'matching'; text: string; points: string; pairs: PairInput[] }
 
 /**
- * รูปใหม่ของตัวเลือก {ลำดับแถว (นับจาก 0): ไฟล์} — ส่งพร้อมการบันทึกข้อ (คธ1: ไม่ส่งทันทีที่เลือก
+ * รูปใหม่ของตัวเลือก / ฝั่งซ้ายของคู่ {ลำดับแถว (นับจาก 0): ไฟล์} — ส่งพร้อมการบันทึกข้อ (คธ1: ไม่ส่งทันทีที่เลือก
  * เพราะตัวเลือกที่มีแต่รูปต้องได้รูปในคำขอเดียวกับการบันทึก — ตารางบังคับ "ข้อความหรือรูป")
  */
 export type QuestionImages = Map<number, File>
 
 /**
  * ข้อมูลข้อ → body ของคำขอ: ไม่มีรูปใหม่ = JSON ตามเดิม ;
- * มีรูป = multipart (ช่อง data = JSON เป็นข้อความ + ไฟล์ choice_image_N — docs/api.md §11.5)
+ * มีรูป = multipart (ช่อง data = JSON เป็นข้อความ + ไฟล์ — docs/api.md §11.5) ;
+ * ชื่อช่องไฟล์ตามชนิดข้อ: ปรนัย choice_image_N / จับคู่ pair_image_N (N = ลำดับแถวใน choices / pairs)
  */
 function questionBody(data: QuestionInput, images?: QuestionImages): QuestionInput | FormData {
   if (!images || images.size === 0) return data
   const form = new FormData()
   form.append('data', JSON.stringify(data))
-  for (const [index, file] of images) form.append(`choice_image_${index}`, file)
+  const prefix = 'pairs' in data ? 'pair_image_' : 'choice_image_'
+  for (const [index, file] of images) form.append(`${prefix}${index}`, file)
   return form
 }
 
 /**
  * เพิ่มคำถามต่อท้ายแบบทดสอบ
- * @throws ApiError validation_error (text / points / choices / choices.N.text / answer) / quiz_locked /
- *   quiz_read_only / course_closed
+ * @throws ApiError validation_error (text / points / choices / choices.N.text / answer / pairs / pairs.N.*) /
+ *   quiz_locked / quiz_read_only / course_closed
  */
 export function createQuestion(
   courseId: number,
