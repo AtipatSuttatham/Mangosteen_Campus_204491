@@ -39,7 +39,9 @@ export function AttemptPicker({ attempts, selectedId, countedId, totalPoints, se
 
   return (
     <nav aria-label={t('quizResults.attemptsNav')}>
-      <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 lg:flex lg:flex-wrap lg:gap-2.5">
+      {/* มือถือ: การ์ดกว้างอย่างน้อย 100px — จอ 390px ได้ 3 ใบต่อแถวตาม board ; จอ 320px เหลือ 2 ใบ
+          (3 ใบที่ 320px แคบจนป้าย "ครั้งที่นับ" / "หมดเวลา" ล้นออกนอกการ์ด — พบตอนทดสอบใน Chrome) */}
+      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2 p-0 lg:flex lg:flex-wrap lg:gap-2.5">
         {attempts.map((attempt) => {
           const title = (
             <b className="text-sm font-semibold lg:text-[14.5px]">

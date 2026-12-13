@@ -230,7 +230,10 @@ function AttemptDetail({ attempt }: { attempt: TeacherAttempt }) {
         {attempt.submitted_at && (
           <p className="m-0 text-sm text-ink-muted">
             {t('quizResults.submittedAt', { date: formatDateTime(attempt.submitted_at) })}{' '}
-            {spent < 1 ? t('quizResults.spentQuick') : t('quizResults.spent', { minutes: spent })}
+            {/* ไม่ตัดกลางวลี "ใช้เวลาไม่ถึง 1 นาที" บนจอแคบ — ขึ้นบรรทัดใหม่ทั้งวลีแทน */}
+            <span className="whitespace-nowrap">
+              {spent < 1 ? t('quizResults.spentQuick') : t('quizResults.spent', { minutes: spent })}
+            </span>
           </p>
         )}
         <p className="m-0 text-sm text-ink-muted lg:ml-auto">{t('result.countsSummary', counts)}</p>
