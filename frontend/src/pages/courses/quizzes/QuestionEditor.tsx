@@ -150,6 +150,7 @@ export function QuestionEditor({
   const [formError, setFormError] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(initiallySaved)
+  const textRef = useRef<HTMLTextAreaElement>(null)
   const choiceRefs = useRef(new Map<string, HTMLInputElement>())
   const addButtonRef = useRef<HTMLButtonElement>(null)
   /** key ของช่องตัวเลือกที่ต้องโฟกัสหลังเพิ่ม / ลบตัวเลือก (ทำหลังวาดใหม่) */
@@ -160,6 +161,14 @@ export function QuestionEditor({
   useEffect(() => {
     onDirtyChange(dirty && !locked)
   }, [dirty, locked, onDirtyChange])
+
+  // ข้อใหม่: โฟกัสช่องโจทย์ทันที — ปุ่มเพิ่มที่เพิ่งกดอาจหายไป (หน้าว่าง → ตัวแก้) ทำให้โฟกัสตกไปที่ body
+  // และสิ่งถัดไปที่ผู้สอนทำคือพิมพ์โจทย์อยู่แล้ว (พบตอนทดสอบใน Chrome ขั้น 5.5 ก2)
+  useEffect(() => {
+    if (question === null && !locked) textRef.current?.focus()
+    // ทำครั้งเดียวตอนเปิดฟอร์ม (ตัวแก้ถูกสร้างใหม่ทุกครั้งที่เปลี่ยนข้อ — key ที่แท็บ)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const target = focusNext.current
@@ -264,6 +273,7 @@ export function QuestionEditor({
           </span>
         </div>
         <textarea
+          ref={textRef}
           id={ids.text}
           rows={kind === 'mcq' ? 7 : 3}
           maxLength={QUESTION_TEXT_MAX}

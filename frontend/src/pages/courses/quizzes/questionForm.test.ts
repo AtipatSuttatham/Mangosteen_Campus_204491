@@ -178,7 +178,12 @@ describe('errorsFromServer', () => {
 })
 
 describe('questionPreview', () => {
-  it('ตัดบล็อกโค้ดและเครื่องหมาย Markdown ให้เหลือบรรทัดเดียว', () => {
+  it('ตัดบล็อกโค้ด / หัวข้อ / ตัวหนา ให้เหลือบรรทัดเดียว', () => {
     expect(questionPreview('## ข้อใด\n```python\nprint(1)\n```\nคือ **ผลลัพธ์**')).toBe('ข้อใด คือ ผลลัพธ์')
+  })
+
+  it('โค้ดบรรทัดเดียวคงเครื่องหมายไว้ครบ (บั๊กที่พบใน Chrome: `2 ** 3` เหลือ "2 3")', () => {
+    expect(questionPreview('ข้อใดคือผลลัพธ์ของ `print(2 ** 3)`')).toBe('ข้อใดคือผลลัพธ์ของ print(2 ** 3)')
+    expect(questionPreview('ตัวแปร `my_var` กับ _เน้น_')).toBe('ตัวแปร my_var กับ เน้น')
   })
 })

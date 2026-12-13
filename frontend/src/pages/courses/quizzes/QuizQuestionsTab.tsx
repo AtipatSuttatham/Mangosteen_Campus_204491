@@ -18,7 +18,7 @@
  *   และแท็บแบบทดสอบของวิชาตรงกับระบบ
  */
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { deleteQuestion, moveQuestion, type QuizDetail, type QuizQuestion } from '../../../api/quizzes'
 import { Button, ConfirmDialog, Markdown, Select } from '../../../components/ui'
@@ -42,6 +42,13 @@ export default function QuizQuestionsTab() {
   const { course, quiz, readOnly } = useQuizPage()
   const queryClient = useQueryClient()
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const mobileSelectRef = useRef<HTMLSelectElement>(null)
+  /**
+   * ขอย้ายโฟกัสไปหัวรายการหลังหน้าจอวาดใหม่เสร็จ (ลบข้อ / ทิ้งข้อใหม่ — ปุ่มที่โฟกัสอยู่หายไป)
+   * ต้องรอใน useEffect ไม่สั่งทันที: หน้าต่างยืนยันลบปิดตัวในรอบวาดถัดไปแล้วคืนโฟกัสให้ปุ่ม "ลบข้อนี้"
+   * ที่ถูกถอดไปแล้ว → โฟกัสตกไปที่ body (พบตอนทดสอบใน Chrome ขั้น 5.5 ก2)
+   */
+  const focusListNext = useRef(false)
   const mobileSelectId = useId()
   const addPanelId = useId()
 
@@ -77,6 +84,16 @@ export default function QuizQuestionsTab() {
     current?.kind === 'question' ? questions.findIndex((question) => question.id === current.id) : -1
   const currentQuestion = questions[currentIndex] ?? null
   const newType = current?.kind === 'new' ? current.type : null
+
+  // effect ของหน้านี้ทำงานหลังหน้าต่างที่ถูกถอดคืนโฟกัสเสร็จแล้ว (React ล้างของเก่าก่อนเริ่ม effect ใหม่)
+  useEffect(() => {
+    if (!focusListNext.current) return
+    focusListNext.current = false
+    // มือถือซ่อนรายการ (display: none โฟกัสไม่ได้) → ช่องเลือกข้อแทน
+    const heading = headingRef.current
+    if (heading && heading.offsetParent !== null) heading.focus()
+    else mobileSelectRef.current?.focus()
+  })
 
   const handleDirtyChange = useCallback((value: boolean) => setDirty(value), [])
 
@@ -125,7 +142,7 @@ export default function QuizQuestionsTab() {
   function discardNew() {
     setDirty(false)
     setSelection(lastQuestion ? { kind: 'question', id: lastQuestion.id } : null)
-    headingRef.current?.focus()
+    focusListNext.current = true
   }
 
   async function runDelete(question: QuizQuestion) {
@@ -144,7 +161,7 @@ export default function QuizQuestionsTab() {
       setDirty(false)
       setSelection(next ? { kind: 'question', id: next.id } : null)
       setNotice({ tone: 'ok', text: t('quizzes.questionDeleted', { number: index + 1 }) })
-      headingRef.current?.focus()
+      focusListNext.current = true
     } catch (caught) {
       // ลบไม่สำเร็จ: หน้าต่างยืนยันยังเปิดอยู่ + ข้อความแดงในหน้าต่าง (ผลขึ้นในส่วนที่กด)
       setDeleteError(apiMessage(caught))
@@ -200,7 +217,7 @@ export default function QuizQuestionsTab() {
             >
               {t('quizzes.noQuestionsTitle')}
             </h2>
-            <p className="m-0 mt-1 max-w-[46ch] text-[15px] leading-[1.6] text-ink-muted">
+            <p className="m-0 mt-1 max-w-[46ch] text-[15px] leading-[1.6] text-balance text-ink-muted">
               {locked ? t('quizzes.noQuestionsReadOnly') : t('quizzes.noQuestionsBody')}
             </p>
           </div>
@@ -265,6 +282,7 @@ export default function QuizQuestionsTab() {
             {t('quizzes.selectQuestionLabel')}
           </label>
           <Select
+            ref={mobileSelectRef}
             id={mobileSelectId}
             className="min-w-0 grow"
             value={selectedKey === null ? '' : String(selectedKey)}

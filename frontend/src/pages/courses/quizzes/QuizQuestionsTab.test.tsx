@@ -261,6 +261,9 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
     expect(api.deleteQuestion).toHaveBeenCalledWith(5, 31)
     expect(await screen.findByText('ลบข้อ 1 แล้ว')).toBeInTheDocument()
     expect(within(await editor('ข้อ 1')).getByLabelText('โจทย์')).toHaveValue(TF.text)
+    // ปุ่ม "ลบข้อนี้" หายไป → โฟกัสต้องไปที่หัวรายการ (มือถือ = ช่องเลือกข้อ) ไม่ตกไปที่ body
+    // (บั๊กที่พบใน Chrome: หน้าต่างยืนยันคืนโฟกัสให้ปุ่มที่ถูกถอดแล้ว) — jsdom ไม่คำนวณ layout จึงเข้าทางมือถือ
+    expect(screen.getByLabelText('เลือกข้อที่จะแก้')).toHaveFocus()
   })
 
   it('ยังไม่มีคำถาม → หน้าว่างพร้อมปุ่มเลือกชนิด ; กดปรนัย → ฟอร์มข้อใหม่ 4 ตัวเลือก', async () => {
@@ -271,6 +274,8 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
     await user.click(screen.getByRole('button', { name: 'เพิ่มคำถามแบบปรนัย' }))
     const form = await editor('ข้อใหม่')
     expect(within(form).getByText('ตัวเลือก 4 ข้อ')).toBeInTheDocument()
+    // ปุ่มที่กดหายไปแล้ว → โฟกัสช่องโจทย์ (ไม่ตกไปที่ body)
+    expect(within(form).getByLabelText('โจทย์')).toHaveFocus()
     expect(within(form).getByRole('button', { name: 'ทิ้งข้อนี้' })).toBeInTheDocument()
   })
 })

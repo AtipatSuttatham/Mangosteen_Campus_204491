@@ -35,11 +35,22 @@ export function isEditableType(type: QuizQuestion['question_type']): type is Edi
 /** ชนิดที่ปุ่ม "เพิ่มคำถาม" มีให้เลือก เรียงตาม board */
 export const ADDABLE_TYPES: EditableType[] = ['mcq', 'true_false']
 
-/** โจทย์แบบบรรทัดเดียวสำหรับรายการข้อ: ตัดบล็อกโค้ด + เครื่องหมาย Markdown ที่พบบ่อย (#, *, `, >, _) ให้อ่านง่าย */
+/**
+ * โจทย์แบบบรรทัดเดียวสำหรับรายการข้อ: ตัดบล็อกโค้ด ``` + เครื่องหมาย Markdown ที่พบบ่อย ให้อ่านง่าย
+ * ข้อความในโค้ดบรรทัดเดียว (`…`) คงไว้ตามเดิม — โจทย์โปรแกรมมีเครื่องหมาย เช่น `2 ** 3` ที่ต้องเห็นครบ
+ * (เดิมตัด * ทั้งหมด → รายการแสดง "print(2 3)" — พบตอนทดสอบใน Chrome ขั้น 5.5 ก2)
+ */
 export function questionPreview(text: string): string {
   return text
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/[#*`>_]/g, '')
+    .split(/(`[^`\n]*`)/)
+    .map((part, index) =>
+      // ส่วนเลขคี่ = โค้ดบรรทัดเดียว (ตัวคั่นจาก split) → เอาแค่ backtick ออก
+      index % 2 === 1
+        ? part.slice(1, -1)
+        : part.replace(/^\s{0,3}(#{1,6}|>)\s*/gm, '').replace(/(\*\*|__|\*|_)(\S(?:.*?\S)?)\1/g, '$2'),
+    )
+    .join('')
     .replace(/\s+/g, ' ')
     .trim()
 }
