@@ -156,6 +156,7 @@ raise ApiError("quiz_time_over", status_code=409)
 | `quiz_empty` | 409 | ผู้เรียน: แบบทดสอบไม่มีคำถาม (ผู้สอนลบจนหมดหลังเผยแพร่) (§12.2) | 5 |
 | `quiz_time_over` | 409 | ผู้เรียน: บันทึกคำตอบหลังหมดเวลา — การทำถูกปิดเป็น `auto_submitted` แล้ว (§12.3) | 5 |
 | `quiz_attempt_submitted` | 409 | ผู้เรียน: บันทึกคำตอบในการทำที่ส่งเองไปแล้ว (§12.3) | 5 |
+| `attempt_in_progress` | 409 | ผู้สอน: เปิดดูการทำที่ผู้เรียนยังทำอยู่ — ดูได้หลังส่งเท่านั้น (§11.7 — คฟ1) | 5 |
 
 > token ใช้ไม่ได้ทุกแบบ (หมดอายุ / ลายเซ็นผิด / ถูกยกเลิก / บัญชีถูกระงับระหว่างใช้งาน / ออกก่อนเปลี่ยนรหัสผ่าน) ตอบ `authentication_failed` (401) รหัสเดียว — รหัสย่อยของ Simple JWT (`token_not_valid`, `user_inactive` ฯลฯ) ถูกรวมใน `api_exception_handler`
 
@@ -559,6 +560,26 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - ลิงก์ YouTube เก็บเป็นลิงก์มาตรฐาน `https://www.youtube.com/watch?v=<รหัส>` (แบบเนื้อหา §10) ; เปลี่ยนไฟล์ / ลิงก์ = ลบแล้วเพิ่มใหม่
 - `media` = `{id, media_type, order, file_link, file_name, file_size, mime_type, external_url, youtube_id, alt_text}`
 - ทุกที่อยู่ใน §11.4–11.6: ผู้ดูแลระบบ 403 `quiz_read_only` ; มีผู้เรียนทำแล้ว 409 `quiz_locked`
+
+### 11.7 ผลการทำ (ขั้น 5.7 ข — UC-11)
+
+แท็บ "ผลการทำ" + หน้า "ดู" ของผู้สอน — **ดูอย่างเดียว** ; สิทธิ์ = ดูแบบทดสอบ (ผู้สอนเจ้าของ + ผู้ดูแลระบบ ; วิชาที่ปิดแล้วดูได้) ; ผู้สอนวิชาอื่น / ผู้เรียน = 404
+โค้ด: `assessments/result_views.py` → `result_services.py` ; ตัวแปลงข้อมูล `result_serializers.py` ; การตัดสินใจ: `docs/decisions/block-5.md` (คผ2 / คฝ1 / คพ1 / คฟ1 / คบ1 ขั้น 5.7 ข)
+
+| ที่อยู่ | ส่ง | ได้ | error |
+|---|---|---|---|
+| `GET quizzes/{quiz_id}/results/?filter=&search=&page=` | `filter` = `all` (ค่าเริ่มต้น) / `not_started` ; `search` ชื่อ / นามสกุล / รหัสนักศึกษา ≤ 100 ตัว | 200 แบ่งหน้าละ 20 `{count, next, previous, results: [result_row], summary, total_points, server_now}` | 400 `filter` / `search` ผิด / 404 (รวมหน้าที่ไม่มี) |
+| `GET quizzes/{quiz_id}/results/{student_id}/` | – | 200 `{student, total_points, best_score, attempts: [attempt_summary] (ครั้งล่าสุดก่อน), server_now}` | 404 (ไม่ใช่ผู้เรียนของวิชา / ยังไม่เคยทำ) |
+| `GET attempts/{attempt_id}/` | – | **ที่อยู่เดียวกับผู้เรียน** (§12.2) — ผู้สอน / ผู้ดูแลระบบได้ `teacher_attempt` | 404 / 409 `attempt_in_progress` |
+
+- **รายชื่อ = ผู้เรียนที่กำลังเรียนอยู่เท่านั้น** (ถูกถอนแล้วไม่แสดง) เรียงตามรหัสนักศึกษา ; ก่อนนับ ปิดการทำที่หมดเวลาของแบบทดสอบนี้ก่อน (lazy — §12.1)
+- `result_row` = `{student: {id, first_name, last_name, student_or_staff_id}, status, attempt_count, best_score, in_progress_due_at}` — ไม่มีอีเมล
+  - `status`: `in_progress` (มีครั้งที่กำลังทำ — มาก่อนเสมอ) / `submitted` (ส่งแล้วอย่างน้อย 1 ครั้ง — หน้าจอแสดง "ส่งแล้ว" คบ1) / `not_started`
+  - `best_score` = คะแนนสูงสุดของครั้งที่ตรวจแล้ว (คะแนนที่นับ) ; ยังไม่มี = `null` ; `in_progress_due_at` = กำหนดส่งของครั้งที่กำลังทำ (หน้าเว็บคิด "เหลือ x นาที" เทียบกับ `server_now`)
+- `summary` = `{enrolled, done, in_progress, not_started, average_score}` — **ไม่ขึ้นกับตัวกรอง / คำค้น** ; `done` = คนที่มีคะแนนที่นับแล้ว ; `average_score` = ค่าเฉลี่ยของคะแนนที่นับ (เฉพาะคนที่มี) ทศนิยม 2 ตำแหน่ง หรือ `null` ; ไม่มีตัวเลข "รอตรวจ" จนถึงก้อน 5 ส่วนที่ 2 (คฝ1)
+- `teacher_attempt` = `attempt` (§12.3) + `{student, answer_key}` — **มี `questions` เสมอ** แม้แบบทดสอบตั้ง "แสดงเฉพาะคะแนนรวม" (สวิตช์นั้นใช้กับผู้เรียน) ; ก่อนตอบปิดการทำที่หมดเวลาก่อน (ครั้งที่เพิ่งหมดเวลาจึงดูได้ทันที)
+  - `answer_key` = `{"<question_id>": {"choices": [id ตัวเลือกที่ถูก]}}` (ปรนัย / ถูก-ผิด) หรือ `{"pairs": {"<id คู่ปกติ>": "<ฝั่งขวาที่ถูก>"}}` (จับคู่)
+  - ยังกำลังทำ → 409 `attempt_in_progress` (คฟ1: กันผู้สอนเห็นคำตอบครึ่งทาง — ดูได้หลังผู้เรียนส่งหรือหมดเวลา)
 
 ## 12. แบบทดสอบ — ผู้เรียน (ก้อน 5 — UC-16)
 
