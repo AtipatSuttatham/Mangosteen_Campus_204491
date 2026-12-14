@@ -432,6 +432,21 @@ describe('ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 �
     expect(within(form).getByLabelText('โจทย์')).toHaveAttribute('aria-invalid', 'true')
   })
 
+  it('ข้อความเตือนแนบไฟล์หายเองเมื่อกรอกครบ (ขั้น 5.9 ข) — ครบแค่บางช่องยังอยู่', async () => {
+    const { user } = renderTab()
+    await editor('ข้อ 1')
+    await user.click(screen.getByRole('button', { name: 'เพิ่มคำถามแบบถูก/ผิด' }))
+    const form = await editor('ข้อใหม่')
+    await user.click(within(form).getByRole('button', { name: 'อัปโหลดรูปหรือวิดีโอ' }))
+    const warning = 'แก้ช่องที่มีข้อความสีแดงให้ครบก่อน แล้วจึงแนบไฟล์ได้'
+
+    await user.type(within(form).getByLabelText('โจทย์'), 'ข้อความจริง')
+    expect(within(form).getByText(warning)).toBeInTheDocument()
+
+    await user.click(within(form).getByRole('radio', { name: 'ถูก' }))
+    expect(within(form).queryByText(warning)).not.toBeInTheDocument()
+  })
+
   it('ข้อใหม่ที่ครบ → เลือกไฟล์ → ระบบบันทึกข้อให้ก่อน แล้วส่งไฟล์ไปที่ข้อที่เพิ่งสร้าง (คท3)', async () => {
     const created = makeQuestion(33, {
       question_type: 'true_false',

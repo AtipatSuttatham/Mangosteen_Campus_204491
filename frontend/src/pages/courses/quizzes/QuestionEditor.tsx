@@ -431,6 +431,7 @@ export function QuestionEditor({
         locked={locked}
         busy={saving}
         checkBeforeAttach={() => !disabled && checkForm(false)}
+        formReady={!hasErrors(validateQuestion(form))}
         saveBeforeAttach={saveBeforeAttach}
         onMediaChange={onMediaChange}
         onAttached={(name) => {
