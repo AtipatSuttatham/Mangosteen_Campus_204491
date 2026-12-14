@@ -221,7 +221,8 @@ def validate_mcq(
 ) -> None:
     """
     ปรนัย: 2–6 ตัวเลือก (คฎ2), ถูก 1 ตัวพอดี, ตัวเลือกต้องมีข้อความหรือรูป,
-    มีแต่รูปต้องมีคำอธิบายรูป, ข้อความห้ามซ้ำกัน (กันตัวเลือกซ้ำโดยไม่ตั้งใจ)
+    ข้อความห้ามซ้ำกัน (กันตัวเลือกซ้ำโดยไม่ตั้งใจ)
+    คำอธิบายรูป (image_alt) ไม่บังคับ — ว่างแล้วหน้าเว็บใช้ "รูปที่ N" แทน (คฮ2 — ขั้น 5.9 ค)
     """
     errors: dict[str, str] = {}
     check_row_ids("choices", rows, existing, errors)
@@ -235,8 +236,6 @@ def validate_mcq(
         image = has_image(row, index, existing, images, "image_url")
         if not row["text"] and not image:
             errors[f"choices.{index}.text"] = "choice_text_or_image_required"
-        elif image and not row["text"] and not row["image_alt"]:
-            errors[f"choices.{index}.image_alt"] = "image_alt_required"
         key = same_text(row["text"])
         if key and key in seen:
             errors[f"choices.{index}.text"] = "choice_duplicate"
@@ -271,10 +270,9 @@ def validate_matching(
                 errors[f"pairs.{index}.right_text"] = "distractor_matches_answer"
             continue
         image = has_image(row, index, existing, images, "left_image_url")
+        # ฝั่งซ้ายมีแต่รูปได้โดยไม่ต้องมีคำอธิบายรูป (คฮ2 — แบบเดียวกับตัวเลือกปรนัย)
         if not row["left_text"] and not image:
             errors[f"pairs.{index}.left_text"] = "pair_left_required"
-        elif image and not row["left_text"] and not row["left_image_alt"]:
-            errors[f"pairs.{index}.left_image_alt"] = "image_alt_required"
     if errors:
         raise field_errors(errors)
 

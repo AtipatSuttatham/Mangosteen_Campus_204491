@@ -145,14 +145,12 @@ def test_choice_needs_text_or_image(question: Question, media_in_tmp: Path) -> N
     assert not violates(model=Choice, question=question, text="7")
 
 
-def test_image_only_choice_needs_alt(question: Question, media_in_tmp: Path) -> None:
-    """ตัวเลือกที่มีแต่รูปต้องมีคำอธิบายรูป (ขร3 — ให้โปรแกรมอ่านหน้าจออ่านได้)"""
+def test_image_only_choice_without_alt_is_allowed(question: Question, media_in_tmp: Path) -> None:
+    """ตัวเลือกที่มีแต่รูปไม่ต้องมีคำอธิบายรูป (คฮ2 ขั้น 5.9 ค — เดิมฐานข้อมูลบังคับ ตั้งแต่ ขร3)"""
     choice = Choice(question=question, text="")
     choice.image_url.save("flow.png", ContentFile(PNG), save=False)
-    with pytest.raises(IntegrityError), transaction.atomic():
-        choice.save()
-    choice.image_alt = "ผังงานที่ตรวจเงื่อนไขก่อน"
     choice.save()
+    assert choice.image_alt == ""
 
 
 def test_choice_blank_no_starts_at_one(question: Question) -> None:

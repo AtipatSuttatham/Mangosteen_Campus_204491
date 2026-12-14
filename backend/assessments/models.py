@@ -253,7 +253,8 @@ class Choice(TimeStampedModel):
     image_url = models.FileField(
         "image_url", upload_to=quiz_upload_path, max_length=255, blank=True
     )
-    # คำอธิบายรูป — บังคับเมื่อมีรูปแต่ไม่มีข้อความ (ให้โปรแกรมอ่านหน้าจออ่านได้ว่าตัวเลือกคืออะไร)
+    # คำอธิบายรูป (ไม่บังคับ — คฮ2 ขั้น 5.9 ค) ให้โปรแกรมอ่านหน้าจอ / ตอนรูปโหลดไม่ขึ้น บอกได้ว่ารูปคืออะไร ;
+    # ว่าง → หน้าเว็บใช้ "รูปที่ N" แทน (เดิมบังคับเมื่อมีแต่รูป — ผู้ใช้เลือกเลิกบังคับ ไม่ให้ผู้สอนต้องพิมพ์เพิ่ม)
     image_alt = models.CharField("image_alt", max_length=300, blank=True)
     # เป็นคำตอบที่ถูกไหม — ห้ามส่งให้ผู้เรียน (ขถ1)
     is_correct = models.BooleanField("is_correct", default=False)
@@ -269,11 +270,6 @@ class Choice(TimeStampedModel):
             models.CheckConstraint(
                 condition=Q(text__gt="") | Q(image_url__gt=""),
                 name="assessments_choice_text_or_image",
-            ),
-            # มีรูปแต่ไม่มีข้อความ → ต้องมีคำอธิบายรูป
-            models.CheckConstraint(
-                condition=Q(image_url="") | Q(text__gt="") | Q(image_alt__gt=""),
-                name="assessments_choice_image_only_needs_alt",
             ),
             # เลขช่องว่างเริ่มที่ 1
             models.CheckConstraint(
@@ -305,7 +301,7 @@ class MatchingPair(TimeStampedModel):
     left_image_url = models.FileField(
         "left_image_url", upload_to=quiz_upload_path, max_length=255, blank=True
     )
-    # คำอธิบายรูปฝั่งซ้าย — บังคับเมื่อฝั่งซ้ายมีแต่รูป
+    # คำอธิบายรูปฝั่งซ้าย — ไม่บังคับ (คฮ2 — เหตุผลเดียวกับ Choice.image_alt)
     left_image_alt = models.CharField("left_image_alt", max_length=300, blank=True)
     # ฝั่งขวา (คำตอบที่คู่กัน หรือข้อความของตัวหลอก) — บังคับเสมอ
     right_text = models.CharField("right_text", max_length=500)
@@ -330,11 +326,6 @@ class MatchingPair(TimeStampedModel):
                     | (Q(is_distractor=False) & (Q(left_text__gt="") | Q(left_image_url__gt="")))
                 ),
                 name="assessments_matchingpair_left_matches_kind",
-            ),
-            # ฝั่งซ้ายมีแต่รูป → ต้องมีคำอธิบายรูป
-            models.CheckConstraint(
-                condition=Q(left_image_url="") | Q(left_text__gt="") | Q(left_image_alt__gt=""),
-                name="assessments_matchingpair_image_only_needs_alt",
             ),
         ]
 
