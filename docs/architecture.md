@@ -22,7 +22,9 @@ flowchart LR
 
 **ทำไมเบราว์เซอร์เห็นเป็นเว็บเดียวกัน (origin เดียว)**
 - ตอนพัฒนา: เปิด `http://localhost:5180` (Vite) → คำขอที่ขึ้นต้น `/api` และ `/media` ถูก **proxy ของ Vite** (`frontend/vite.config.ts`) ส่งต่อไป Django ที่พอร์ต 8008
-- ตอน deploy: Django ส่งหน้าเว็บที่ build แล้วเอง (service เดียวบน Render)
+- ตอน deploy: Django ส่งหน้าเว็บที่ build แล้วเอง (service เดียวบน Render — ขั้น D.2 ข):
+  - ไฟล์ที่ build แล้ว (`/assets/…`, `/favicon.svg`) → **whitenoise** ส่งก่อนถึง Django (`settings.WHITENOISE_ROOT`) ; ไฟล์ใน `/assets/` ชื่อมีรหัสเนื้อหา → ให้เบราว์เซอร์เก็บได้นาน
+  - ที่อยู่ของหน้าเว็บ (`/`, `/courses/5` …) → `common/frontend.py` ตอบ `index.html` (no-cache) แล้ว React เลือกหน้าเอง — เส้นทางนี้อยู่ท้ายสุดใน `config/urls.py` และไม่รับ `api/`, `admin/`, `static/`, `media/`, `assets/` หรือที่อยู่ที่มีจุด (ชื่อไฟล์ที่ไม่มีต้องได้ 404 จริง ไม่ใช่ HTML)
 - ผลคือ cookie ของ refresh token ทำงานปกติ และไม่ต้องตั้ง CORS
 
 ---
