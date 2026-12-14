@@ -529,9 +529,9 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 ข้อมูลข้อ (`question` ขาเข้า):
 - `{question_type: "mcq" | "true_false" | "matching", text (≤ 5,000), points? (≥ 0 ทศนิยม 2 ตำแหน่ง ; ไม่ส่งตอนเพิ่ม = 1)}` + ตามชนิด:
-  - `mcq`: `choices: [{id?, text, image_alt, is_correct, remove_image}]` — **2–6 ตัว** (`choice_count_invalid` — คฎ2), ถูก 1 ตัวพอดี (`correct_choice_required`), ข้อความหรือรูป (`choices.N.text: choice_text_or_image_required`), มีแต่รูปต้องมีคำอธิบาย (`choices.N.image_alt: image_alt_required`), ข้อความห้ามซ้ำ (`choice_duplicate`)
+  - `mcq`: `choices: [{id?, text, image_alt, is_correct, remove_image}]` — **2–6 ตัว** (`choice_count_invalid` — คฎ2), ถูก 1 ตัวพอดี (`correct_choice_required`), ข้อความหรือรูป (`choices.N.text: choice_text_or_image_required`), คำอธิบายรูป `image_alt` ไม่บังคับ (คฮ2 — ขั้น 5.9 ค ; ว่างแล้วหน้าเว็บใช้ข้อความหรือ "รูปที่ N" แทน), ข้อความห้ามซ้ำ (`choice_duplicate`)
   - `true_false`: `answer: true | false` — ระบบสร้างตัวเลือก "ถูก" / "ผิด" ("ถูก" ก่อนเสมอ)
-  - `matching`: `pairs: [{id?, left_text, left_image_alt, right_text, is_distractor, remove_image}]` — คู่ปกติ 1–10 (`pair_count_invalid`), ตัวเลือกฝั่งขวาไม่ซ้ำรวมตัวหลอก 2–10 (`option_count_invalid`), ฝั่งซ้ายมีข้อความหรือรูป (`pair_left_required`), ตัวหลอกห้ามซ้ำคำตอบ (`pairs.N.right_text: distractor_matches_answer`), ตัวหลอกไม่มีฝั่งซ้าย (ระบบล้างให้) และแนบรูปไม่ได้ (`distractor_has_image`)
+  - `matching`: `pairs: [{id?, left_text, left_image_alt, right_text, is_distractor, remove_image}]` — คู่ปกติ 1–10 (`pair_count_invalid`), ตัวเลือกฝั่งขวาไม่ซ้ำรวมตัวหลอก 2–10 (`option_count_invalid`), ฝั่งซ้ายมีข้อความหรือรูป (`pair_left_required` ; `left_image_alt` ไม่บังคับ — คฮ2), ตัวหลอกห้ามซ้ำคำตอบ (`pairs.N.right_text: distractor_matches_answer`), ตัวหลอกไม่มีฝั่งซ้าย (ระบบล้างให้) และแนบรูปไม่ได้ (`distractor_has_image`)
 - ฝั่งขวา / ตัวเลือกเทียบซ้ำแบบตัดช่องว่างหัวท้าย — **ตัวพิมพ์เล็ก / ใหญ่นับว่าต่างกัน** (`block-5.md` "จับคู่ — คำตอบซ้ำ" ; ขั้น 5.3 ข เคยเขียนว่าไม่สนตัวพิมพ์ — แก้ในขั้น 5.4 ข)
 - **บันทึกทั้งข้อ**: แถวที่มี `id` = แก้ (รูปเดิมคงไว้) ; ไม่มี `id` = สร้าง ; แถวเดิมที่ไม่ได้ส่ง = ลบ (รูปถูกลบตาม) ; `id` ของข้ออื่น → `choices.N.id: does_not_exist`
 - ชนิด `dropdown` / `short_answer` ยังสร้างไม่ได้ (`invalid_choice`) — ทำใน "ก้อน 5 ส่วนที่ 2" (คซ1)
