@@ -406,6 +406,9 @@ function PairRow({
     right: `${baseId}-${pair.key}-right-error`,
     alt: `${baseId}-${pair.key}-alt`,
     altError: `${baseId}-${pair.key}-alt-error`,
+    // คำอธิบายใต้ช่อง (ขั้น 5.9 ง) — เฉพาะเมื่อฝั่งซ้ายมีรูป
+    leftHint: `${baseId}-${pair.key}-left-hint`,
+    altHint: `${baseId}-${pair.key}-alt-hint`,
   }
 
   const leftInput = (
@@ -417,7 +420,9 @@ function PairRow({
       autoComplete="off"
       disabled={disabled}
       aria-invalid={leftError ? true : undefined}
-      aria-describedby={leftError ? ids.left : undefined}
+      aria-describedby={
+        [leftError && ids.left, hasImage && ids.leftHint].filter(Boolean).join(' ') || undefined
+      }
       className={`${INPUT} ${hasImage ? 'h-10 text-sm' : ''} ${leftError ? 'border-danger' : 'border-line-strong'}`}
       value={pair.leftText}
       onChange={(event) => onPatch({ leftText: event.target.value })}
@@ -451,7 +456,12 @@ function PairRow({
               {t('quizzes.choiceImagePending')}
             </StatusBadge>
           )}
-          {leftInput}
+          <div className="flex flex-col gap-1">
+            {leftInput}
+            <p id={ids.leftHint} className="m-0 text-[12.5px] leading-[1.5] text-ink-muted">
+              {t('quizzes.pairLeftTextHint')}
+            </p>
+          </div>
           <div className="flex flex-col gap-1">
             <label htmlFor={ids.alt} className="text-[13.5px] font-semibold">
               {t('quizzes.choiceAltLabel')}{' '}
@@ -465,12 +475,17 @@ function PairRow({
               autoComplete="off"
               disabled={disabled}
               aria-invalid={altError ? true : undefined}
-              aria-describedby={altError ? ids.altError : undefined}
+              aria-describedby={
+                [altError && ids.altError, ids.altHint].filter(Boolean).join(' ') || undefined
+              }
               className={`${INPUT} h-10 text-sm ${altError ? 'border-danger' : 'border-line-strong'}`}
               value={pair.imageAlt}
               onChange={(event) => onPatch({ imageAlt: event.target.value })}
             />
             {altError && <FieldError id={ids.altError}>{altError}</FieldError>}
+            <p id={ids.altHint} className="m-0 text-[12.5px] leading-[1.5] text-ink-muted">
+              {t('quizzes.imageAltHint')}
+            </p>
           </div>
           {!locked && (
             <div className="-ml-2 flex flex-wrap gap-x-3">
