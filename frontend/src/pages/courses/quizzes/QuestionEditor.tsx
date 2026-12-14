@@ -10,10 +10,15 @@
  *   [ข้อความ          ] ( ) ตั้งเป็นคำตอบที่ถูก   ✕
  *   [+ เพิ่มตัวเลือก] เพิ่มได้อีก 2 ข้อ (2–6 ข้อ)
  *   คะแนน [1]  ทศนิยมได้ 2 ตำแหน่ง ; ใส่ 0 = ข้อฝึกหัด ไม่คิดคะแนน
- *   ────────────────────────────── ✓ บันทึกแล้ว [บันทึกข้อนี้]
+ *   ────────────────────────────── ✓ บันทึกแล้ว [ยกเลิก] [บันทึกข้อนี้]
  *
  * - บันทึกทีละข้อ ("บันทึกข้อนี้") ส่งทั้งข้อ (docs/api.md §11.4) ; ตรวจในหน้าก่อน (questionForm.ts) backend ตรวจซ้ำ
- * - question = null → ข้อใหม่ที่ยังไม่บันทึก ("ทิ้งข้อนี้" แทน "ลบข้อนี้")
+ * - question = null → ข้อใหม่ที่ยังไม่บันทึก (ไม่มี "ลบข้อนี้" ด้านบน — ใช้ "ยกเลิก" ด้านล่างแทน)
+ * - ขั้น 5.9 ข (ผู้ใช้เลือก คว1): ปุ่ม "ยกเลิก" ข้าง "บันทึกข้อนี้" — ถามยืนยันทุกครั้ง
+ *   - ข้อใหม่: ยกเลิก = ทิ้งข้อนี้ (onDelete → แท็บกลับไปข้อสุดท้าย) ; กดได้เสมอ
+ *   - ข้อที่บันทึกแล้ว: ยกเลิก = กลับไปแบบที่บันทึกล่าสุด (baseline) ; กดได้เฉพาะเมื่อมีการแก้ค้าง
+ *   - ไฟล์ประกอบโจทย์ที่แนบไปแล้วไม่ถูกย้อน — บันทึกทันทีตอนแนบ (คธ1) หน้าต่างยืนยันบอกไว้
+ *   - หน้าต่างยืนยันอยู่ในตัวแก้ (ไม่ใช่แท็บ) เพราะค่าที่บันทึกล่าสุด (baseline) อยู่ที่นี่
  * - locked (มีผู้เรียนทำแล้ว / ผู้ดูแลระบบ / วิชาที่ปิด): ทุกช่องกดไม่ได้ ไม่มีปุ่ม
  * - ขั้น 5.5 ก3 (board "ปรนัยที่ตัวเลือกเป็นรูป" + "สถานะของไฟล์ประกอบโจทย์และรูปตัวเลือก"):
  *   - ไฟล์ประกอบโจทย์ = QuestionMediaSection — ส่งทันทีที่เลือก แยกจาก "บันทึกข้อนี้" (คธ1) ;
@@ -30,7 +35,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../../api/client'
 import { errorMessage, fieldErrorMessage } from '../../../api/errors'
 import { createQuestion, updateQuestion, type QuizMedia, type QuizQuestion } from '../../../api/quizzes'
-import { Button, StatusBadge } from '../../../components/ui'
+import { Button, ConfirmDialog, StatusBadge } from '../../../components/ui'
 import { ContentKindIcon } from '../content/contentIcons'
 import { LOCKED } from '../content/RowControls'
 import { CheckIcon, InfoIcon, PlusIcon } from '../icons'
@@ -105,7 +110,7 @@ export type QuestionEditorProps = {
   /** เพิ่งบันทึกข้อใหม่ (ตัวแก้ถูกสร้างใหม่ด้วยรหัสข้อจริง) → แสดง "บันทึกแล้ว" ต่อ */
   initiallySaved?: boolean
   onSaved: (question: QuizQuestion, created: boolean) => void
-  /** กด "ลบข้อนี้" (หน้าต่างยืนยันอยู่ที่แท็บ) / "ทิ้งข้อนี้" ของข้อใหม่ */
+  /** กด "ลบข้อนี้" (หน้าต่างยืนยันอยู่ที่แท็บ) / ยืนยัน "ยกเลิก" ของข้อใหม่ (ทิ้งข้อ — คว1) */
   onDelete: () => void
   /** แจ้งแท็บว่ามีการแก้ที่ยังไม่บันทึกไหม (ถามก่อนเปลี่ยนข้อ / ออกจากหน้า) */
   onDirtyChange: (dirty: boolean) => void
@@ -157,6 +162,8 @@ export function QuestionEditor({
   /** แนบไฟล์สำเร็จตอนข้อเดิมยังแก้ค้าง → กล่องส้มบอกว่าการแก้อื่นยังไม่บันทึก (ชื่อไฟล์) */
   const [attachedWhileDirty, setAttachedWhileDirty] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
+  /** เปิดหน้าต่างยืนยัน "ยกเลิก" อยู่ (คว1) */
+  const [confirmCancel, setConfirmCancel] = useState(false)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const choiceRefs = useRef(new Map<string, HTMLInputElement>())
   const addButtonRef = useRef<HTMLButtonElement>(null)
@@ -314,6 +321,23 @@ export function QuestionEditor({
     focusNext.current = `alt:${key}`
   }
 
+  // ปุ่ม "ยกเลิก" (คว1): ข้อใหม่กดได้เสมอ ; ข้อที่บันทึกแล้วกดได้เมื่อมีการแก้ค้าง ; ระหว่างบันทึก / ส่งไฟล์กดไม่ได้
+  const canCancel = !saving && !uploading && (question === null || dirty)
+
+  /** ยืนยัน "ยกเลิก": ข้อใหม่ → ทิ้งทั้งข้อ ; ข้อเดิม → กลับไปค่าที่บันทึกล่าสุด + ล้างข้อความ error / กล่องแจ้งผล */
+  function confirmCancelEdit() {
+    setConfirmCancel(false)
+    if (question === null) {
+      onDelete()
+      return
+    }
+    setForm(baseline)
+    setErrors({})
+    setFormError(undefined)
+    setSaved(false)
+    setAttachedWhileDirty(null)
+  }
+
   /** ข้อใหม่: ระบบบันทึกข้อให้ก่อนส่งไฟล์ (คท3) — ส่วนไฟล์ตรวจด้วย checkForm(false) มาแล้วตอนกดแนบ */
   async function saveBeforeAttach(): Promise<QuizQuestion | null> {
     if (disabled) return null
@@ -358,7 +382,7 @@ export function QuestionEditor({
         <StatusBadge tone="mute" size="sm">
           {typeName}
         </StatusBadge>
-        {!locked && (
+        {!locked && question !== null && (
           <Button
             variant="danger-text"
             className={`ml-auto ${LOCKED}`}
@@ -368,7 +392,7 @@ export function QuestionEditor({
               if (!saving && !uploading) onDelete()
             }}
           >
-            {question ? t('quizzes.deleteQuestion') : t('quizzes.discardQuestion')}
+            {t('quizzes.deleteQuestion')}
           </Button>
         )}
       </div>
@@ -532,10 +556,38 @@ export function QuestionEditor({
               </span>
             )
           )}
-          <Button type="submit" className="ml-auto max-lg:w-full" disabled={saving}>
-            {saving ? t('quizzes.savingQuestion') : t('quizzes.saveQuestion')}
-          </Button>
+          {/* มือถือ: 2 ปุ่มแบ่งความกว้างกัน ; จอใหญ่ชิดขวา */}
+          <div className="ml-auto flex gap-2.5 max-lg:w-full max-lg:*:grow">
+            <Button
+              variant="secondary"
+              className={LOCKED}
+              // aria-disabled ไม่ใช่ disabled — กดแล้วปุ่มกดไม่ได้ต่อ Chrome จะทิ้งโฟกัสไปต้นหน้า (กภ1)
+              aria-disabled={!canCancel || undefined}
+              onClick={() => {
+                if (canCancel) setConfirmCancel(true)
+              }}
+            >
+              {t('quizzes.cancelEdit')}
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? t('quizzes.savingQuestion') : t('quizzes.saveQuestion')}
+            </Button>
+          </div>
         </div>
+      )}
+      {confirmCancel && (
+        <ConfirmDialog
+          title={t(question === null ? 'quizzes.cancelNewTitle' : 'quizzes.cancelEditTitle')}
+          description={
+            question === null
+              ? [t('quizzes.cancelNewBody')]
+              : [t('quizzes.cancelEditBody'), t('quizzes.cancelEditMediaKept')]
+          }
+          confirmLabel={t(question === null ? 'quizzes.cancelNewConfirm' : 'quizzes.cancelEditConfirm')}
+          cancelLabel={t('quizzes.switchStay')}
+          onConfirm={confirmCancelEdit}
+          onCancel={() => setConfirmCancel(false)}
+        />
       )}
     </form>
   )

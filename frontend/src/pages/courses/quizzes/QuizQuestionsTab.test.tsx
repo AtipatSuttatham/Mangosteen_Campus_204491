@@ -286,7 +286,9 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
     expect(within(form).getByText('ตัวเลือก 4 ข้อ')).toBeInTheDocument()
     // ปุ่มที่กดหายไปแล้ว → โฟกัสช่องโจทย์ (ไม่ตกไปที่ body)
     expect(within(form).getByLabelText('โจทย์')).toHaveFocus()
-    expect(within(form).getByRole('button', { name: 'ทิ้งข้อนี้' })).toBeInTheDocument()
+    // ข้อใหม่ไม่มี "ลบข้อนี้" ด้านบน — ทิ้งข้อด้วย "ยกเลิก" ข้างปุ่มบันทึก (คว1 ขั้น 5.9 ข)
+    expect(within(form).queryByRole('button', { name: 'ลบข้อนี้' })).not.toBeInTheDocument()
+    expect(within(form).getByRole('button', { name: 'ยกเลิก' })).not.toHaveAttribute('aria-disabled')
   })
 })
 
@@ -342,6 +344,59 @@ describe('ข้อใหม่ที่ยังไม่ได้พิมพ�
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(await editor('ข้อ 2')).toBeInTheDocument()
     expect(screen.queryByText('ปรนัย · ยังไม่บันทึก')).not.toBeInTheDocument()
+  })
+})
+
+describe('ปุ่ม "ยกเลิก" ข้างปุ่มบันทึก (ขั้น 5.9 ข — คว1)', () => {
+  it('ข้อที่บันทึกแล้ว: ยังไม่แก้ → กดไม่ได้ ; แก้แล้วกด → ถามยืนยัน → กลับเป็นแบบที่บันทึกไว้ ไม่เรียก API', async () => {
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    const cancel = within(form).getByRole('button', { name: 'ยกเลิก' })
+    expect(cancel).toHaveAttribute('aria-disabled', 'true')
+
+    await user.clear(within(form).getByLabelText('โจทย์'))
+    await user.type(within(form).getByLabelText('โจทย์'), 'โจทย์ที่พิมพ์ผิด')
+    await user.click(within(form).getByRole('radio', { name: 'ตัวเลือกที่ 1 เป็นคำตอบที่ถูก' }))
+    expect(cancel).not.toHaveAttribute('aria-disabled')
+    await user.click(cancel)
+
+    const dialog = screen.getByRole('alertdialog', { name: 'ยกเลิกการแก้ไขข้อนี้?' })
+    expect(
+      within(dialog).getByText('ไฟล์ประกอบโจทย์ที่แนบไปแล้วยังอยู่ เพราะบันทึกทันทีตอนแนบ'),
+    ).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'ยกเลิกการแก้ไข' }))
+
+    expect(within(form).getByLabelText('โจทย์')).toHaveValue(MCQ.text)
+    expect(within(form).getByRole('radio', { name: 'ตัวเลือกที่ 2 เป็นคำตอบที่ถูก' })).toBeChecked()
+    expect(cancel).toHaveAttribute('aria-disabled', 'true')
+    expect(api.updateQuestion).not.toHaveBeenCalled()
+  })
+
+  it('กด "กลับไปแก้ต่อ" → สิ่งที่แก้ยังอยู่', async () => {
+    const { user } = renderTab()
+    const form = await editor('ข้อ 1')
+    await user.type(within(form).getByLabelText('โจทย์'), ' เพิ่ม')
+
+    await user.click(within(form).getByRole('button', { name: 'ยกเลิก' }))
+    await user.click(screen.getByRole('button', { name: 'กลับไปแก้ต่อ' }))
+
+    expect(within(form).getByLabelText('โจทย์')).toHaveValue(`${MCQ.text} เพิ่ม`)
+  })
+
+  it('ข้อใหม่: กดได้ทันที → ถามยืนยัน → ข้อใหม่หายไป กลับไปข้อสุดท้าย', async () => {
+    const { user } = renderTab()
+    await editor('ข้อ 1')
+    await user.click(screen.getByRole('button', { name: 'เพิ่มคำถามแบบปรนัย' }))
+    const form = await editor('ข้อใหม่')
+    await user.type(within(form).getByLabelText('โจทย์'), 'ร่าง')
+
+    await user.click(within(form).getByRole('button', { name: 'ยกเลิก' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'ยกเลิกข้อใหม่นี้?' })
+    await user.click(within(dialog).getByRole('button', { name: 'ยกเลิกข้อนี้' }))
+
+    expect(await editor('ข้อ 2')).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'ข้อใหม่' })).not.toBeInTheDocument()
+    expect(api.createQuestion).not.toHaveBeenCalled()
   })
 })
 
