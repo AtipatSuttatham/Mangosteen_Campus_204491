@@ -27,6 +27,8 @@ flowchart LR
   - ที่อยู่ของหน้าเว็บ (`/`, `/courses/5` …) → `common/frontend.py` ตอบ `index.html` (no-cache) แล้ว React เลือกหน้าเอง — เส้นทางนี้อยู่ท้ายสุดใน `config/urls.py` และไม่รับ `api/`, `admin/`, `static/`, `media/`, `assets/` หรือที่อยู่ที่มีจุด (ชื่อไฟล์ที่ไม่มีต้องได้ 404 จริง ไม่ใช่ HTML)
 - ผลคือ cookie ของ refresh token ทำงานปกติ และไม่ต้องตั้ง CORS
 
+**ที่เก็บไฟล์เลือกจากการตั้งค่าอย่างเดียว (ขั้น D.2 ค)** — `settings.py` ตั้ง `B2_BUCKET_NAME` = เก็บบน Backblaze B2 (bucket Private, ลิงก์ชั่วคราวมีลายเซ็นอายุ 1 ชั่วโมง ผ่าน `django-storages` แบบ S3) ; ไม่ตั้ง = เก็บใน `backend/media/` ; โค้ดทุกจุดเก็บ / อ่าน / ลบไฟล์ผ่าน `FileField` + `storage` ของ Django จึงไม่ต้องแก้ ; เว็บจริงที่ลืมตั้ง B2 → `manage.py check --deploy` เตือน (`common/checks.py`)
+
 ---
 
 ## 2. Backend — ชั้นต่าง ๆ ของ 1 คำขอ
