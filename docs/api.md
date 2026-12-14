@@ -124,7 +124,8 @@ raise ApiError("quiz_time_over", status_code=409)
 | `account_disabled` | 403 | เข้าสู่ระบบ: รหัสผ่านถูก แต่บัญชีถูกระงับ (`is_active=False`) — บอกเฉพาะเมื่อรหัสผ่านถูก | 1 |
 | `avatar_too_large` | 400 | รูปประจำตัว: ไฟล์เกิน 2 MB หรือภาพเกิน 25 ล้านพิกเซล | 1 |
 | `avatar_invalid_type` | 400 | รูปประจำตัว: ไม่ใช่รูป / ไฟล์เสีย / ไม่ใช่ JPG-PNG-WebP (ตรวจจากเนื้อไฟล์) | 1 |
-| `cannot_modify_self` | 403 | จัดการบัญชี: ผู้ดูแลระบบระงับ / เปิดใช้งาน / เปลี่ยนบทบาท / รีเซ็ตรหัสของบัญชีตัวเอง (§7.2) | 2 |
+| `cannot_modify_self` | 403 | จัดการบัญชี: ผู้ดูแลระบบระงับ / เปิดใช้งาน / เปลี่ยนบทบาท / รีเซ็ตรหัส / ลบบัญชีตัวเอง (§7.2) | 2 (ลบ — 5.9 ก) |
+| `user_has_data` | 409 | จัดการบัญชี: ลบถาวรบัญชีที่มีข้อมูลผูกแล้ว — ให้ระงับแทน (§7.1) | 5.9 ก |
 | `last_active_admin` | 409 | จัดการบัญชี: ระงับหรือลดบทบาทแล้วจะไม่เหลือผู้ดูแลระบบที่ใช้งานได้ (§7.2) | 2 |
 | `csv_unreadable` | 400 | นำเข้า CSV: อ่านไม่ออก — ไม่ใช่ UTF-8 / TIS-620, เป็นไฟล์ชนิดอื่น (เช่น `.xlsx`, UTF-16) หรือรูปแบบ CSV เสีย (§7.4) | 2 |
 | `csv_too_large` | 400 | นำเข้า CSV: ไฟล์ใหญ่เกิน 1 MB | 2 |
@@ -248,20 +249,21 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | `GET /api/v1/admin/users/` | query (ไม่บังคับ): `search` (ชื่อ / นามสกุล / ชื่อเต็ม / อีเมล / รหัส — ไม่สนตัวพิมพ์), `role` (`admin`/`teacher`/`student`), `is_active` (`true`/`false`), `page` | 200 รายการแบ่งหน้า (§2) ของ `admin_user` เรียงบัญชีใหม่สุดก่อน | 400 `validation_error` (ค่ากรองผิด → `invalid_choice`) / 404 `not_found` (หน้าที่ไม่มี) |
 | `GET /api/v1/admin/users/{id}/` | – | 200 `admin_user` | 404 `not_found` |
 | `POST /api/v1/admin/users/` | `{email, student_or_staff_id?, first_name, last_name, role, password}` — `student_or_staff_id` ว่าง/ไม่ส่ง = ไม่มีรหัส ; ตัดช่องว่างหัวท้าย (ยกเว้นรหัสผ่าน) ; อีเมลเก็บตัวพิมพ์เล็ก | 201 `admin_user` ; `created_by` = ผู้ดูแลระบบที่กด ; `is_staff` = false เสมอ (ไม่เข้าหน้า Django admin) | 400 `validation_error`: `unique` (อีเมลซ้ำแบบไม่สนตัวพิมพ์ / รหัสซ้ำ), `invalid`, `blank`, `required`, `invalid_choice` ; `password` → รหัสกฎ §3.2 (ความคล้ายเทียบกับบัญชีใหม่) |
-| `PATCH /api/v1/admin/users/{id}/` | `{email?, student_or_staff_id?, first_name?, last_name?, role?}` — ส่งเฉพาะช่องที่แก้ ; `is_active` / `is_staff` / `password` ส่งมาไม่มีผล | 200 `admin_user` | 400 `validation_error` (เหมือนเพิ่มบัญชี) / 403 `cannot_modify_self` (เปลี่ยนบทบาทตัวเอง) / 404 / 409 `last_active_admin` |
+| `PATCH /api/v1/admin/users/{id}/` | `{email?, student_or_staff_id?, first_name?, last_name?, role?}` — ส่งเฉพาะช่องที่แก้ ; `is_active` / `is_staff` / `password` ส่งมาไม่มีผล | 200 `admin_user` | 400 `validation_error` (เหมือนเพิ่มบัญชี ; แก้อีเมล / รหัสของบัญชีที่ `identity_locked` → รหัส `locked` ที่ช่องนั้น — ขั้น 5.9 ก) / 403 `cannot_modify_self` (เปลี่ยนบทบาทตัวเอง) / 404 / 409 `last_active_admin` |
+| `DELETE /api/v1/admin/users/{id}/` | – | 204 — ลบบัญชีถาวร + บัตรเข้าสู่ระบบ + รูปประจำตัว ; จด AuditLog `delete` พร้อมอีเมล / รหัส / ชื่อ (ไม่มีรหัสผ่าน) (ขั้น 5.9 ก) | 403 `cannot_modify_self` / 404 / 409 `user_has_data` (มีข้อมูลผูก — `has_linked_data: true`) |
 | `POST /api/v1/admin/users/{id}/suspend/` | (ไม่มี body) | 200 `admin_user` (`is_active: false`) — ระงับอยู่แล้วก็ 200 | 403 `cannot_modify_self` / 404 / 409 `last_active_admin` |
 | `POST /api/v1/admin/users/{id}/activate/` | (ไม่มี body) | 200 `admin_user` (`is_active: true`) — ใช้งานได้อยู่แล้วก็ 200 | 403 `cannot_modify_self` / 404 |
 | `POST /api/v1/admin/users/import/validate/` | multipart ช่อง `file` (CSV) | 200 รายงาน (§7.4) — **ยังไม่บันทึก** ; ตอบ 200 ทั้งไฟล์ถูกและผิด | 400 `csv_*` ระดับไฟล์ (§3.3) / `validation_error` (`{"file": ["required"]}`) |
 | `POST /api/v1/admin/users/import/` | multipart ช่อง `file` (ไฟล์เดิมที่ตรวจแล้ว — ส่งซ้ำ) | 201 `{created, by_role, users}` พร้อม**รหัสผ่านชั่วคราวครั้งเดียว** + `Cache-Control: no-store` (§7.4) | 400 `csv_invalid` + `report` / `csv_*` ระดับไฟล์ |
 | `POST /api/v1/admin/users/{id}/password/` | `{"new_password": "..."}` (ไม่ตัดช่องว่าง) | 204 (ไม่ส่งรหัสกลับ) — refresh token ทุกใบของผู้ใช้ขึ้นบัญชีดำ + บัตรเดิมใช้ไม่ได้ (`pwd`) → **ทุกอุปกรณ์ของผู้ใช้ออกทันที** ; บัญชีที่ถูกระงับรีเซ็ตได้ | 400 `validation_error` (`new_password` → รหัสกฎ §3.2 เทียบกับเจ้าของบัญชี) / 403 `cannot_modify_self` / 404 |
 
-`admin_user` = `{id, email, student_or_staff_id, role, first_name, last_name, is_active, avatar_url, date_joined, last_login}` (`last_login` ยังไม่เคยเข้า = `null` ; ไม่มีรหัสผ่านหรือข้อมูลภายในเช่น `is_staff`)
+`admin_user` = `{id, email, student_or_staff_id, role, first_name, last_name, is_active, avatar_url, date_joined, last_login, identity_locked, has_linked_data}` (`last_login` ยังไม่เคยเข้า = `null` ; `identity_locked` = เจ้าของบัญชีเคยเข้าสู่ระบบแล้ว อีเมล / รหัสแก้ไม่ได้ ; `has_linked_data` = มีข้อมูลผูก ลบถาวรไม่ได้ ; ไม่มีรหัสผ่านหรือข้อมูลภายในเช่น `is_staff`)
 
-ไม่มีที่อยู่ "ลบบัญชี" — ผู้ใช้ไม่ลบจริง ใช้การระงับแทน (`docs/database.md` §1)
+ลบบัญชี (ขั้น 5.9 ก — `docs/database.md` §11 v2.15): **ได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก** — ตารางที่นับหาอัตโนมัติจาก FK ที่ชี้มาที่ `User` (`accounts/user_deletion.py`) ; บัญชีที่ใช้งานแล้วใช้การระงับแทน
 
 ### 7.2 กันล็อกตัวเอง
 
-- **บัญชีของตัวเอง:** ระงับ / เปิดใช้งาน / เปลี่ยนบทบาท / รีเซ็ตรหัส → 403 `cannot_modify_self` ; แก้ชื่อ / อีเมล / รหัสของตัวเองผ่าน `PATCH` **ได้** (ส่ง `role` เดิมมาด้วยก็ได้) — รีเซ็ตรหัสตัวเองไม่ได้เพราะจะเป็นทางลัดเปลี่ยนรหัสโดยไม่ต้องกรอกรหัสเดิม (ใช้ `me/password/` แทน)
+- **บัญชีของตัวเอง:** ระงับ / เปิดใช้งาน / เปลี่ยนบทบาท / รีเซ็ตรหัส / ลบ → 403 `cannot_modify_self` ; แก้ชื่อ / อีเมล / รหัสของตัวเองผ่าน `PATCH` **ได้** (ส่ง `role` เดิมมาด้วยก็ได้) — รีเซ็ตรหัสตัวเองไม่ได้เพราะจะเป็นทางลัดเปลี่ยนรหัสโดยไม่ต้องกรอกรหัสเดิม (ใช้ `me/password/` แทน)
 - **ผู้ดูแลระบบคนสุดท้าย:** ระงับ หรือลดบทบาทผู้ดูแลระบบที่ใช้งานได้ แล้วจะไม่เหลือคนอื่น → 409 `last_active_admin` ; เพราะแก้ตัวเองไม่ได้ กรณีนี้เกิดได้จริงเฉพาะ admin 2 คนกดใส่กันพร้อมกัน → backend ล็อกแถวผู้ดูแลระบบที่ใช้งานได้ทั้งหมด (`SELECT … FOR UPDATE` เรียงตามรหัส ก่อนล็อกแถวเป้าหมาย) ให้คำขอที่สองรอคิวแล้วนับใหม่ (`lock_active_admins()` + `ensure_not_last_active_admin()` ใน `accounts/manage_views.py`)
 
 ### 7.3 สิ่งที่จดลง AuditLog

@@ -305,5 +305,5 @@
 **รวม 21 ตาราง ใน 9 แอป** (+ common abstracts) — 20 ตารางตามรายงานตารางที่ 4.2 + `QuestionMedia` (`database.md` §11 v2.12)
 
 > ตารางระบบที่ไม่นับ: `django_content_type`, Simple JWT `token_blacklist`
-> ไม่มี soft delete ; FK เข้าสู่คะแนน = `PROTECT` ; User ไม่ลบจริง (ระงับด้วย `is_active`)
+> ไม่มี soft delete ; FK เข้าสู่คะแนน = `PROTECT` ; User ระงับด้วย `is_active` — ลบถาวรได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก (§11 v2.15)
 > ตารางที่อาจเพิ่มทีหลัง: ดู `database.md` §13

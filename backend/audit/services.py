@@ -69,6 +69,14 @@ def created_changes(values: dict[str, Any]) -> dict[str, list[Any]]:
     return {name: [None, value] for name, value in values.items() if value not in (None, "")}
 
 
+def deleted_changes(values: dict[str, Any]) -> dict[str, list[Any]]:
+    """
+    รูปแบบ changes ตอนลบระเบียน: {"field": [ค่าก่อนลบ, None]} — กลับด้านกับ created_changes
+    ให้ประวัติการใช้งานบอกได้ว่าลบอะไรไป แม้แถวนั้นไม่อยู่แล้ว ; ข้ามช่องที่ว่างอยู่แล้ว
+    """
+    return {name: [value, None] for name, value in values.items() if value not in (None, "")}
+
+
 def mask_sensitive(changes: dict[str, Any] | None) -> dict[str, Any] | None:
     """ปิดค่าของช่องลับ (เช่น password) เป็น ["***", "***"] — คืนสำเนาใหม่ ไม่แก้ dict เดิม"""
     if changes is None:

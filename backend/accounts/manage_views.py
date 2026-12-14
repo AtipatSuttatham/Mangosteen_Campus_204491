@@ -27,6 +27,7 @@ from accounts.manage_serializers import (
 from accounts.models import User
 from accounts.permissions import IsAdminRole
 from accounts.tokens import revoke_all_refresh_tokens
+from accounts.user_deletion import delete_user, with_linked_data
 from audit.models import AuditAction
 from audit.services import created_changes, diff_changes, field_values, log_action
 from common.exceptions import ApiError
@@ -41,7 +42,8 @@ def _filter_users(params: dict) -> QuerySet[User]:
     รายชื่อผู้ใช้ตามตัวกรอง เรียงบัญชีใหม่สุดขึ้นก่อน (ตาม wireframe รายชื่อผู้ใช้)
     คำค้นเทียบแบบ "มีคำนี้อยู่ในข้อความ" ไม่สนตัวพิมพ์ — รวมชื่อเต็ม จึงพิมพ์ "สมชาย ใจดี" แล้วเจอ
     """
-    users = User.objects.order_by("-date_joined", "-id")
+    # with_linked_data: เติม has_linked_data (ลบได้ไหม — คห1) ทั้งหน้าในคำสั่งเดียว
+    users = with_linked_data(User.objects.order_by("-date_joined", "-id"))
 
     search = params.get("search", "").strip()
     if search:
@@ -74,10 +76,14 @@ def _duplicate_error(email: str | None, student_or_staff_id: str | None, exclude
 
 
 def cannot_modify_self_error() -> ApiError:
-    """ผู้ดูแลระบบระงับ / เปลี่ยนบทบาท / รีเซ็ตรหัสของตัวเองไม่ได้ (การตัดสินใจก้อน 2 "กันล็อกตัวเอง")"""
+    """
+    ผู้ดูแลระบบระงับ / เปลี่ยนบทบาท / รีเซ็ตรหัส / ลบบัญชีของตัวเองไม่ได้
+    (การตัดสินใจก้อน 2 "กันล็อกตัวเอง" ; ลบ — ขั้น 5.9 ก)
+    """
     return ApiError(
         "cannot_modify_self",
-        "Admins cannot suspend, change the role of, or reset the password of their own account.",
+        "Admins cannot suspend, change the role of, reset the password of, "
+        "or delete their own account.",
         status_code=status.HTTP_403_FORBIDDEN,
     )
 
@@ -163,14 +169,19 @@ class AdminUserDetailView(APIView):
     """
     GET   /api/v1/admin/users/{id}/   ข้อมูลบัญชี 1 คน
     PATCH /api/v1/admin/users/{id}/   แก้ชื่อ / นามสกุล / อีเมล / รหัส / บทบาท (ส่งเฉพาะช่องที่แก้ก็ได้)
+    DELETE /api/v1/admin/users/{id}/  ลบบัญชีถาวร (ขั้น 5.9 ก — คห1)
 
     - ไม่พบ → 404 not_found
     - PATCH สำเร็จ → 200 ผู้ใช้หลังแก้ ; ข้อมูลผิด/ซ้ำ → 400 validation_error
+      แก้อีเมล / รหัสของบัญชีที่เจ้าของเคยเข้าสู่ระบบแล้ว → 400 validation_error ช่องนั้น "locked" (คร2)
       เปลี่ยนบทบาทของตัวเอง → 403 cannot_modify_self (แก้ชื่อ/อีเมล/รหัสของตัวเองได้)
       ลดบทบาทผู้ดูแลระบบที่ใช้งานได้คนสุดท้าย → 409 last_active_admin
     - ช่อง is_active / is_staff / password ส่งมาก็ไม่มีผล (ระงับ/รีเซ็ตรหัสมีที่อยู่ของตัวเอง)
     - จด AuditLog action=update เฉพาะช่องที่เปลี่ยนจริง — รวมกรณีผู้ดูแลระบบแก้บัญชีตัวเองผ่านหน้านี้
       (ผู้ใช้เลือกข้อ 2.ก ; ต่างจากหน้าข้อมูลส่วนตัว UC-02 ที่ไม่จด) ; ไม่มีอะไรเปลี่ยน → ไม่จด
+    - DELETE สำเร็จ → 204 ; จด AuditLog action=delete พร้อมข้อมูลของบัญชีที่ถูกลบ (ไม่มีรหัสผ่าน)
+      บัญชีของตัวเอง → 403 cannot_modify_self ; มีข้อมูลผูก → 409 user_has_data (ใช้ระงับแทน)
+      รายละเอียดกติกาอยู่ใน accounts/user_deletion.py
     """
 
     permission_classes = [IsAuthenticated, IsAdminRole]
@@ -211,6 +222,15 @@ class AdminUserDetailView(APIView):
                     actor=request.user, action=AuditAction.UPDATE, target=user, changes=changes
                 )
         return Response(AdminUserSerializer(user).data)
+
+    def delete(self, request: Request, pk: int) -> Response:
+        if pk == request.user.pk:
+            raise cannot_modify_self_error()
+        with transaction.atomic():
+            # ล็อกแถวไว้จนจบ — กันคำขออื่นแก้บัญชีนี้ระหว่างตรวจกับลบ
+            user = get_object_or_404(User.objects.select_for_update(), pk=pk)
+            delete_user(actor=request.user, user=user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AdminUserStatusView(APIView):
