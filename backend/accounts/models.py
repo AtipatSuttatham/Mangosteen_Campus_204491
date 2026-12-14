@@ -8,6 +8,8 @@
 - ไม่ลบบัญชีจริง — ระงับด้วย is_active=False
 """
 
+import re
+
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 from django.db.models.functions import Lower
@@ -33,6 +35,20 @@ def normalize_student_or_staff_id(value: str | None) -> str | None:
         return None
     value = value.strip()
     return value or None
+
+
+# รหัสที่ Excel ย่อเป็นเลขวิทยาศาสตร์ เช่น 6.9E+08 / 6.61E+08 (คอ1 — ขั้น 5.9 ค)
+# Excel มองรหัสตัวเลขยาวเป็น "ตัวเลข" แล้วแสดงแบบย่อเมื่อคอลัมน์แคบ ; บันทึกเป็น .csv / คัดลอกไปวาง
+# ได้ค่าที่ย่อแล้ว → เลขจริงหายถาวร (690000001 / 690000002 กลายเป็นค่าเดียวกัน) ระบบกู้คืนไม่ได้
+# จึงปฏิเสธพร้อมบอกเหตุผล แทนที่จะสร้างบัญชีที่รหัสผิด ; ต้องมีเครื่องหมาย + / − หลัง E เสมอ
+# (Excel แสดงแบบนั้นทุกครั้ง) → รหัสจริงอย่าง "12E3" ไม่ถูกเข้าใจผิด
+# แก้รูปแบบนี้ต้องแก้ EXCEL_NUMBER ใน frontend/src/lib/rosterFile.ts ด้วย
+EXCEL_NUMBER = re.compile(r"^\d+(?:[.,]\d+)?[eE][+-]\d+$")
+
+
+def is_excel_number(value: str | None) -> bool:
+    """รหัสนี้หน้าตาเหมือนตัวเลขที่ Excel ย่อแล้ว (เช่น 6.9E+08) หรือไม่"""
+    return bool(value) and EXCEL_NUMBER.match(value) is not None
 
 
 class UserManager(BaseUserManager["User"]):

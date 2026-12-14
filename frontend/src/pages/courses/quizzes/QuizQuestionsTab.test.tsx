@@ -617,10 +617,10 @@ describe('รูปของตัวเลือก (ขั้น 5.5 ก3 — 
     )
 
     expect(within(form).getByText('รอบันทึกพร้อมข้อนี้')).toBeInTheDocument()
-    // ช่องคำอธิบายรูปเกิดใหม่ ; มีข้อความแล้วจึงไม่บังคับ
+    // ช่องคำอธิบายรูปเกิดใหม่ ; ไม่บังคับเสมอ (คฮ2 — ขั้น 5.9 ค)
     // (การย้ายโฟกัสไปช่องนี้ตรวจใน Chrome — jsdom ไม่รู้ว่าช่องเลือกไฟล์ถูกซ่อน user.upload จึงโฟกัสช่องนั้นทับ)
-    expect(within(form).getByLabelText('คำอธิบายรูปของตัวเลือกที่ 1')).toBeInTheDocument()
-    expect(within(form).getByText('(ไม่บังคับ เพราะมีข้อความแล้ว)')).toBeInTheDocument()
+    const altField = within(form).getByLabelText('คำอธิบายรูปของตัวเลือกที่ 1')
+    expect(altField.parentElement).toHaveTextContent('คำอธิบายรูป (ไม่บังคับ)')
     expect(api.updateQuestion).not.toHaveBeenCalled()
 
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
@@ -747,7 +747,7 @@ describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
     )
   })
 
-  it('ใส่รูปฝั่งซ้าย → รอส่งพร้อมข้อ ; มีแต่รูปต้องกรอกคำอธิบาย ; บันทึกส่งรูปตามลำดับคู่', async () => {
+  it('ใส่รูปฝั่งซ้าย → รอส่งพร้อมข้อ ; มีแต่รูปบันทึกได้โดยไม่ต้องกรอกคำอธิบาย (คฮ2) ; ส่งรูปตามลำดับคู่', async () => {
     api.updateQuestion.mockResolvedValue(MATCH)
     const { user } = renderTab()
     const form = await editor('ข้อ 1')
@@ -759,14 +759,7 @@ describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
     )
     expect(within(form).getByText('รอบันทึกพร้อมข้อนี้')).toBeInTheDocument()
     await user.clear(within(form).getByLabelText('ฝั่งซ้าย คู่ที่ 2'))
-    await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
-    expect(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    )
-    expect(api.updateQuestion).not.toHaveBeenCalled()
-
-    await user.type(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2'), 'ผังงาน')
+    expect(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2')).toHaveValue('')
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
     expect(api.updateQuestion).toHaveBeenCalledWith(5, 50, expect.any(Object), new Map([[1, file]]))
   })

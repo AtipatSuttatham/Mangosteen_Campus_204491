@@ -147,6 +147,7 @@ export function UploadStep({ onFile, checkingName, error }: UploadStepProps) {
         <ul className="m-0 flex flex-col gap-1.5 rounded-[10px] bg-mute-soft py-3 pr-3.5 pl-[32px] text-sm leading-[1.55] text-mute">
           <li>{t('csvImport.noteAdmin')}</li>
           <li>{t('csvImport.noteEncoding')}</li>
+          <li>{t('csvImport.noteExcelId')}</li>
         </ul>
         <div>
           <Button variant="secondary" onClick={() => downloadCsv(t('csvImport.sampleFileName'), sampleCsv())}>

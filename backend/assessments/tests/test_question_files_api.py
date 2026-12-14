@@ -87,9 +87,10 @@ def test_create_mcq_with_image_only_choices(
     assert name.startswith(f"quiz/{course.pk}/") and name.endswith(".png")
 
 
-def test_image_only_choice_needs_alt(
+def test_image_only_choice_without_alt_is_allowed(
     teacher_client: APIClient, course: Course, media_in_tmp: Path
 ) -> None:
+    """ตัวเลือกที่มีแต่รูป ไม่ต้องกรอกคำอธิบายรูป (คฮ2 — ผู้ใช้เลือก 2026-12-14 ขั้น 5.9 ค)"""
     choices = [{"is_correct": True}, {"text": "ข"}]
     response = teacher_client.post(
         quizzes_url(course, f"{make_quiz(course).pk}/questions/"),
@@ -97,9 +98,10 @@ def test_image_only_choice_needs_alt(
         format="multipart",
     )
 
-    assert response.status_code == 400
-    assert response.data["fields"] == {"choices.0.image_alt": ["image_alt_required"]}
-    assert stored_files(media_in_tmp) == []
+    assert response.status_code == 201, response.data
+    first = response.data["choices"][0]
+    assert first["image_link"] and first["image_alt"] == "" and first["text"] == ""
+    assert len(stored_files(media_in_tmp)) == 1
 
 
 def test_failed_save_removes_new_files(
@@ -249,10 +251,10 @@ def test_invalid_data_field(teacher_client: APIClient, course: Course, media_in_
 def test_matching_left_image_and_distractor_rules(
     teacher_client: APIClient, course: Course, media_in_tmp: Path
 ) -> None:
-    """ฝั่งซ้ายเป็นรูปได้ (ต้องมีคำอธิบาย) ; ตัวหลอกแนบรูปไม่ได้"""
+    """ฝั่งซ้ายเป็นรูปได้ (คำอธิบายรูปไม่บังคับ — คฮ2) ; ตัวหลอกแนบรูปไม่ได้"""
     url = quizzes_url(course, f"{make_quiz(course).pk}/questions/")
     pairs = matching_payload()["pairs"]
-    pairs[0] = {"left_image_alt": "เลขห้า", "right_text": "int"}
+    pairs[0] = {"right_text": "int"}
 
     ok = teacher_client.post(
         url, multipart(matching_payload(pairs=pairs), pair_image_0=upload(PNG)), format="multipart"

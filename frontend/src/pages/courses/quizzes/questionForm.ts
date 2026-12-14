@@ -88,7 +88,7 @@ export type ChoiceDraft = {
   text: string
   /** ลิงก์รูปที่บันทึกไว้แล้ว ; ไม่มี = null */
   imageLink: string | null
-  /** คำอธิบายรูป — ต้องกรอกเมื่อตัวเลือกมีแต่รูปไม่มีข้อความ (image_alt_required ของ backend) */
+  /** คำอธิบายรูป — ไม่บังคับ (คฮ2 — ขั้น 5.9 ค) ; ว่าง → ผู้เรียนเห็น / ได้ยิน "รูปที่ N" */
   imageAlt: string
   /** รูปใหม่ที่เลือกแล้วแต่ยังไม่ส่ง — ส่งตอนกด "บันทึกข้อนี้" (คธ1) */
   newImage: File | null
@@ -132,7 +132,7 @@ export type QuestionErrors = {
   /** ปัญหาของทั้งกลุ่มตัวเลือก (จำนวน / ยังไม่เลือกคำตอบที่ถูก) */
   choices?: string
   choiceText?: Record<string, string>
-  /** error ของช่องคำอธิบายรูป ผูกกับ key ของตัวเลือกเหมือน choiceText */
+  /** error ของช่องคำอธิบายรูปจาก server (เช่น ยาวเกิน) ผูกกับ key ของตัวเลือกเหมือน choiceText — ช่องนี้ไม่บังคับ (คฮ2) */
   choiceAlt?: Record<string, string>
   answer?: string
   /** จับคู่ — ปัญหาของทั้งข้อ (จำนวนคู่ / จำนวนตัวเลือกที่ผู้เรียนเห็น) แสดงในกล่องตัวเลือกที่ผู้เรียนเห็น */
@@ -319,7 +319,6 @@ export function validateQuestion(form: QuestionForm): QuestionErrors {
     errors.choices = 'correct_choice_required'
   }
   const choiceText: Record<string, string> = {}
-  const choiceAlt: Record<string, string> = {}
   const seen = new Set<string>()
   for (const choice of form.choices) {
     // เทียบซ้ำแบบตัดช่องว่างหัวท้าย ตัวพิมพ์เล็ก / ใหญ่นับว่าต่างกัน (same_text() ของ backend)
@@ -327,12 +326,9 @@ export function validateQuestion(form: QuestionForm): QuestionErrors {
     const image = choiceHasImage(choice)
     if (!text && !image) choiceText[choice.key] = 'choice_text_or_image_required'
     else if (text && seen.has(text)) choiceText[choice.key] = 'choice_duplicate'
-    // มีแต่รูป → ต้องบอกว่ารูปคืออะไร ให้โปรแกรมอ่านหน้าจออ่านได้ (validate_mcq ของ backend)
-    if (image && !text && !choice.imageAlt.trim()) choiceAlt[choice.key] = 'image_alt_required'
     if (text) seen.add(text)
   }
   if (Object.keys(choiceText).length > 0) errors.choiceText = choiceText
-  if (Object.keys(choiceAlt).length > 0) errors.choiceAlt = choiceAlt
   return errors
 }
 
@@ -377,14 +373,12 @@ function validateMatching(form: QuestionForm & { kind: 'matching' }): QuestionEr
     errors.pairs = 'option_count_invalid'
   }
   const pairLeft: Record<string, string> = {}
-  const pairAlt: Record<string, string> = {}
   const pairRight: Record<string, string> = {}
   const answers = new Set<string>()
   for (const pair of form.pairs) {
     const left = pair.leftText.trim()
     const image = pairHasImage(pair)
     if (!left && !image) pairLeft[pair.key] = 'pair_left_required'
-    else if (image && !left && !pair.imageAlt.trim()) pairAlt[pair.key] = 'image_alt_required'
     const right = pair.rightText.trim()
     if (!right) pairRight[pair.key] = 'required'
     else answers.add(right)
@@ -396,7 +390,6 @@ function validateMatching(form: QuestionForm & { kind: 'matching' }): QuestionEr
     else if (answers.has(text)) distractor[item.key] = 'distractor_matches_answer'
   }
   if (Object.keys(pairLeft).length > 0) errors.pairLeft = pairLeft
-  if (Object.keys(pairAlt).length > 0) errors.pairAlt = pairAlt
   if (Object.keys(pairRight).length > 0) errors.pairRight = pairRight
   if (Object.keys(distractor).length > 0) errors.distractor = distractor
   return errors

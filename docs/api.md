@@ -85,13 +85,13 @@
 | `password_too_similar` | `new_password` | รหัสผ่านใหม่คล้ายชื่อ/อีเมลของผู้ใช้ | 1.7 |
 | `duplicate_in_file` | คอลัมน์ `email` / `student_or_staff_id` ในรายงาน CSV | ค่าซ้ำกับแถวก่อนหน้าในไฟล์เดียวกัน (แถวที่ซ้ำอยู่ใน `duplicate_of`) | 2.4 |
 | `csv_admin_not_allowed` | คอลัมน์ `role` ในรายงาน CSV | แถวที่บทบาทเป็นผู้ดูแลระบบ — สร้างจาก CSV ไม่ได้ | 2.4 |
+| `excel_number` | `student_or_staff_id` (เพิ่ม / แก้ผู้ใช้ + คอลัมน์ในรายงาน CSV) | รหัสหน้าตาเหมือนเลขที่ Excel ย่อ เช่น `6.9E+08` (เลขจริงหายแล้ว — คอ1) ; ส่งรหัสเดิมของบัญชีมาได้ | 5.9 ค |
 | `does_not_exist` | ช่องที่เลือกจากรายการ เช่น `teacher` | รหัสที่ส่งมาไม่มีอยู่ในระบบ (รหัสมาตรฐานของ DRF) | 3.3 |
 | `course_code_duplicate` | `code` | รหัสวิชาซ้ำกับวิชาอื่นในปีการศึกษา + ภาคเรียนเดียวกัน | 3.3 |
 | `teacher_not_assignable` | `teacher` | ผู้สอนที่เลือกไม่ใช่บัญชีผู้สอน หรือถูกระงับ | 3.3 |
 | `quiz_range_invalid` | `available_until` | แบบทดสอบ: เวลาปิดไม่อยู่หลังเวลาเปิด (§11) | 5.3 |
 | `choice_count_invalid` / `correct_choice_required` | `choices` | ปรนัย: ไม่ใช่ 2–6 ตัวเลือก (คฎ2) / ตัวที่ถูกไม่ใช่ 1 ตัว (§11.4) | 5.3 |
 | `choice_text_or_image_required` / `choice_duplicate` | `choices.N.text` | ตัวเลือกไม่มีทั้งข้อความและรูป / ข้อความซ้ำตัวอื่น (§11.4) | 5.3 |
-| `image_alt_required` | `choices.N.image_alt` / `pairs.N.left_image_alt` | มีแต่รูปไม่มีข้อความ ต้องมีคำอธิบายรูป (§11.4) | 5.3 |
 | `pair_count_invalid` / `option_count_invalid` | `pairs` | จับคู่: คู่ปกติไม่ใช่ 1–10 / ตัวเลือกฝั่งขวาไม่ซ้ำไม่ใช่ 2–10 (§11.4) | 5.3 |
 | `pair_left_required` | `pairs.N.left_text` | คู่ปกติไม่มีข้อความหรือรูปฝั่งซ้าย (§11.4) | 5.3 |
 | `distractor_matches_answer` | `pairs.N.right_text` | ตัวหลอกซ้ำกับคำตอบของคู่ (§11.4) | 5.3 |
@@ -290,6 +290,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - ≤ 1 MB และ ≤ 500 แถวข้อมูล ; แถวว่างทั้งแถวถูกข้าม (เลขแถวยังนับตาม Excel)
 - `role`: `teacher` / `student` / `ผู้สอน` / `ผู้เรียน` (ไม่สนตัวพิมพ์ — ผู้ใช้เลือกแบบ ก) ; `admin` / `ผู้ดูแลระบบ` → `csv_admin_not_allowed`
 - `student_or_staff_id` ว่างได้ ; ช่องอื่นตรวจด้วยกติกาเดียวกับเพิ่มบัญชีทีละคน (§7.1)
+- ช่องที่เขียนแบบ `="…"` (สูตรข้อความของ Excel — ไฟล์ตัวอย่างเขียนรหัสแบบนี้ ให้ Excel แสดงเลขเต็ม ; คอ2) ถูกลอกเหลือค่าข้างใน ; รหัสรูป `6.9E+08` → `excel_number` (คอ1)
 
 **รายงาน** (คำตอบของ `import/validate/` และ `report` ของ `csv_invalid`):
 
