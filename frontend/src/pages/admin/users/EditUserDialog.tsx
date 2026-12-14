@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next'
 import { updateAdminUser, type AdminUser, type AdminUserUpdate } from '../../../api/adminUsers'
 import { useAuth } from '../../../auth/AuthContext'
 import { Button, Dialog, DialogBody, DialogFooter, DialogHeader } from '../../../components/ui'
+import { WarnIcon } from './icons'
 import { UserFields } from './UserFields'
 import { applySaveError, type UserFormValues } from './userForm'
 import { invalidateUserLists } from './invalidateUsers'
@@ -151,12 +152,26 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
             </p>
           )}
           {!isSelf && onRequestDelete && (
-            // ส่วนลบบัญชี: เส้นคั่นแยกจากช่องกรอก ให้เห็นว่าเป็นการกระทำคนละเรื่องกับ "บันทึก"
+            // ส่วนลบบัญชี — คนละเรื่องกับ "บันทึก" จึงแยกออกมา:
+            //   มือถือ: กล่องแบบเดียวกับ FormGroup (ข้อมูลผู้ใช้ / บทบาท) หัวกล่องมีไอคอนเตือน
+            //   จอใหญ่: ไม่มีกล่อง มีเส้นคั่นด้านบน + หัวข้อเล็ก (แก้จากการทดสอบใน Chrome ขั้น 5.9 ก)
             <section
               aria-labelledby={deleteHeadingId}
-              className="flex flex-col gap-2 border-t border-line pt-4"
+              className={
+                'flex flex-col gap-2 rounded-card border border-line bg-surface px-4 pt-[18px] pb-4 ' +
+                'lg:rounded-none lg:border-0 lg:border-t lg:bg-transparent lg:px-0 lg:pt-4 lg:pb-0'
+              }
             >
-              <h3 id={deleteHeadingId} className="m-0 text-[15px] font-semibold text-ink">
+              <h3
+                id={deleteHeadingId}
+                className="m-0 flex items-center gap-2.5 font-display text-lg font-semibold text-ink lg:font-sans lg:text-[15px]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-[30px] items-center justify-center rounded-full bg-bad-soft text-bad lg:hidden"
+                >
+                  <WarnIcon />
+                </span>
                 {t('adminUsers.deleteSection')}
               </h3>
               <p className="m-0 text-[13.5px] leading-[1.55] text-ink-muted">
@@ -164,9 +179,10 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
               </p>
               {!user.has_linked_data && (
                 <div>
+                  {/* -ml-2: ตัวอักษรของปุ่มตรงขอบซ้ายของข้อความด้านบน แต่ยังเหลือที่ว่างรอบปุ่มให้กรอบโฟกัส */}
                   <Button
                     variant="danger-text"
-                    className="px-0"
+                    className="-ml-2"
                     disabled={isSubmitting}
                     onClick={() => onRequestDelete(user)}
                   >

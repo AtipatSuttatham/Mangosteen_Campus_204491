@@ -52,7 +52,9 @@ export function UserFields({ register, errors, lockedRole, firstFieldRef, identi
     ? {
         readOnly: true,
         'aria-describedby': identityNoteId,
-        inputClassName: 'border-line! bg-canvas text-ink-muted',
+        // pr-10!: ที่ว่างขวาพอแค่แม่กุญแจ (ค่าเดิมของ TextField 72px เผื่อปุ่ม "แสดง" ของช่องรหัสผ่าน
+        // ทำให้อีเมลยาวถูกตัดบนจอ 320px — พบตอนทดสอบใน Chrome ขั้น 5.9 ก)
+        inputClassName: 'border-line! bg-canvas text-ink-muted pr-10!',
         trailing: (
           <span className="flex h-10 items-center pr-2.5 text-ink-muted">
             <LockIcon />
