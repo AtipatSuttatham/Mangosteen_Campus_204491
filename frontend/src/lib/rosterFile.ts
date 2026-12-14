@@ -3,6 +3,7 @@
  *
  *   readRosterFile(file)   ไฟล์ .xlsx / .csv / .txt → รายการรหัสนักศึกษาหรืออีเมล
  *   findIdentifiers(rows)  ตารางข้อความ → หาคอลัมน์ที่ใช้ แล้วดึงรายการออกมา
+ *   rosterSampleCsv(kind)  ไฟล์ตัวอย่างให้ผู้สอนดาวน์โหลด — แบบรหัสนักศึกษา / แบบอีเมล (ขั้น 5.9 ข)
  *
  * ไฟล์ไม่ถูกส่งขึ้น server — ส่งเฉพาะรายการที่ดึงได้ตอนผู้สอนกดตรวจรายการ
  *
@@ -15,6 +16,7 @@
  * ตัวอ่าน Excel โหลดเฉพาะตอนเลือกไฟล์ .xlsx (คนที่ไม่ได้ใช้ไม่ต้องโหลด)
  */
 import { MAX_IDENTIFIERS } from '../api/enrollments'
+import { toCsv } from './csvFiles'
 
 /** ขนาดไฟล์สูงสุด (เท่ากับการนำเข้า CSV ของก้อน 2) */
 export const MAX_ROSTER_FILE_BYTES = 1024 * 1024
@@ -23,8 +25,11 @@ export const MAX_ROSTER_FILE_BYTES = 1024 * 1024
 const HEADER_SEARCH_ROWS = 10
 
 /** ชื่อหัวคอลัมน์ที่รู้จัก (ตัวพิมพ์เล็ก) — รวมหัวตารางของไฟล์นำเข้าบัญชี */
-const ID_HEADERS = ['รหัสนักศึกษา', 'รหัสนักศึกษา/พนักงาน', 'รหัส', 'student_or_staff_id']
-const EMAIL_HEADERS = ['อีเมล', 'email']
+// หัวตารางของไฟล์ตัวอย่าง (rosterSampleCsv) อยู่ในรายการที่รู้จักด้วยเสมอ — ไฟล์ตัวอย่างจึงอ่านได้แน่นอน
+const ID_SAMPLE_HEADER = 'รหัสนักศึกษา'
+const EMAIL_SAMPLE_HEADER = 'อีเมล'
+const ID_HEADERS = [ID_SAMPLE_HEADER, 'รหัสนักศึกษา/พนักงาน', 'รหัส', 'student_or_staff_id']
+const EMAIL_HEADERS = [EMAIL_SAMPLE_HEADER, 'email']
 
 /** สาเหตุที่อ่านไฟล์ไม่ได้ (หน้าจอแปลเป็นข้อความจาก th.ts) */
 export type RosterFileProblem =
@@ -157,4 +162,23 @@ export async function readRosterFile(file: File): Promise<RosterFile> {
     throw new RosterFileError('too_many', identifiers.length)
   }
   return { name: file.name, identifiers, sheet, column }
+}
+
+/** ชนิดของไฟล์ตัวอย่าง: รายการรหัสนักศึกษา หรือรายการอีเมล */
+export type RosterSampleKind = 'id' | 'email'
+
+/**
+ * ไฟล์ตัวอย่างรายชื่อ (ขั้น 5.9 ข — ผู้ใช้ขอ 2 แบบ: รหัส / อีเมล) — CSV คอลัมน์เดียว หัวตาราง + ข้อมูลสมมติ 3 แถว
+ * หัวตารางใช้ ID_SAMPLE_HEADER / EMAIL_SAMPLE_HEADER ซึ่งอยู่ใน ID_HEADERS / EMAIL_HEADERS ของไฟล์นี้
+ * (ไฟล์ตัวอย่างจึงอ่านด้วย readRosterFile ได้เสมอ — test ตรวจโดยอ่านย้อนกลับ)
+ * ข้อมูลในไฟล์เป็นเนื้อหาของไฟล์ ไม่ใช่ข้อความบนหน้าจอ จึงไม่อยู่ใน th.ts (แบบเดียวกับ sampleCsv ของก้อน 2)
+ */
+export function rosterSampleCsv(kind: RosterSampleKind): string {
+  if (kind === 'id') return toCsv([[ID_SAMPLE_HEADER], ['690000001'], ['690000002'], ['690000003']])
+  return toCsv([
+    [EMAIL_SAMPLE_HEADER],
+    ['s690000001@example.com'],
+    ['s690000002@example.com'],
+    ['s690000003@example.com'],
+  ])
 }
