@@ -157,7 +157,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 #### `Answer`
 - **หน้าที่**: คำตอบ 1 ข้อ ต่อ 1 attempt — `response` (JSONB)
 - **เขียนโดย**: ผู้เรียน (บันทึกเป็นระยะ) ; ตัวตรวจอัตโนมัติ (`is_correct`, `points_awarded`) ; ผู้สอน (อัตนัย: `points_awarded`, `feedback`)
-- **รูปแบบ `response`**: `{"choice_id": N}` / `{"blanks": {"1": N, "2": M}}` / `{"pairs": {"<id คู่>": "<ข้อความฝั่งขวา>"}}` / `{"text": "…"}`
+- **รูปแบบ `response`**: `{"choice": N}` / `{"blanks": {"1": N, "2": M}}` / `{"pairs": {"<id คู่>": "<ข้อความฝั่งขวา>"}}` / `{"text": "…"}`
 - **invariant**: `(attempt, question)` unique ; dropdown `is_correct=True` เมื่อถูกครบทุกช่อง
 
 ---

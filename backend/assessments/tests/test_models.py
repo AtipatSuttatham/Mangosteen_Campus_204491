@@ -287,7 +287,7 @@ def test_answer_unique_per_question_and_not_negative(
     quiz: Quiz, question: Question, student: User
 ) -> None:
     attempt = make_attempt(quiz, student)
-    Answer.objects.create(attempt=attempt, question=question, response={"choice_id": 1})
+    Answer.objects.create(attempt=attempt, question=question, response={"choice": 1})
     with pytest.raises(IntegrityError), transaction.atomic():
         Answer.objects.create(attempt=attempt, question=question)
     other = Question.objects.create(quiz=quiz, question_type="mcq", text="ข้อ 2")

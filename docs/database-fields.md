@@ -176,7 +176,7 @@
 | `points_awarded` | ได้กี่คะแนน (dropdown / matching คิดตามสัดส่วนที่ถูก) |
 | `feedback` | ความเห็นผู้สอน (อัตนัย) |
 
-รูปแบบ `response`: mcq/true_false → `{"choice_id": 501}` · dropdown → `{"blanks": {"1": 511, "2": 514}}` · matching → `{"pairs": {"<id คู่>": "<ข้อความฝั่งขวา>"}}` · short_answer → `{"text": "..."}`
+รูปแบบ `response`: mcq/true_false → `{"choice": 501}` · dropdown → `{"blanks": {"1": 511, "2": 514}}` · matching → `{"pairs": {"<id คู่>": "<ข้อความฝั่งขวา>"}}` · short_answer → `{"text": "..."}`
 
 ---
 
