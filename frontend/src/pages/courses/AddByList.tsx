@@ -9,6 +9,7 @@
  * - รายการจากไฟล์แทนที่รายการเดิมในช่อง (ผู้ใช้เลือกแบบ ช2)
  * - อ่านไฟล์ไม่ได้ → รายการในช่องไม่เปลี่ยน
  * - ตารางเป็นแค่ผลตรวจ: ตอนกดเพิ่ม backend ตรวจซ้ำ และรายงานผลจริงเสมอ
+ * - ขั้น 5.9 ข: ใต้พื้นที่เลือกไฟล์มีปุ่มดาวน์โหลดไฟล์ตัวอย่าง 2 แบบ (รหัสนักศึกษา / อีเมล) — สร้างในหน้าเว็บ
  */
 import type { TFunction } from 'i18next'
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
@@ -25,9 +26,10 @@ import {
 } from '../../api/enrollments'
 import { errorMessage } from '../../api/errors'
 import { Button, DialogBody, DialogFooter } from '../../components/ui'
-import { readRosterFile, RosterFileError, type RosterFile } from '../../lib/rosterFile'
+import { downloadCsv } from '../../lib/csvFiles'
+import { readRosterFile, rosterSampleCsv, RosterFileError, type RosterFile } from '../../lib/rosterFile'
 import { AddReport } from './AddReport'
-import { SheetIcon, UploadIcon, WarnIcon } from './icons'
+import { DownloadIcon, SheetIcon, UploadIcon, WarnIcon } from './icons'
 import { ReviewList, ReviewSummary } from './ReviewList'
 import { sortRows } from './reviewRows'
 import { useRefreshCourse } from './useCoursePage'
@@ -273,6 +275,22 @@ export function AddByList({ course, active, onDone, onBusyChange, onWideChange }
           >
             {work === 'reading' ? t('addStudents.readingFile') : t('addStudents.chooseFile')}
           </Button>
+        </div>
+
+        {/* ไฟล์ตัวอย่าง: ให้ผู้สอนเห็นรูปแบบที่ระบบอ่านได้ แล้วพิมพ์ทับได้เลย (ขั้น 5.9 ข) */}
+        <div className="-mt-1 flex flex-wrap items-center gap-x-1 text-[13.5px] text-ink-muted">
+          <span className="mr-1">{t('addStudents.sampleLabel')}</span>
+          {(['id', 'email'] as const).map((kind) => (
+            <Button
+              key={kind}
+              variant="text"
+              className="h-9 gap-1.5"
+              onClick={() => downloadCsv(t(`addStudents.sampleFileName.${kind}`), rosterSampleCsv(kind))}
+            >
+              <DownloadIcon />
+              {t(`addStudents.sample.${kind}`)}
+            </Button>
+          ))}
         </div>
 
         {fileFailure && (

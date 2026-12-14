@@ -8,6 +8,7 @@ import { ApiError } from '../../api/client'
 import * as coursesApi from '../../api/courses'
 import * as enrollmentsApi from '../../api/enrollments'
 import type { PreviewRow } from '../../api/enrollments'
+import * as csvFiles from '../../lib/csvFiles'
 import {
   emptyResult,
   makeCourse,
@@ -16,6 +17,13 @@ import {
   renderCoursePage as renderPage,
   roster,
 } from './testUtils'
+
+// ไฟล์ตัวอย่าง (ขั้น 5.9 ข): แทนที่การดาวน์โหลดจริง — ตรวจแค่ชื่อไฟล์ + เนื้อไฟล์ที่ส่งให้เบราว์เซอร์
+vi.mock('../../lib/csvFiles', async (importOriginal) => ({
+  ...(await importOriginal<typeof csvFiles>()),
+  downloadCsv: vi.fn(),
+}))
+const downloadCsv = vi.mocked(csvFiles.downloadCsv)
 
 vi.mock('../../api/courses', async (importOriginal) => ({
   ...(await importOriginal<typeof coursesApi>()),
@@ -267,6 +275,25 @@ describe('หน้าต่างเพิ่มผู้เรียน', () =
     await user.click(within(dialog).getByRole('button', { name: 'ค้นหาทีละคน' }))
 
     expect(await within(dialog).findByText('อยู่ในรายวิชาแล้ว')).toBeInTheDocument()
+  })
+
+  it('ไฟล์ตัวอย่าง 2 แบบ (ขั้น 5.9 ข): แบบรหัสนักศึกษา / แบบอีเมล ดาวน์โหลดเป็น CSV คอลัมน์เดียว', async () => {
+    downloadCsv.mockClear()
+    const { user, dialog } = await openList('')
+
+    await user.click(within(dialog).getByRole('button', { name: 'แบบรหัสนักศึกษา' }))
+    await user.click(within(dialog).getByRole('button', { name: 'แบบอีเมล' }))
+
+    expect(downloadCsv).toHaveBeenNthCalledWith(
+      1,
+      'ตัวอย่างรายชื่อ-รหัสนักศึกษา.csv',
+      expect.stringContaining('รหัสนักศึกษา'),
+    )
+    expect(downloadCsv).toHaveBeenNthCalledWith(
+      2,
+      'ตัวอย่างรายชื่อ-อีเมล.csv',
+      expect.stringContaining('อีเมล'),
+    )
   })
 
   it('อ่านไฟล์ไม่ได้ แล้ววางรายการตรวจผ่าน → กลับมาแก้ ข้อความไฟล์เดิมไม่ค้าง', async () => {

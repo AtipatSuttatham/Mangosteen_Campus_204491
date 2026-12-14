@@ -107,6 +107,16 @@ export function UploadIcon() {
   )
 }
 
+/** ลูกศรลงสู่ถาด: ปุ่มดาวน์โหลดไฟล์ตัวอย่าง (ขั้น 5.9 ข — แบบเดียวกับหน้านำเข้าผู้ใช้) */
+export function DownloadIcon() {
+  return (
+    <LineIcon>
+      <path d="M12 5v10M8 11l4 4 4-4" />
+      <path d="M5 15v4h14v-4" />
+    </LineIcon>
+  )
+}
+
 /** ตาราง: แถบบอกไฟล์ที่อ่านแล้ว */
 export function SheetIcon() {
   return (

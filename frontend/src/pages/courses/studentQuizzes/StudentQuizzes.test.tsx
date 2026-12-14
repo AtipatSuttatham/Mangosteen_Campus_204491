@@ -319,11 +319,13 @@ describe('หน้าก่อนเริ่มทำ', () => {
 })
 
 describe('ปุ่มเริ่มทำ / ทำต่อ (ขั้น 5.6 ข)', () => {
-  it('กดเริ่ม → backend สร้างการทำ → ไปหน้าทำของครั้งนั้น', async () => {
+  it('กดเริ่ม → ถามยืนยัน → backend สร้างการทำ → ไปหน้าทำของครั้งนั้น', async () => {
     fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1))
     startAttempt.mockResolvedValue({ attempt: makeFullAttempt(41), created: true })
     const { user, router } = renderAt('/courses/5/quizzes/1')
     await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 1' }))
+    expect(startAttempt).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'เริ่มทำ' }))
     expect(await screen.findByText('หน้าทำแบบทดสอบ')).toBeInTheDocument()
     expect(startAttempt).toHaveBeenCalledWith(5, 1)
     expect(router.state.location.pathname).toBe('/courses/5/quizzes/1/attempts/41')
@@ -334,8 +336,26 @@ describe('ปุ่มเริ่มทำ / ทำต่อ (ขั้น 5.6 
     startAttempt.mockRejectedValue(new ApiError(409, 'quiz_closed'))
     const { user } = renderAt('/courses/5/quizzes/1')
     await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 1' }))
+    await user.click(screen.getByRole('button', { name: 'เริ่มทำ' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(fetchStudentQuiz.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('ยืนยันก่อนเริ่มทุกครั้ง (คส1): ครั้งที่ 2 บอกเวลา + ครั้งที่เหลือ ; กด "ยกเลิก" → ไม่เริ่ม', async () => {
+    fetchStudentQuiz.mockResolvedValue(
+      makeQuizDetail(1, { time_limit_minutes: 20, max_attempts: 3, attempt_count: 1, attempts_left: 2 }),
+    )
+    const { user } = renderAt('/courses/5/quizzes/1')
+    await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 2' }))
+
+    const dialog = screen.getByRole('alertdialog', { name: 'เริ่มทำครั้งที่ 2?' })
+    expect(within(dialog).getByText(/มีเวลา 20 นาที นาฬิกาเดินทันทีที่เริ่ม/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/หลังเริ่มครั้งนี้ จะทำได้อีก 1 ครั้ง/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'ยกเลิก' })).toHaveFocus()
+
+    await user.click(within(dialog).getByRole('button', { name: 'ยกเลิก' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(startAttempt).not.toHaveBeenCalled()
   })
 
   it('มีการทำค้าง → ปุ่ม "ทำต่อ" เป็นลิงก์ไปหน้าทำของครั้งนั้น (ไม่สร้างครั้งใหม่)', async () => {

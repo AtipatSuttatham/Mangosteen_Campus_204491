@@ -10,6 +10,7 @@ import {
   MAX_ROSTER_FILE_BYTES,
   parseDelimited,
   readRosterFile,
+  rosterSampleCsv,
   RosterFileError,
 } from './rosterFile'
 
@@ -161,5 +162,21 @@ describe('readRosterFile', () => {
     expect(failure.problem).toBe('too_many')
     expect(failure.total).toBe(501)
     await expect(readRosterFile(textFile('a.txt', lines(500)))).resolves.toBeTruthy()
+  })
+})
+
+describe('rosterSampleCsv (ขั้น 5.9 ข)', () => {
+  it.each([
+    ['id', 'รหัสนักศึกษา', ['690000001', '690000002', '690000003']],
+    ['email', 'อีเมล', ['s690000001@example.com', 's690000002@example.com', 's690000003@example.com']],
+  ] as const)('ไฟล์ตัวอย่างแบบ %s อ่านกลับด้วยตัวอ่านจริงได้ครบ (หัวตาราง %s)', async (kind, column, ids) => {
+    const result = await readRosterFile(textFile('ตัวอย่าง.csv', rosterSampleCsv(kind)))
+
+    expect(result.column).toBe(column)
+    expect(result.identifiers).toEqual(ids)
+  })
+
+  it('ข้อมูลในไฟล์ตัวอย่างเป็นข้อมูลสมมติ (อีเมล @example.com)', () => {
+    expect(rosterSampleCsv('email')).not.toMatch(/@(?!example\.com)/)
   })
 })

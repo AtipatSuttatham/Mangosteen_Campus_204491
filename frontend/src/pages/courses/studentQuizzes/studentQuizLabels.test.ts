@@ -10,6 +10,7 @@ import {
   countedAttemptId,
   groupQuizzes,
   quizFlag,
+  startConfirmLines,
   studentModuleLabel,
   usedLabel,
   windowLabel,
@@ -120,5 +121,28 @@ describe('countedAttemptId — ครั้งที่นับ = คะแน�
     const doing = makeAttempt(2, { status: 'in_progress', score: null, graded_at: null, submitted_at: null })
     expect(countedAttemptId([doing, makeAttempt(1, { score: '3.00' })])).toBe(1)
     expect(countedAttemptId([doing])).toBeNull()
+  })
+})
+
+describe('startConfirmLines — หน้าต่างยืนยันก่อนเริ่ม (คส1 ขั้น 5.9 ข)', () => {
+  it('จับเวลา + เหลือหลังเริ่ม (attempts_left นับก่อนเริ่ม → ลบ 1)', () => {
+    const quiz = makeStudentQuiz(1, { time_limit_minutes: 20, max_attempts: 3, attempts_left: 3 })
+    expect(startConfirmLines(t, quiz)).toEqual([
+      'มีเวลา 20 นาที นาฬิกาเดินทันทีที่เริ่ม และเดินต่อแม้ปิดหน้านี้',
+      'หลังเริ่มครั้งนี้ จะทำได้อีก 2 ครั้ง ระบบนับครั้งที่ได้คะแนนสูงสุด',
+    ])
+  })
+
+  it('ครั้งสุดท้าย → บอกว่าเป็นครั้งสุดท้าย', () => {
+    const quiz = makeStudentQuiz(1, { max_attempts: 2, attempts_left: 1 })
+    expect(startConfirmLines(t, quiz)[1]).toBe('นี่เป็นครั้งสุดท้ายที่ทำได้')
+  })
+
+  it('ไม่จับเวลา + ไม่จำกัดครั้ง', () => {
+    const quiz = makeStudentQuiz(1, { time_limit_minutes: null, max_attempts: null, attempts_left: null })
+    expect(startConfirmLines(t, quiz)).toEqual([
+      'ไม่จับเวลา ปิดหน้าแล้วกลับมาทำต่อได้จนถึงวันปิด',
+      'ทำได้ไม่จำกัดจำนวนครั้ง ระบบนับครั้งที่ได้คะแนนสูงสุด',
+    ])
   })
 })

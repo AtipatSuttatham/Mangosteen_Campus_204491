@@ -104,6 +104,11 @@ export type QuestionMediaSectionProps = {
    * ต้องเป็นงานทันที (ไม่ใช่ Promise) เพราะเรียกก่อนเปิดหน้าต่างเลือกไฟล์ในการกดครั้งเดียวกัน
    */
   checkBeforeAttach: () => boolean
+  /**
+   * ข้อในตัวแก้กรอกครบตามเงื่อนไขแล้ว (ตรวจในหน้าแบบเดียวกับ checkBeforeAttach) — ขั้น 5.9 ข:
+   * ข้อความเตือน "แก้ช่องสีแดงก่อนแนบไฟล์" หายเองเมื่อค่านี้เป็น true
+   */
+  formReady: boolean
   /** ข้อใหม่: บันทึกข้อ ; ไม่สำเร็จ = null (ตัวแก้แสดงเหตุผลเอง) */
   saveBeforeAttach: () => Promise<QuizQuestion | null>
   /** สื่อของข้อเปลี่ยน → แท็บแก้แคช (หน้าจอเปลี่ยนทันที) */
@@ -120,6 +125,7 @@ export function QuestionMediaSection({
   locked,
   busy,
   checkBeforeAttach,
+  formReady,
   saveBeforeAttach,
   onMediaChange,
   onAttached,
@@ -153,6 +159,11 @@ export function QuestionMediaSection({
   const [removeError, setRemoveError] = useState<string>()
   const [altDrafts, setAltDrafts] = useState<Record<number, string>>({})
   const [altErrors, setAltErrors] = useState<Record<number, string>>({})
+
+  // ขั้น 5.9 ข (ผู้ใช้ขอ): ข้อความเตือนแนบไฟล์หายเองเมื่อกรอกครบ — ปรับ state ระหว่างวาด (แบบที่ React แนะนำ
+  // สำหรับค่าที่ขึ้นกับ prop) แทน useEffect เพื่อไม่ให้มีจังหวะที่ยังเห็นข้อความเก่าอยู่ 1 ภาพ ;
+  // กรอกผิดอีกครั้งไม่ขึ้นเองจนกว่าจะกดแนบใหม่ (ไม่ให้ข้อความแดงเด้งขึ้นระหว่างพิมพ์ทั้งที่ยังไม่ได้กดแนบ)
+  if (needQuestion && formReady) setNeedQuestion(false)
 
   const media = [...(question?.media ?? [])].sort((a, b) => a.order - b.order)
   const full = media.length >= MEDIA_MAX
