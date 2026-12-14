@@ -13,13 +13,15 @@
  *   การทำที่ผ่านมา (AttemptHistory — ซ่อนถ้ายังไม่เคยทำ)
  *
  * - ปุ่มเริ่ม / ทำต่อ (ขั้น 5.6 ข): เริ่มใหม่ = ขอ backend สร้างการทำ → ไปหน้าทำ ; มีการทำค้าง = ไปหน้าทำของครั้งนั้นเลย
+ * - ขั้น 5.9 ข (ผู้ใช้เลือก คส1): เริ่มใหม่**ถามยืนยันทุกครั้ง** — บอกครั้งที่ / เวลาทำ / ครั้งที่เหลือหลังเริ่ม
+ *   (เดิมมีแค่ข้อความข้างปุ่ม ผู้เรียนกดเริ่มครั้งที่ 2 ขึ้นไปโดยไม่ทันเห็นว่านาฬิกาจะเดินทันที) ; "ทำต่อ" ไม่ถาม
  * - ส่งแล้วไม่กลับมาหน้านี้ — ผลแสดงที่หน้าผลการทำ (ขั้น 5.7 ก) ; การทำที่ผ่านมามีลิงก์ "ดูผล" ทุกครั้งที่ส่งแล้ว
  * - ผู้สอน / ผู้ดูแลระบบที่อยู่เดียวกันเห็นหน้าแก้แบบทดสอบ (CourseRoutes.QuizRoute สลับตามบทบาท)
  * - ไม่พบ / ไม่มีสิทธิ์ / ที่อยู่ย่อยของผู้สอน (/questions, /settings) → "ไม่พบแบบทดสอบ" (backend ตอบ 404 เหมือนกัน)
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useMatch, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
@@ -27,7 +29,7 @@ import { fetchStudentModules } from '../../../api/content'
 import { fetchStudentCourse } from '../../../api/courses'
 import { errorMessage } from '../../../api/errors'
 import { fetchStudentQuiz, startAttempt, type StudentQuizDetail } from '../../../api/studentQuizzes'
-import { Button, buttonClassName, Card, Markdown } from '../../../components/ui'
+import { Button, buttonClassName, Card, ConfirmDialog, Markdown } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/datetime'
 import { StateMessage } from '../courseBits'
 import {
@@ -41,6 +43,7 @@ import { BackIcon, InfoIcon } from '../icons'
 import { formatPoints } from '../quizzes/quizLabels'
 import { AttemptHistory } from './AttemptHistory'
 import { StudentQuizTile } from './studentQuizIcons'
+import { startConfirmLines } from './studentQuizLabels'
 import type { QuizIntroFrom } from './StudentQuizRow'
 
 export default function StudentQuizPage() {
@@ -243,6 +246,8 @@ function StartPanel({ courseId, quiz }: { courseId: number; quiz: StudentQuizDet
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const takePath = (attemptId: number) => `/courses/${courseId}/quizzes/${quiz.id}/attempts/${attemptId}`
+  /** เปิดหน้าต่างยืนยันก่อนเริ่มอยู่ (คส1) */
+  const [confirming, setConfirming] = useState(false)
 
   const start = useMutation({
     mutationFn: () => startAttempt(courseId, quiz.id),
@@ -251,7 +256,11 @@ function StartPanel({ courseId, quiz }: { courseId: number; quiz: StudentQuizDet
       await refreshStudentQuiz(queryClient, courseId, quiz.id)
       void navigate(takePath(attempt.id))
     },
-    onError: () => void refreshStudentQuiz(queryClient, courseId, quiz.id),
+    onError: () => {
+      // ปิดหน้าต่างยืนยัน — เหตุที่เริ่มไม่ได้แสดงใต้ปุ่มเหมือนเดิม (ข้อมูลที่โหลดใหม่อาจเปลี่ยนกล่องเป็นเหตุที่เริ่มไม่ได้)
+      setConfirming(false)
+      void refreshStudentQuiz(queryClient, courseId, quiz.id)
+    },
   })
 
   const resumeId = quiz.in_progress_attempt
@@ -276,7 +285,7 @@ function StartPanel({ courseId, quiz }: { courseId: number; quiz: StudentQuizDet
             {t('studentQuizzes.resume')}
           </Link>
         ) : (
-          <Button className="lg:min-w-[170px]" onClick={() => start.mutate()} disabled={start.isPending}>
+          <Button className="lg:min-w-[170px]" onClick={() => setConfirming(true)} disabled={start.isPending}>
             {start.isPending
               ? t('studentQuizzes.starting')
               : t('studentQuizzes.start', { number: quiz.attempt_count + 1 })}
@@ -287,6 +296,19 @@ function StartPanel({ courseId, quiz }: { courseId: number; quiz: StudentQuizDet
         <p role="alert" className="m-0 text-[14.5px] text-danger lg:basis-full">
           {errorMessage(start.error instanceof ApiError ? start.error.code : 'unknown')}
         </p>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          tone="primary"
+          title={t('studentQuizzes.confirmStartTitle', { number: quiz.attempt_count + 1 })}
+          description={startConfirmLines(t, quiz)}
+          confirmLabel={t('studentQuizzes.confirmStart')}
+          pendingLabel={t('studentQuizzes.starting')}
+          // ระหว่างเริ่ม ปิดหน้าต่าง / กดซ้ำไม่ได้ (กันสร้างการทำ 2 ครั้ง — backend ก็กันซ้ำอีกชั้น)
+          pending={start.isPending}
+          onConfirm={() => start.mutate()}
+          onCancel={() => setConfirming(false)}
+        />
       )}
     </div>
   )

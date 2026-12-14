@@ -129,3 +129,22 @@ export function countedAttemptId(attempts: AttemptSummary[]): number | null {
   }
   return best?.id ?? null
 }
+
+/**
+ * ข้อความในหน้าต่างยืนยันก่อนเริ่ม (คส1): เวลาทำ + จำนวนครั้งที่เหลือหลังเริ่มครั้งนี้
+ * attempts_left มาจาก backend (นับก่อนเริ่ม) → หลังเริ่มเหลือ attempts_left − 1
+ */
+export function startConfirmLines(t: TFunction, quiz: StudentQuiz): string[] {
+  const time =
+    quiz.time_limit_minutes !== null
+      ? t('studentQuizzes.confirmStartTimed', { minutes: quiz.time_limit_minutes })
+      : t('studentQuizzes.confirmStartUntimed')
+  if (quiz.attempts_left === null) return [time, t('studentQuizzes.confirmStartUnlimited')]
+  const leftAfter = Math.max(quiz.attempts_left - 1, 0)
+  return [
+    time,
+    leftAfter === 0
+      ? t('studentQuizzes.confirmStartLast')
+      : t('studentQuizzes.confirmStartLeft', { count: leftAfter }),
+  ]
+}
