@@ -27,7 +27,13 @@ import {
 import { errorMessage } from '../../api/errors'
 import { Button, DialogBody, DialogFooter } from '../../components/ui'
 import { downloadCsv } from '../../lib/csvFiles'
-import { readRosterFile, rosterSampleCsv, RosterFileError, type RosterFile } from '../../lib/rosterFile'
+import {
+  excelShortened,
+  readRosterFile,
+  rosterSampleCsv,
+  RosterFileError,
+  type RosterFile,
+} from '../../lib/rosterFile'
 import { AddReport } from './AddReport'
 import { DownloadIcon, SheetIcon, UploadIcon, WarnIcon } from './icons'
 import { ReviewList, ReviewSummary } from './ReviewList'
@@ -79,6 +85,12 @@ export function AddByList({ course, active, onDone, onBusyChange, onWideChange }
   async function check(identifiers: string[]) {
     if (identifiers.length > MAX_IDENTIFIERS) {
       setError(t('addStudents.tooManyLines', { total: identifiers.length }))
+      return
+    }
+    // รหัสที่ Excel ย่อ (6.9E+08) — ส่งไปตรวจก็ได้แค่ "ไม่พบผู้ใช้" ; บอกเหตุผลจริงแทน (คอ1 — ขั้น 5.9 ค)
+    const shortened = excelShortened(identifiers)
+    if (shortened.length > 0) {
+      setError(t('addStudents.excelNumber', { count: shortened.length, example: shortened[0] }))
       return
     }
     setWork('checking')
@@ -291,6 +303,7 @@ export function AddByList({ course, active, onDone, onBusyChange, onWideChange }
               {t(`addStudents.sample.${kind}`)}
             </Button>
           ))}
+          <span className="basis-full">{t('addStudents.sampleExcelHint')}</span>
         </div>
 
         {fileFailure && (

@@ -3,7 +3,15 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ImportedUser } from '../api/adminUsers'
-import { guardFormula, passwordCsv, passwordFileName, sampleCsv, toCsv } from './csvFiles'
+import {
+  excelText,
+  guardFormula,
+  passwordCsv,
+  passwordFileName,
+  sampleCsv,
+  toCsv,
+  unwrapExcelText,
+} from './csvFiles'
 
 /** บัญชีที่นำเข้าแล้ว (ข้อมูลสมมติ) */
 function imported(row: number, overrides: Partial<ImportedUser> = {}): ImportedUser {
@@ -58,6 +66,26 @@ describe('sampleCsv', () => {
     expect(header).toBe('email,student_or_staff_id,first_name,last_name,role')
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) expect(row).toMatch(/^[^,]+@example\.com,/)
+  })
+
+  it('คอลัมน์รหัสเขียนแบบ ="…" ครอบด้วย " ตามกติกา CSV — Excel แสดงเลขเต็ม ไม่ย่อเป็น 6.9E+08 (คอ2)', () => {
+    const [, first] = lines(sampleCsv())
+    expect(first).toBe('s690000001@example.com,"=""690000001""",สมชาย,ใจดี,student')
+  })
+})
+
+describe('excelText / unwrapExcelText (ขั้น 5.9 ค — คอ2)', () => {
+  it('เขียนแล้วอ่านกลับได้ค่าเดิม (รวม " ข้างใน)', () => {
+    expect(excelText('690000001')).toBe('="690000001"')
+    for (const value of ['690000001', '0123', 'T0001', 'a"b']) {
+      expect(unwrapExcelText(excelText(value))).toBe(value)
+    }
+  })
+
+  it('ค่าที่ไม่ใช่รูปแบบนี้คืนตามเดิม (รวมสูตรอื่น)', () => {
+    for (const value of ['690000001', '=SUM(A1)', '"690000001"', '="690000001']) {
+      expect(unwrapExcelText(value)).toBe(value)
+    }
   })
 })
 

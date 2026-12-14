@@ -296,6 +296,18 @@ describe('หน้าต่างเพิ่มผู้เรียน', () =
     )
   })
 
+  it('รหัสที่ Excel ย่อ (6.9E+08) → บอกเหตุผลทันที ไม่ส่งไปตรวจ (คอ1 — ขั้น 5.9 ค)', async () => {
+    previewStudents.mockClear()
+    const { user, dialog } = await openList('670511{enter}6.9E+08')
+
+    await user.click(within(dialog).getByRole('button', { name: 'ตรวจรายการ' }))
+
+    expect(
+      await within(dialog).findByText(/รหัส 1 รายการอยู่ในรูปที่ Excel ย่อ เช่น 6\.9E\+08/),
+    ).toBeInTheDocument()
+    expect(previewStudents).not.toHaveBeenCalled()
+  })
+
   it('อ่านไฟล์ไม่ได้ แล้ววางรายการตรวจผ่าน → กลับมาแก้ ข้อความไฟล์เดิมไม่ค้าง', async () => {
     previewStudents.mockResolvedValue({ rows: ROWS, duplicates: 0 })
     const { user, dialog } = await openList('670511')

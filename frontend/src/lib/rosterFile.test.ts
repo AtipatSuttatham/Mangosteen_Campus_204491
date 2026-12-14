@@ -6,6 +6,7 @@ import readXlsxFile from 'read-excel-file/browser'
 import { describe, expect, it, vi } from 'vitest'
 import {
   decodeText,
+  excelShortened,
   findIdentifiers,
   MAX_ROSTER_FILE_BYTES,
   parseDelimited,
@@ -178,5 +179,31 @@ describe('rosterSampleCsv (ขั้น 5.9 ข)', () => {
 
   it('ข้อมูลในไฟล์ตัวอย่างเป็นข้อมูลสมมติ (อีเมล @example.com)', () => {
     expect(rosterSampleCsv('email')).not.toMatch(/@(?!example\.com)/)
+  })
+
+  it('รหัสในไฟล์ตัวอย่างเขียนแบบ ="…" ให้ Excel แสดงเลขเต็ม (คอ2 — ขั้น 5.9 ค)', () => {
+    expect(rosterSampleCsv('id')).toContain('"=""690000001"""')
+  })
+})
+
+describe('excelShortened (ขั้น 5.9 ค — คอ1)', () => {
+  it('จับรหัสที่ Excel ย่อเป็นเลขวิทยาศาสตร์', () => {
+    expect(excelShortened(['690000001', '6.9E+08', '6.61E+08', '1e+21', '6,9E+08'])).toEqual([
+      '6.9E+08',
+      '6.61E+08',
+      '1e+21',
+      '6,9E+08',
+    ])
+  })
+
+  it('รหัสจริงและอีเมลไม่ถูกจับ (รวมรหัสที่มีตัว E แต่ไม่มี + / − แบบที่ Excel แสดง)', () => {
+    expect(excelShortened(['690000001', 'T0001', '12E3', 'e+08@example.com', '6.9E+08x'])).toEqual([])
+  })
+
+  it('ไฟล์ที่เขียนรหัสแบบ ="…" อ่านได้ค่าข้างใน', () => {
+    expect(findIdentifiers([['รหัสนักศึกษา'], ['="690000001"'], ['690000002']]).identifiers).toEqual([
+      '690000001',
+      '690000002',
+    ])
   })
 })

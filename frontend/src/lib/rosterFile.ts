@@ -4,6 +4,7 @@
  *   readRosterFile(file)   ไฟล์ .xlsx / .csv / .txt → รายการรหัสนักศึกษาหรืออีเมล
  *   findIdentifiers(rows)  ตารางข้อความ → หาคอลัมน์ที่ใช้ แล้วดึงรายการออกมา
  *   rosterSampleCsv(kind)  ไฟล์ตัวอย่างให้ผู้สอนดาวน์โหลด — แบบรหัสนักศึกษา / แบบอีเมล (ขั้น 5.9 ข)
+ *   excelShortened(list)   รายการที่ Excel ย่อเป็นเลขวิทยาศาสตร์ (เช่น 6.9E+08) — ขั้น 5.9 ค
  *
  * ไฟล์ไม่ถูกส่งขึ้น server — ส่งเฉพาะรายการที่ดึงได้ตอนผู้สอนกดตรวจรายการ
  *
@@ -16,7 +17,7 @@
  * ตัวอ่าน Excel โหลดเฉพาะตอนเลือกไฟล์ .xlsx (คนที่ไม่ได้ใช้ไม่ต้องโหลด)
  */
 import { MAX_IDENTIFIERS } from '../api/enrollments'
-import { toCsv } from './csvFiles'
+import { excelText, toCsv, unwrapExcelText } from './csvFiles'
 
 /** ขนาดไฟล์สูงสุด (เท่ากับการนำเข้า CSV ของก้อน 2) */
 export const MAX_ROSTER_FILE_BYTES = 1024 * 1024
@@ -58,6 +59,22 @@ export type RosterFile = {
 
 const normalize = (value: string) => value.trim().toLowerCase()
 
+/** ค่าในช่อง: ตัดช่องว่าง + ลอกรูปแบบ ="…" ของไฟล์ตัวอย่างออก (คอ2) */
+const cellValue = (value: string | undefined) => unwrapExcelText((value ?? '').trim()).trim()
+
+/**
+ * รหัสที่ Excel ย่อเป็นเลขวิทยาศาสตร์ เช่น 6.9E+08 (คอ1 — ขั้น 5.9 ค)
+ * เกิดเมื่อเซลล์ถูกตั้งรูปแบบเป็น "วิทยาศาสตร์" แล้วบันทึก / คัดลอก → เลขจริงหายแล้ว ระบบกู้คืนไม่ได้
+ * ต้องมีเครื่องหมาย + / − หลัง E เสมอ (แบบที่ Excel แสดง) → รหัสจริงอย่าง 12E3 ไม่ถูกเข้าใจผิด
+ * แก้รูปแบบนี้ต้องแก้ EXCEL_NUMBER ใน backend/accounts/models.py ด้วย
+ */
+const EXCEL_NUMBER = /^\d+(?:[.,]\d+)?[eE][+-]\d+$/
+
+/** รายการที่หน้าตาเหมือนตัวเลขที่ Excel ย่อแล้ว — หน้าเพิ่มผู้เรียนบอกผู้สอนแทนที่จะขึ้นว่า "ไม่พบผู้ใช้" */
+export function excelShortened(identifiers: string[]): string[] {
+  return identifiers.filter((value) => EXCEL_NUMBER.test(value))
+}
+
 /** ตารางข้อความ → รายการที่ใช้ + ชื่อคอลัมน์ที่อ่าน */
 export function findIdentifiers(rows: string[][]): { identifiers: string[]; column: string | null } {
   for (const [index, row] of rows.slice(0, HEADER_SEARCH_ROWS).entries()) {
@@ -68,13 +85,13 @@ export function findIdentifiers(rows: string[][]): { identifiers: string[]; colu
 
     const identifiers = rows
       .slice(index + 1)
-      .map((cells) => (cells[idColumn] ?? '').trim() || (cells[emailColumn] ?? '').trim())
+      .map((cells) => cellValue(cells[idColumn]) || cellValue(cells[emailColumn]))
       .filter(Boolean)
     return { identifiers, column: (row[idColumn >= 0 ? idColumn : emailColumn] ?? '').trim() }
   }
 
   // ไม่มีหัวตาราง: ใช้ได้เฉพาะเมื่อทุกแถวมีข้อมูลอย่างมาก 1 ช่อง
-  const filled = rows.map((cells) => cells.map((cell) => cell.trim()).filter(Boolean))
+  const filled = rows.map((cells) => cells.map(cellValue).filter(Boolean))
   if (filled.some((cells) => cells.length > 1)) throw new RosterFileError('no_column')
   return { identifiers: filled.flat(), column: null }
 }
@@ -171,10 +188,16 @@ export type RosterSampleKind = 'id' | 'email'
  * ไฟล์ตัวอย่างรายชื่อ (ขั้น 5.9 ข — ผู้ใช้ขอ 2 แบบ: รหัส / อีเมล) — CSV คอลัมน์เดียว หัวตาราง + ข้อมูลสมมติ 3 แถว
  * หัวตารางใช้ ID_SAMPLE_HEADER / EMAIL_SAMPLE_HEADER ซึ่งอยู่ใน ID_HEADERS / EMAIL_HEADERS ของไฟล์นี้
  * (ไฟล์ตัวอย่างจึงอ่านด้วย readRosterFile ได้เสมอ — test ตรวจโดยอ่านย้อนกลับ)
+ * รหัสเขียนด้วย excelText() → เปิดใน Excel เห็นเลขเต็ม ไม่ย่อเป็น 6.9E+08 (คอ2 — ขั้น 5.9 ค)
  * ข้อมูลในไฟล์เป็นเนื้อหาของไฟล์ ไม่ใช่ข้อความบนหน้าจอ จึงไม่อยู่ใน th.ts (แบบเดียวกับ sampleCsv ของก้อน 2)
  */
 export function rosterSampleCsv(kind: RosterSampleKind): string {
-  if (kind === 'id') return toCsv([[ID_SAMPLE_HEADER], ['690000001'], ['690000002'], ['690000003']])
+  if (kind === 'id') {
+    return toCsv([
+      [ID_SAMPLE_HEADER],
+      ...['690000001', '690000002', '690000003'].map((id) => [excelText(id)]),
+    ])
+  }
   return toCsv([
     [EMAIL_SAMPLE_HEADER],
     ['s690000001@example.com'],
