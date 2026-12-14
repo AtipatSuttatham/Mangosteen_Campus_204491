@@ -222,7 +222,7 @@
 | 5.9 ค | ปรับตามที่ผู้ใช้ขอก่อนก้อน D — ไฟล์ตัวอย่างเขียนรหัสแบบ `="…"` ให้ Excel แสดงเลขเต็ม (คอ2) + จับรหัสที่ Excel ย่อเป็น 6.9E+08 ทั้งหน้าเพิ่มผู้เรียน / นำเข้า CSV / เพิ่ม-แก้ผู้ใช้ (คอ1) + คำอธิบายรูปของตัวเลือกไม่บังคับ (คฮ2) | ✅ | [#99](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/99) |
 | 5.9 ง | ปรับตามที่ผู้ใช้ขอ — คำอธิบายสั้นใต้ช่อง "ข้อความ" และ "คำอธิบายรูป" ของตัวเลือก / ฝั่งซ้ายจับคู่ที่มีรูป บอกว่าช่องไหนผู้เรียนเห็น ช่องไหนซ่อน | ✅ | [#100](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/100) |
 | 5.9 จ | แก้เอกสารให้ตรงโค้ด — รูปแบบคำตอบปรนัย / ถูก-ผิด `{"choice": id}` (เดิมเอกสารเขียน `choice_id`) + comment กติกาจับคู่ที่ค้างจากก่อน 5.9 ค | ✅ | [#101](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/101) |
-| 5.9 ฉ | แก้เอกสารให้ตรงโค้ด (ต่อ) — ลบกฎเก่า "มีแต่รูปต้องมีคำอธิบายรูป" ที่ยังค้างใน `docs/api.md` (รหัส `image_alt_required`), `docs/report-notes.md` และ comment ใน `questionForm.ts` | 🔄 | PR_LINK |
+| 5.9 ฉ | แก้เอกสารให้ตรงโค้ด (ต่อ) — ลบกฎเก่า "มีแต่รูปต้องมีคำอธิบายรูป" ที่ยังค้างใน `docs/api.md` (รหัส `image_alt_required`), `docs/report-notes.md` และ comment ใน `questionForm.ts` | ✅ | [#102](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/102) |
 
 #### ก้อน D — deploy ครั้งแรก (หลังก้อน 5 ก่อนก้อน 6 ; การตัดสินใจอยู่ใน [`docs/decisions/deploy.md`](docs/decisions/deploy.md))
 
