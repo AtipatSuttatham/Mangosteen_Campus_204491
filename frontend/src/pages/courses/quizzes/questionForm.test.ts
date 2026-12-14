@@ -170,7 +170,7 @@ describe('errorsFromServer', () => {
       {
         text: ['max_length'],
         'choices.2.text': ['choice_duplicate'],
-        'choices.0.image_alt': ['image_alt_required'],
+        'choices.0.image_alt': ['max_length'],
         choice_image_1: ['invalid'],
         'choices.3.is_correct': ['invalid'],
       },
@@ -182,7 +182,7 @@ describe('errorsFromServer', () => {
       // ไฟล์รูปของแถวที่ 2 ผิด → แสดงใต้ตัวเลือกแถวนั้น
       [form.choices[1]!.key]: 'invalid',
     })
-    expect(errors.choiceAlt).toEqual({ [form.choices[0]!.key]: 'image_alt_required' })
+    expect(errors.choiceAlt).toEqual({ [form.choices[0]!.key]: 'max_length' })
     expect(errors.choices).toBe('invalid')
   })
 })
@@ -201,17 +201,12 @@ describe('questionPreview', () => {
 describe('รูปของตัวเลือก (ขั้น 5.5 ก3 — คธ1)', () => {
   const png = () => new File(['x'], 'flow.png', { type: 'image/png', lastModified: 1 })
 
-  it('ตัวเลือกที่มีแต่รูป (ไม่มีข้อความ) ผ่านได้ แต่ต้องกรอกคำอธิบายรูป (image_alt_required ของ backend)', () => {
+  it('ตัวเลือกที่มีแต่รูป (ไม่มีข้อความ) ผ่านได้โดยไม่ต้องกรอกคำอธิบายรูป (คฮ2 — ขั้น 5.9 ค)', () => {
     const form = filledMcq()
     const choices = form.choices.map((choice, index) =>
       index === 0 ? { ...choice, text: '', newImage: png() } : choice,
     )
-    const errors = validateQuestion({ ...form, choices })
-    expect(errors.choiceText).toBeUndefined()
-    expect(errors.choiceAlt).toEqual({ [choices[0]!.key]: 'image_alt_required' })
-
-    const withAlt = choices.map((choice, index) => (index === 0 ? { ...choice, imageAlt: 'ผังงาน' } : choice))
-    expect(hasErrors(validateQuestion({ ...form, choices: withAlt }))).toBe(false)
+    expect(hasErrors(validateQuestion({ ...form, choices }))).toBe(false)
   })
 
   it('มีข้อความแล้ว คำอธิบายรูปไม่บังคับ ; เอารูปเดิมออกแล้วไม่มีข้อความ = ต้องใส่ข้อความหรือรูป', () => {
@@ -387,19 +382,14 @@ describe('ข้อจับคู่ — ตรวจก่อนบันท�
     expect(hasErrors(errors)).toBe(true)
   })
 
-  it('ฝั่งซ้ายมีแต่รูป → ต้องมีคำอธิบายรูป ; มีข้อความด้วยไม่บังคับ', () => {
+  it('ฝั่งซ้ายมีแต่รูปผ่านได้โดยไม่ต้องกรอกคำอธิบายรูป (คฮ2 — ขั้น 5.9 ค)', () => {
     const file = new File(['x'], 'flow.png', { type: 'image/png' })
     const form = matchingWith([
       ['', 'if'],
       ['b', 'for'],
     ])
     const onlyImage = { ...form, pairs: form.pairs.map((p, i) => (i === 0 ? { ...p, newImage: file } : p)) }
-    expect(validateQuestion(onlyImage).pairAlt).toEqual({ k0: 'image_alt_required' })
-    const described = {
-      ...onlyImage,
-      pairs: onlyImage.pairs.map((p, i) => (i === 0 ? { ...p, imageAlt: 'ผังงาน' } : p)),
-    }
-    expect(validateQuestion(described)).toEqual({})
+    expect(validateQuestion(onlyImage)).toEqual({})
   })
 })
 
@@ -460,7 +450,7 @@ describe('ข้อจับคู่ — ข้อมูลที่ส่ง /
       {
         pairs: ['option_count_invalid'],
         'pairs.0.left_text': ['pair_left_required'],
-        'pairs.1.left_image_alt': ['image_alt_required'],
+        'pairs.1.left_image_alt': ['max_length'],
         'pairs.2.right_text': ['blank'],
         'pairs.3.right_text': ['distractor_matches_answer'],
         pair_image_1: ['quiz_image_type_not_allowed'],
@@ -469,7 +459,7 @@ describe('ข้อจับคู่ — ข้อมูลที่ส่ง /
     )
     expect(errors.pairs).toBe('option_count_invalid')
     expect(errors.pairLeft).toEqual({ p401: 'pair_left_required', p402: 'quiz_image_type_not_allowed' })
-    expect(errors.pairAlt).toEqual({ p402: 'image_alt_required' })
+    expect(errors.pairAlt).toEqual({ p402: 'max_length' })
     expect(errors.pairRight).toEqual({ p403: 'blank' })
     expect(errors.distractor).toEqual({ p404: 'distractor_matches_answer' })
   })

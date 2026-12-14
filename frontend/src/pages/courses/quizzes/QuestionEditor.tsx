@@ -317,7 +317,7 @@ export function QuestionEditor({
         return { ...current, pairLeft, pairs: undefined }
       })
     } else return
-    // ช่องคำอธิบายรูปปรากฏขึ้นมาใหม่ — โฟกัสให้กรอกต่อได้เลย (แถวที่มีแต่รูปต้องกรอก)
+    // ช่องคำอธิบายรูปปรากฏขึ้นมาใหม่ — โฟกัสไว้ที่ช่องนี้ (ช่องใหม่ที่อยู่ใกล้รูปที่สุด ; กรอกหรือกด Tab ข้ามได้ — ไม่บังคับตั้งแต่ คฮ2)
     focusNext.current = `alt:${key}`
   }
 
@@ -819,9 +819,7 @@ function McqChoices({
                 <div className="flex flex-col gap-1">
                   <label htmlFor={altId} className="text-[13.5px] font-semibold">
                     {t('quizzes.choiceAltLabel')}{' '}
-                    <span className="font-normal text-ink-muted">
-                      {choice.text.trim() ? t('quizzes.choiceAltOptional') : t('quizzes.choiceAltRequired')}
-                    </span>
+                    <span className="font-normal text-ink-muted">{t('quizzes.choiceAltOptional')}</span>
                   </label>
                   <input
                     id={altId}

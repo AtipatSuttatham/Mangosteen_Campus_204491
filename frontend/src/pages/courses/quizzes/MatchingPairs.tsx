@@ -455,9 +455,7 @@ function PairRow({
           <div className="flex flex-col gap-1">
             <label htmlFor={ids.alt} className="text-[13.5px] font-semibold">
               {t('quizzes.choiceAltLabel')}{' '}
-              <span className="font-normal text-ink-muted">
-                {pair.leftText.trim() ? t('quizzes.choiceAltOptional') : t('quizzes.choiceAltRequired')}
-              </span>
+              <span className="font-normal text-ink-muted">{t('quizzes.choiceAltOptional')}</span>
             </label>
             <input
               id={ids.alt}

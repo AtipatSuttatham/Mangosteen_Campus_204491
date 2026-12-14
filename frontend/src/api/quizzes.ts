@@ -240,7 +240,7 @@ export function createQuestion(
 
 /**
  * บันทึกทั้งข้อ (PUT — ตัวเลือกที่ไม่ได้ส่งถูกลบ) ; error เหมือนตอนเพิ่ม
- * + รูป: quiz_image_type_not_allowed / content_file_* / choices.N.image_alt: image_alt_required
+ * + รูป: quiz_image_type_not_allowed / content_file_*
  */
 export function updateQuestion(
   courseId: number,
