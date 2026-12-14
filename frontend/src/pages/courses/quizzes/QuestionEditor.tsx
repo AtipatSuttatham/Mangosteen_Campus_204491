@@ -703,6 +703,9 @@ function McqChoices({
         const errorId = `${ids.choices}-${choice.key}-error`
         const altId = `${ids.choices}-${choice.key}-alt`
         const altErrorId = `${altId}-error`
+        // คำอธิบายใต้ช่อง (ขั้น 5.9 ง — ผู้ใช้ขอ) บอกความต่างของ 2 ช่อง: ข้อความ = ทุกคนเห็น / คำอธิบายรูป = ซ่อน
+        const textHintId = `${ids.choices}-${choice.key}-text-hint`
+        const altHintId = `${altId}-hint`
 
         const textInput = (
           <input
@@ -716,7 +719,9 @@ function McqChoices({
             autoComplete="off"
             disabled={disabled}
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
+            aria-describedby={
+              [error && errorId, hasImage && textHintId].filter(Boolean).join(' ') || undefined
+            }
             className={`${INPUT} ${hasImage ? 'h-10 text-sm' : 'grow max-[359px]:basis-full'} ${error ? 'border-danger' : 'border-line-strong'}`}
             value={choice.text}
             onChange={(event) => patchChoice(choice.key, { text: event.target.value })}
@@ -815,7 +820,12 @@ function McqChoices({
                     {t('quizzes.choiceImagePending')}
                   </StatusBadge>
                 )}
-                {textInput}
+                <div className="flex flex-col gap-1">
+                  {textInput}
+                  <p id={textHintId} className="m-0 text-[12.5px] leading-[1.5] text-ink-muted">
+                    {t('quizzes.choiceTextHint')}
+                  </p>
+                </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor={altId} className="text-[13.5px] font-semibold">
                     {t('quizzes.choiceAltLabel')}{' '}
@@ -829,12 +839,17 @@ function McqChoices({
                     autoComplete="off"
                     disabled={disabled}
                     aria-invalid={altError ? true : undefined}
-                    aria-describedby={altError ? altErrorId : undefined}
+                    aria-describedby={
+                      [altError && altErrorId, altHintId].filter(Boolean).join(' ') || undefined
+                    }
                     className={`${INPUT} h-10 text-sm ${altError ? 'border-danger' : 'border-line-strong'}`}
                     value={choice.imageAlt}
                     onChange={(event) => patchChoice(choice.key, { imageAlt: event.target.value })}
                   />
                   {altError && <FieldError id={altErrorId}>{altError}</FieldError>}
+                  <p id={altHintId} className="m-0 text-[12.5px] leading-[1.5] text-ink-muted">
+                    {t('quizzes.imageAltHint')}
+                  </p>
                 </div>
               </div>
               {/* แถวบน [คำตอบที่ถูก … ✕] แถวล่าง [เปลี่ยนรูป][เอารูปออก] (จอใหญ่เรียงลงขวา ตาม board) —

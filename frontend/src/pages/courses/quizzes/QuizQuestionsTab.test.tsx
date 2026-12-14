@@ -621,6 +621,11 @@ describe('รูปของตัวเลือก (ขั้น 5.5 ก3 — 
     // (การย้ายโฟกัสไปช่องนี้ตรวจใน Chrome — jsdom ไม่รู้ว่าช่องเลือกไฟล์ถูกซ่อน user.upload จึงโฟกัสช่องนั้นทับ)
     const altField = within(form).getByLabelText('คำอธิบายรูปของตัวเลือกที่ 1')
     expect(altField.parentElement).toHaveTextContent('คำอธิบายรูป (ไม่บังคับ)')
+    // คำอธิบายใต้ 2 ช่อง (ขั้น 5.9 ง) ผูกกับช่อง — โปรแกรมอ่านหน้าจออ่านให้ด้วย
+    expect(within(form).getByLabelText('ตัวเลือกที่ 1')).toHaveAccessibleDescription(
+      expect.stringContaining('ผู้เรียนทุกคนเห็น'),
+    )
+    expect(altField).toHaveAccessibleDescription(expect.stringContaining('ไม่แสดงบนจอ'))
     expect(api.updateQuestion).not.toHaveBeenCalled()
 
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
@@ -758,6 +763,13 @@ describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
       file,
     )
     expect(within(form).getByText('รอบันทึกพร้อมข้อนี้')).toBeInTheDocument()
+    // คำอธิบายใต้ช่อง (ขั้น 5.9 ง): ข้อความแสดงข้างรูป / คำอธิบายรูปไม่แสดงบนจอ
+    expect(within(form).getByLabelText('ฝั่งซ้าย คู่ที่ 2')).toHaveAccessibleDescription(
+      'แสดงข้างรูป ผู้เรียนทุกคนเห็น เว้นว่างได้',
+    )
+    expect(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2')).toHaveAccessibleDescription(
+      expect.stringContaining('ไม่แสดงบนจอ'),
+    )
     await user.clear(within(form).getByLabelText('ฝั่งซ้าย คู่ที่ 2'))
     expect(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2')).toHaveValue('')
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
