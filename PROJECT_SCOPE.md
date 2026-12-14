@@ -232,7 +232,7 @@
 | D.2 ก | ตั้งค่าเว็บจริง: เพิ่ม `gunicorn` / `whitenoise` / `django-storages` + `boto3` (งฉ1) ; บังคับ HTTPS เมื่อไม่ใช่โหมดพัฒนา (`DJANGO_HTTPS` แยกจาก DEBUG — CI ปิด) + HSTS 1 ชั่วโมง ; ชื่อเว็บจาก `RENDER_EXTERNAL_HOSTNAME` ; ตัวนับจำกัดความถี่ย้ายไป cache แบบฐานข้อมูล (งช1 — migration `common/0001`) ; test `check --deploy` | ✅ | [#104](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/104) |
 | D.2 ข | Django ส่งหน้าเว็บ React ที่ build แล้วเอง: `whitenoise` ส่ง `/assets/` (เก็บนาน) + `common/frontend.py` ตอบ `index.html` (no-cache) ให้ลิงก์ลึก ; ไฟล์ที่ไม่มี / `api` / `admin` ได้ 404 จริง | ✅ | [#105](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/105) |
 | D.2 ค | ต่อ Backblaze B2 ผ่าน `django-storages` (มีค่า B2 = ใช้ B2 ; ไม่มี = เก็บในเครื่อง) + ลิงก์ชั่วคราว 1 ชั่วโมง + ตัวตรวจ `check --deploy` เมื่อเว็บจริงลืมตั้ง B2 | ✅ | [#106](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/106) |
-| D.2 ง | Dockerfile 2 ขั้น + `render.yaml` (งฌ1) + คำสั่งตอนเริ่ม (`migrate` → `gunicorn` 2×4) + ทดสอบโหมดเว็บจริงใน container ในเครื่อง | ⬜ | |
+| D.2 ง | Dockerfile 2 ขั้น + `render.yaml` (งฌ1 — deploy เมื่อ CI ของ main ผ่าน, สิงคโปร์) + `backend/start.sh` (`migrate` → ล้าง token หมดอายุ → `gunicorn` 2×4) + test ไฟล์ deploy + คู่มือทดสอบ image ในเครื่อง | 🔄 | PR_LINK |
 | D.2 จ | จำกัดการลองรหัสผ่าน (งจ1 + งซ1): ผิด 5 ครั้งล็อก 15 นาที ต่อรหัสที่พิมพ์ + IP ; รหัส `login_locked` + ข้อความหน้า login | ⬜ | |
 | D.2 ฉ | จำกัดขนาดคำขอก่อนรับไฟล์ (กผ3) + test เนื้อหาถูกลบระหว่างเปลี่ยนไฟล์ + ข้อความไทยของรหัส 415 | ⬜ | |
 | D.2 ช | แบ่งไฟล์หน้าเว็บตามหน้า (ห1) + `docs/deployment.md` ส่วนขั้นตอนสมัครบริการสำหรับ D.3 + อัปเดตคู่มือ | ⬜ | |
