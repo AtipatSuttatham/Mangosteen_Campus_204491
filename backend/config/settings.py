@@ -180,6 +180,36 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# --- เว็บจริง: เก็บไฟล์บน Backblaze B2 (ขั้น D.2 ค — docs/decisions/deploy.md แถว "ไฟล์") ---
+# ตั้ง B2_BUCKET_NAME เมื่อไร = ใช้ B2 (ผ่าน django-storages แบบ S3) ; ไม่ตั้ง = เก็บในเครื่องตามด้านบน
+# (เครื่องพัฒนา / CI) — โค้ดทุกจุดเก็บ / อ่าน / ลบไฟล์ผ่านระบบ storage ของ Django อยู่แล้ว จึงแก้แค่ตรงนี้
+# ค่าทั้งหมดผู้ใช้ใส่เองในหน้า Environment ของ Render (ไม่ขึ้น GitHub) — ดูชื่อใน .env.example
+B2_BUCKET_NAME = env("B2_BUCKET_NAME", default="")
+if B2_BUCKET_NAME:
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": B2_BUCKET_NAME,
+            # กุญแจของ B2 (Application Key ที่จำกัดให้ใช้ได้แค่ bucket นี้) — บังคับเมื่อตั้งชื่อ bucket
+            # (ตั้งไม่ครบ → Django ไม่ยอมเริ่ม ดีกว่าเริ่มได้แล้วอัปโหลดไม่ได้)
+            "access_key": env("B2_KEY_ID"),
+            "secret_key": env("B2_APPLICATION_KEY"),
+            # ที่อยู่ S3 ของ B2 ตามภูมิภาคของ bucket เช่น https://s3.us-west-004.backblazeb2.com
+            "endpoint_url": env("B2_ENDPOINT_URL"),
+            # ภูมิภาค = ส่วนกลางของที่อยู่ข้างบน เช่น us-west-004 (ใช้ลงลายเซ็นลิงก์ชั่วคราว)
+            "region_name": env("B2_REGION"),
+            # bucket เป็น Private → ทุกลิงก์เป็นลิงก์ชั่วคราวที่มีลายเซ็น (presigned URL)
+            "querystring_auth": True,
+            # ลิงก์มีอายุ 1 ชั่วโมง — หน้าเว็บขอลิงก์ใหม่เองเมื่อเปิดหน้าไว้นาน (useFreshLinks — ขั้น 4.7)
+            "querystring_expire": 3600,
+            "signature_version": "s3v4",
+            # B2 ไม่รองรับ ACL แบบ S3 — สิทธิ์อ่านกำหนดที่ตัว bucket (Private) แทน
+            "default_acl": None,
+            # ชื่อไฟล์เป็น uuid อยู่แล้ว ไม่ชนกัน — ห้ามเขียนทับเพื่อความปลอดภัย
+            "file_overwrite": False,
+        },
+    }
+
 # --- หน้าเว็บ React ที่ build แล้ว (เว็บจริง — ขั้น D.2 ข ; แผน "service เดียว" docs/decisions/deploy.md) ---
 # โฟลเดอร์ผลของ `pnpm build` — ค่าเริ่มต้น frontend/dist ; Dockerfile ตั้งเป็นที่ที่คัดลอกไปไว้
 FRONTEND_DIST_DIR = Path(env("FRONTEND_DIST_DIR", default=str(REPO_ROOT / "frontend" / "dist")))
