@@ -12,3 +12,7 @@ class CommonConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     # ชื่อ app ที่ใช้อ้างอิงใน INSTALLED_APPS
     name = "common"
+
+    def ready(self) -> None:
+        """โหลดตัวตรวจระบบ (common/checks.py) ให้ Django ลงทะเบียน — ทำงานกับ check --deploy"""
+        from common import checks  # noqa: F401
