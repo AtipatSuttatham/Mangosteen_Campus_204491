@@ -8,9 +8,15 @@
  *   บทบาท  (●) ผู้เรียน  ( ) ผู้สอน  ( ) ผู้ดูแลระบบ      ← มือถือ: การ์ดตัวเลือกพร้อมคำอธิบาย
  *          หรือ [ผู้ดูแลระบบ          🔒]                  ← แก้บัญชีตัวเอง: บทบาทล็อก
  *
+ * ขั้น 5.9 ก (คร2): หน้าต่างแก้ไขส่ง identity มาด้วย
+ *   - 'editable' → ใต้ช่องรหัสมีหมายเหตุ "อีเมลและรหัสแก้ได้จนกว่าเจ้าของบัญชีจะเข้าสู่ระบบครั้งแรก"
+ *   - 'locked'   → อีเมล / รหัสเป็นช่องอ่านอย่างเดียว + แม่กุญแจ + หมายเหตุว่าทำไมล็อก
+ *     ใช้ readOnly ไม่ใช้ disabled: ช่องยังโฟกัสได้ โปรแกรมอ่านหน้าจออ่านค่าและหมายเหตุได้ คัดลอกได้
+ *   หน้าต่างเพิ่มผู้ใช้ไม่ส่ง (ไม่มีหมายเหตุ ช่องกรอกได้ปกติ) ; backend ตรวจซ้ำเสมอ
+ *
  * ช่องรหัสผ่านชั่วคราวไม่อยู่ที่นี่ — มีเฉพาะหน้าต่างเพิ่มผู้ใช้ (CreateUserDialog)
  */
-import type { RefObject } from 'react'
+import { useId, type RefObject } from 'react'
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '../../../api/auth'
@@ -33,10 +39,27 @@ type UserFieldsProps = {
   lockedRole?: Role
   /** ที่เก็บช่อง "ชื่อ" — หน้าต่างโฟกัสช่องนี้เมื่อเปิด */
   firstFieldRef?: RefObject<HTMLInputElement | null>
+  /** หน้าต่างแก้ไข: อีเมล / รหัสยังแก้ได้ หรือล็อกแล้ว (คร2) ; หน้าต่างเพิ่มผู้ใช้ไม่ส่ง */
+  identity?: 'editable' | 'locked'
 }
 
-export function UserFields({ register, errors, lockedRole, firstFieldRef }: UserFieldsProps) {
+export function UserFields({ register, errors, lockedRole, firstFieldRef, identity }: UserFieldsProps) {
   const { t } = useTranslation()
+  const identityNoteId = useId()
+  const locked = identity === 'locked'
+  // ช่องที่ล็อก: อ่านอย่างเดียว หน้าตาแบบช่องล็อกของระบบ + แม่กุญแจในช่อง + อ่านหมายเหตุประกอบ
+  const lockedProps = locked
+    ? {
+        readOnly: true,
+        'aria-describedby': identityNoteId,
+        inputClassName: 'border-line! bg-canvas text-ink-muted',
+        trailing: (
+          <span className="flex h-10 items-center pr-2.5 text-ink-muted">
+            <LockIcon />
+          </span>
+        ),
+      }
+    : {}
   // ช่อง "ชื่อ": ส่ง ref ให้ทั้ง React Hook Form และหน้าต่าง (ไว้โฟกัส)
   const firstName = register('first_name', { required: true })
   const firstNameRef = (element: HTMLInputElement | null) => {
@@ -71,15 +94,30 @@ export function UserFields({ register, errors, lockedRole, firstFieldRef }: User
           spellCheck={false}
           error={fieldMessage(errors, 'email')}
           {...register('email', { required: true })}
+          {...lockedProps}
         />
         <TextField
           label={t('userForm.studentId')}
           autoComplete="off"
           spellCheck={false}
-          hint={t('userForm.studentIdHint')}
+          hint={locked ? undefined : t('userForm.studentIdHint')}
           error={fieldMessage(errors, 'student_or_staff_id')}
           {...register('student_or_staff_id')}
+          {...lockedProps}
         />
+        {identity && (
+          <p
+            id={identityNoteId}
+            className="m-0 flex items-start gap-2 text-[13.5px] leading-[1.55] text-ink-muted"
+          >
+            {locked && (
+              <span className="mt-0.5 flex shrink-0">
+                <LockIcon />
+              </span>
+            )}
+            {t(locked ? 'userForm.identityLocked' : 'userForm.identityEditable')}
+          </p>
+        )}
       </FormGroup>
 
       {lockedRole ? (

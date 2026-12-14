@@ -10,6 +10,13 @@
  *   ยังไม่แก้อะไร → ปุ่ม "บันทึก" กดไม่ได้
  * - บันทึกสำเร็จ → ปิดหน้าต่าง + รายชื่อโหลดใหม่ + แถบข้อความใต้หัวหน้า (onSaved) ; แก้บัญชีตัวเอง → ชื่อใน sidebar/ทุกแท็บเปลี่ยนทันที
  * - backend ปฏิเสธรายช่อง → ข้อความใต้ช่อง ; อื่น ๆ (เช่น last_active_admin) → ข้อความเหนือปุ่ม
+ *
+ * ขั้น 5.9 ก:
+ * - อีเมล / รหัสล็อกเมื่อเจ้าของบัญชีเคยเข้าสู่ระบบ (identity_locked — คร2) → ไม่ส่ง 2 ช่องนี้
+ * - ส่วนท้าย "ลบบัญชีถาวร" (ไม่แสดงในบัญชีตัวเอง — คห1):
+ *     ไม่มีข้อมูลผูก → คำอธิบาย + ปุ่ม "ลบบัญชีถาวร" → onRequestDelete (หน้ารายชื่อเปิด DeleteUserDialog แทนหน้าต่างนี้
+ *                     — ไม่ซ้อนหน้าต่าง 2 ชั้น ซึ่งทำให้โฟกัสและปุ่ม Esc สับสน)
+ *     มีข้อมูลผูก   → บอกเหตุผลว่าลบไม่ได้ ให้ใช้ระงับแทน (ไม่มีปุ่ม)
  */
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
@@ -32,13 +39,16 @@ type EditUserDialogProps = {
   onClose: () => void
   /** บันทึกสำเร็จ (หน้าแสดงข้อความ "บันทึกข้อมูลของ … แล้ว") */
   onSaved?: (user: AdminUser) => void
+  /** กด "ลบบัญชีถาวร" (หน้ารายชื่อเปิดหน้าต่างยืนยันแทนหน้าต่างนี้) ; ไม่ส่ง = ไม่มีส่วนลบ */
+  onRequestDelete?: (user: AdminUser) => void
 }
 
-export function EditUserDialog({ user, isSelf, onClose, onSaved }: EditUserDialogProps) {
+export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete }: EditUserDialogProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { updateUser } = useAuth()
   const titleId = useId()
+  const deleteHeadingId = useId()
   const firstFieldRef = useRef<HTMLInputElement | null>(null)
   // error ที่ไม่ผูกกับช่องใด (เช่น last_active_admin / ติดต่อเซิร์ฟเวอร์ไม่ได้)
   const [formError, setFormError] = useState<string>()
@@ -71,8 +81,10 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved }: EditUserDialo
     }
     const changes: AdminUserUpdate = {}
     for (const field of EDITABLE) {
-      // บัญชีตัวเองไม่ส่งบทบาท (ล็อกไว้) ; ตัดช่องว่างหัวท้ายก่อนเทียบ (backend ก็ตัดเหมือนกัน)
+      // บัญชีตัวเองไม่ส่งบทบาท (ล็อกไว้) ; อีเมล / รหัสที่ล็อกแล้วไม่ส่ง (คร2)
+      // ตัดช่องว่างหัวท้ายก่อนเทียบ (backend ก็ตัดเหมือนกัน)
       if (field === 'role' && isSelf) continue
+      if ((field === 'email' || field === 'student_or_staff_id') && user.identity_locked) continue
       if (values[field].trim() !== original[field]) Object.assign(changes, { [field]: values[field] })
     }
     // แก้แค่ช่องว่างหัวท้าย = ไม่มีอะไรเปลี่ยนจริง → ปิดเฉย ๆ
@@ -131,11 +143,38 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved }: EditUserDialo
             errors={errors}
             firstFieldRef={firstFieldRef}
             lockedRole={isSelf ? user.role : undefined}
+            identity={user.identity_locked ? 'locked' : 'editable'}
           />
           {formError && (
             <p role="alert" className="m-0 text-[14.5px] leading-[1.55] text-danger">
               {formError}
             </p>
+          )}
+          {!isSelf && onRequestDelete && (
+            // ส่วนลบบัญชี: เส้นคั่นแยกจากช่องกรอก ให้เห็นว่าเป็นการกระทำคนละเรื่องกับ "บันทึก"
+            <section
+              aria-labelledby={deleteHeadingId}
+              className="flex flex-col gap-2 border-t border-line pt-4"
+            >
+              <h3 id={deleteHeadingId} className="m-0 text-[15px] font-semibold text-ink">
+                {t('adminUsers.deleteSection')}
+              </h3>
+              <p className="m-0 text-[13.5px] leading-[1.55] text-ink-muted">
+                {t(user.has_linked_data ? 'adminUsers.deleteBlocked' : 'adminUsers.deleteAllowed')}
+              </p>
+              {!user.has_linked_data && (
+                <div>
+                  <Button
+                    variant="danger-text"
+                    className="px-0"
+                    disabled={isSubmitting}
+                    onClick={() => onRequestDelete(user)}
+                  >
+                    {t('adminUsers.deleteButton')}
+                  </Button>
+                </div>
+              )}
+            </section>
           )}
         </DialogBody>
         <DialogFooter>

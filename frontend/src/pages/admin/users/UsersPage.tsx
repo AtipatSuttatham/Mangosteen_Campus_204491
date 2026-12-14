@@ -15,6 +15,7 @@
  * ระหว่างโหลดหน้าถัดไปยังแสดงหน้าเดิมไว้ (ไม่กระพริบ)
  * ขั้น 2.6: ปุ่ม "เพิ่มผู้ใช้" เปิด CreateUserDialog ; ปุ่มในแถว/การ์ด เปิด EditUserDialog /
  * ResetPasswordDialog / SuspendUserDialog (ยืนยันก่อน) หรือเปิดใช้งานทันที ;
+ * ขั้น 5.9 ก: ปุ่ม "ลบบัญชีถาวร" ในหน้าต่างแก้ไข → ปิดหน้าต่างแก้ไขแล้วเปิด DeleteUserDialog (ไม่ซ้อน 2 ชั้น) ;
  * หลังแก้ไข/ระงับ/เปิดใช้งาน มีแถบข้อความใต้หัวหน้า (ตาม board "รายชื่อผู้ใช้ — ข้อความหลังระงับ")
  * ขั้น 2.7: ปุ่ม "นำเข้าจาก CSV" ไปหน้า /users/import
  */
@@ -33,6 +34,7 @@ import { errorMessage } from '../../../api/errors'
 import { useAuth } from '../../../auth/AuthContext'
 import { Button, buttonClassName, Pagination } from '../../../components/ui'
 import { CreateUserDialog } from './CreateUserDialog'
+import { DeleteUserDialog } from './DeleteUserDialog'
 import { EditUserDialog } from './EditUserDialog'
 import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { SuspendUserDialog } from './SuspendUserDialog'
@@ -55,7 +57,7 @@ export default function UsersPage() {
   const queryClient = useQueryClient()
   // หน้าต่างที่เปิดอยู่ (null = ไม่มี)
   const [dialog, setDialog] = useState<
-    { type: 'create' } | { type: 'edit' | 'reset' | 'suspend'; user: AdminUser } | null
+    { type: 'create' } | { type: 'edit' | 'reset' | 'suspend' | 'delete'; user: AdminUser } | null
   >(null)
   const closeDialog = () => setDialog(null)
   // แถบข้อความใต้หัวหน้าหลังทำรายการ เช่น "ระงับบัญชี … แล้ว" (ตาม board) — อยู่จนกว่าจะมีข้อความใหม่
@@ -233,6 +235,17 @@ export default function UsersPage() {
           isSelf={dialog.user.id === currentUser?.id}
           onClose={closeDialog}
           onSaved={(user) => setNotice({ tone: 'ok', text: t('adminUsers.saved', { name: fullName(user) }) })}
+          onRequestDelete={(user) => setDialog({ type: 'delete', user })}
+        />
+      )}
+      {dialog?.type === 'delete' && (
+        <DeleteUserDialog
+          user={dialog.user}
+          onClose={closeDialog}
+          onDeleted={(user) => {
+            closeDialog()
+            setNotice({ tone: 'ok', text: t('adminUsers.deleted', { name: fullName(user) }) })
+          }}
         />
       )}
       {dialog?.type === 'reset' && <ResetPasswordDialog user={dialog.user} onClose={closeDialog} />}
