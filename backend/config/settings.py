@@ -86,6 +86,9 @@ AUTH_USER_MODEL = "accounts.User"
 # --- middleware: ตัวกลางที่ทุก request/response ต้องผ่าน (ค่ามาตรฐานของ Django) ---
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # whitenoise: ส่งไฟล์ static + ไฟล์หน้าเว็บที่ build แล้วโดยไม่ผ่าน view (เร็ว มี gzip / brotli)
+    # ต้องอยู่ต่อจาก SecurityMiddleware ทันที (ตามคู่มือของ whitenoise) — ขั้น D.2 ข
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     # ตรวจ/ใส่ header ของ CORS — ต้องอยู่ก่อน CommonMiddleware (ตามคู่มือของ django-cors-headers)
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -169,10 +172,33 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 #   ไม่ต้องแก้โค้ดหรือข้อมูล (ผู้ใช้เลือกแบบ ก ขั้น 1.7: ติดตั้ง django-storages ตอนต่อ cloud)
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    # ไฟล์ static (CSS / JS ของหน้า /admin/) — collectstatic ทำไฟล์บีบอัดไว้ให้ whitenoise ส่ง (ขั้น D.2 ข)
+    # ไม่ใช้แบบ Manifest (ชื่อไฟล์มีรหัสเนื้อหา) เพราะแบบนั้นต้อง collectstatic ก่อนทุกครั้งที่เปิดหน้า
+    # /admin/ ด้วย DEBUG=False — test บน CI จะพัง ; ใช้แค่หน้า /admin/ ของผู้ดูแลระบบ เก็บ cache สั้นได้
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# --- หน้าเว็บ React ที่ build แล้ว (เว็บจริง — ขั้น D.2 ข ; แผน "service เดียว" docs/decisions/deploy.md) ---
+# โฟลเดอร์ผลของ `pnpm build` — ค่าเริ่มต้น frontend/dist ; Dockerfile ตั้งเป็นที่ที่คัดลอกไปไว้
+FRONTEND_DIST_DIR = Path(env("FRONTEND_DIST_DIR", default=str(REPO_ROOT / "frontend" / "dist")))
+# whitenoise ส่งไฟล์ในโฟลเดอร์นี้ที่ root ของเว็บ (/assets/…, /favicon.svg) ; ส่วน index.html ของที่อยู่หน้าเว็บ
+# ส่งโดย common/frontend.py — ตั้งเฉพาะเมื่อมีโฟลเดอร์ (เครื่องพัฒนา / CI อาจยังไม่เคย build)
+if FRONTEND_DIST_DIR.is_dir():
+    WHITENOISE_ROOT = FRONTEND_DIST_DIR
+
+
+def whitenoise_immutable_file(path: str, url: str) -> bool:
+    """
+    ไฟล์ที่เบราว์เซอร์เก็บไว้ได้นาน (1 ปี) ไม่ต้องถามใหม่ — เฉพาะไฟล์ใน /assets/ ที่ Vite ใส่รหัสเนื้อหาในชื่อ
+    (เช่น index-BAkL7l55.js — เนื้อหาเปลี่ยน = ชื่อเปลี่ยน จึงไม่มีทางได้ไฟล์เก่าผิดรุ่น)
+    ไฟล์อื่น (favicon.svg, static ของ /admin/) ใช้ค่าเริ่มต้นของ whitenoise (เก็บสั้น)
+    """
+    return url.startswith("/assets/")
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = whitenoise_immutable_file
 
 # --- รูปประจำตัว (การตัดสินใจก้อน 1 / docs/database.md §11 v2.3) ---
 # ขนาดไฟล์สูงสุดที่รับ: 2 MB

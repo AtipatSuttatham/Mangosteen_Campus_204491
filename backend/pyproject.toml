@@ -30,6 +30,10 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
 # -ra = สรุปเหตุผลของ test ที่ข้าม/ล้มเหลวท้ายผลลัพธ์ ; --strict-markers = กันพิมพ์ชื่อ marker ผิด
 addopts = "-ra --strict-markers"
+# ไม่แสดงคำเตือนของ whitenoise ว่ายังไม่มีโฟลเดอร์ staticfiles/ — โฟลเดอร์นี้สร้างโดย collectstatic ตอน build
+# Docker เท่านั้น (ขั้น D.2) และ test ไม่ใช้ไฟล์ static ; CI รัน test ด้วย DEBUG=False ซึ่งไม่ใช่โหมด autorefresh
+# ของ whitenoise จึงเตือนแทบทุก test (เครื่องพัฒนา DEBUG=True ไม่เตือน)
+filterwarnings = ["ignore:No directory at:UserWarning"]
 
 # --- ตั้งค่า ruff (ตัวตรวจและจัดรูปแบบโค้ด Python) ---
 [tool.ruff]
