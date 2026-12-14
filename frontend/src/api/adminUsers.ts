@@ -21,6 +21,13 @@ export type AdminUser = {
   date_joined: string
   /** เข้าสู่ระบบล่าสุด ; ยังไม่เคย = null */
   last_login: string | null
+  /**
+   * อีเมล / รหัสนักศึกษา-พนักงาน แก้ไม่ได้แล้ว (เจ้าของบัญชีเคยเข้าสู่ระบบ — คร2 ขั้น 5.9 ก)
+   * backend ตรวจซ้ำ: แก้ช่องที่ล็อก → validation_error ช่องนั้นรหัส "locked"
+   */
+  identity_locked: boolean
+  /** มีข้อมูลผูก (วิชา / การลงทะเบียน / การทำแบบทดสอบ / ประวัติ ฯลฯ) → ลบถาวรไม่ได้ ใช้ระงับแทน (คห1) */
+  has_linked_data: boolean
 }
 
 /** รายการแบบแบ่งหน้าของทั้งระบบ (docs/api.md §2) */
@@ -128,6 +135,14 @@ export async function resetAdminUserPassword(id: number, newPassword: string): P
     method: 'POST',
     body: { new_password: newPassword },
   })
+}
+
+/**
+ * ลบบัญชีถาวร (ขั้น 5.9 ก — คห1) — ได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก (has_linked_data = false) ; backend ตอบ 204
+ * @throws ApiError user_has_data (มีข้อมูลผูก — ใช้ระงับแทน) / cannot_modify_self / not_found
+ */
+export async function deleteAdminUser(id: number): Promise<void> {
+  await apiFetch<void>(`/admin/users/${id}/`, { method: 'DELETE' })
 }
 
 // ---------- ขั้น 2.7: นำเข้าบัญชีจาก CSV (docs/api.md §7.4) ----------

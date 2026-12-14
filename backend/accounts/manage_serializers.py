@@ -8,6 +8,17 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from accounts.models import User, normalize_email, normalize_student_or_staff_id
+from accounts.user_deletion import user_has_linked_data
+
+
+def identity_locked(user: User) -> bool:
+    """
+    อีเมล / รหัสนักศึกษา-พนักงาน ถูกล็อกแล้วหรือยัง (ผู้ใช้เลือก คร2 ขั้น 5.9 ก)
+    ล็อกเมื่อเจ้าของบัญชีเข้าสู่ระบบแล้วอย่างน้อย 1 ครั้ง (last_login ตั้งตอนเข้าสู่ระบบ — accounts/views.py)
+    ทำไมไม่ล็อกตั้งแต่สร้าง: ระบบไม่ลบบัญชีที่ใช้งานแล้ว ถ้าพิมพ์อีเมลผิดตอนสร้างจะแก้ไม่ได้เลย
+    ทำไมล็อกหลังเข้าสู่ระบบ: บัญชีถูกใช้จริงแล้ว ตัวตนที่ใช้เข้าสู่ระบบ / ที่ผู้สอนใช้ค้นหาต้องไม่เปลี่ยน
+    """
+    return user.last_login is not None
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
@@ -18,6 +29,10 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     # ลิงก์รูปประจำตัว (ระบบสร้างจากตำแหน่งไฟล์) ; ไม่มีรูป = null — แบบเดียวกับ MeSerializer
     avatar_url = serializers.SerializerMethodField()
+    # อีเมล / รหัส แก้ไม่ได้แล้ว (เจ้าของบัญชีเคยเข้าสู่ระบบ — คร2) — หน้าแก้ไขแสดงช่องแบบล็อก
+    identity_locked = serializers.SerializerMethodField()
+    # มีข้อมูลผูก (วิชา / การลงทะเบียน / การทำแบบทดสอบ / ประวัติ ฯลฯ) → ลบถาวรไม่ได้ ใช้ระงับแทน (คห1)
+    has_linked_data = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -34,11 +49,20 @@ class AdminUserSerializer(serializers.ModelSerializer):
             # วันที่สร้างบัญชี / เข้าสู่ระบบล่าสุด (ยังไม่เคย = null) — เวลา UTC
             "date_joined",
             "last_login",
+            "identity_locked",
+            "has_linked_data",
         ]
         read_only_fields = fields
 
     def get_avatar_url(self, user: User) -> str | None:
         return user.avatar_url.url if user.avatar_url else None
+
+    def get_identity_locked(self, user: User) -> bool:
+        return identity_locked(user)
+
+    def get_has_linked_data(self, user: User) -> bool:
+        # หน้ารายชื่อเติมค่านี้มาแล้วด้วย with_linked_data (คำสั่งเดียวทั้งหน้า) ; ที่อื่นถามทีละคน
+        return user_has_linked_data(user)
 
 
 class AdminUserFilterSerializer(serializers.Serializer):
@@ -93,8 +117,21 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
         users = User.objects.all()
         return users.exclude(pk=self.instance.pk) if self.instance else users
 
+    def _ensure_identity_unlocked(self, field: str, new_value: str | None) -> None:
+        """
+        แก้อีเมล / รหัสของบัญชีที่เจ้าของเคยเข้าสู่ระบบแล้ว → {"<ช่อง>": ["locked"]} (คร2)
+        ส่งค่าเดิมมาได้ (ไม่ถือว่าแก้) ; ตอนเพิ่มบัญชีใหม่ไม่มี instance จึงไม่ตรวจ
+        เกิดได้จริงเมื่อเจ้าของบัญชีเข้าสู่ระบบระหว่างที่ผู้ดูแลระบบเปิดหน้าต่างแก้ไขค้างไว้
+        """
+        user = self.instance
+        if user is not None and identity_locked(user) and getattr(user, field) != new_value:
+            raise serializers.ValidationError(
+                "This field cannot change after the user has signed in.", code="locked"
+            )
+
     def validate_email(self, value: str) -> str:
         email = normalize_email(value)
+        self._ensure_identity_unlocked("email", email)
         if self._others().filter(email=email).exists():
             raise serializers.ValidationError("This email is already in use.", code="unique")
         return email
@@ -102,6 +139,7 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
     def validate_student_or_staff_id(self, value: str | None) -> str | None:
         # ตัดช่องว่าง ; ว่าง → None (ไม่มีรหัส — หลายคนไม่มีรหัสได้โดยไม่ชนกัน)
         value = normalize_student_or_staff_id(value)
+        self._ensure_identity_unlocked("student_or_staff_id", value)
         if value and self._others().filter(student_or_staff_id=value).exists():
             raise serializers.ValidationError("This ID is already in use.", code="unique")
         return value

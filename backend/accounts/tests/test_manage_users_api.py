@@ -108,6 +108,9 @@ class TestList:
             "avatar_url",
             "date_joined",
             "last_login",
+            # ขั้น 5.9 ก: อีเมล / รหัสล็อกแล้วไหม (คร2) + มีข้อมูลผูกไหม (ลบถาวรไม่ได้ — คห1)
+            "identity_locked",
+            "has_linked_data",
         }
 
     def test_pages_of_twenty(self, admin_client: APIClient) -> None:

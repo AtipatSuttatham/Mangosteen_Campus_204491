@@ -45,6 +45,8 @@ function makeUser(id: number, overrides: Partial<AdminUser> = {}): AdminUser {
     avatar_url: null,
     date_joined: '2026-10-12T03:00:00Z',
     last_login: null,
+    identity_locked: false,
+    has_linked_data: false,
     ...overrides,
   }
 }
