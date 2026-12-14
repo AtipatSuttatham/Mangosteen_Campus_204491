@@ -24,6 +24,8 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, False),
     DJANGO_ALLOWED_HOSTS=(list, []),
     CORS_ALLOWED_ORIGINS=(list, []),
+    # อายุของ HSTS (วินาที) — ดูหัวข้อ "เว็บจริง" ด้านล่าง
+    DJANGO_HSTS_SECONDS=(int, 3600),
 )
 # ถ้ามีไฟล์ .env ที่ root ของ repo ให้โหลดค่าจากไฟล์นั้น
 # (บน CI ไม่มีไฟล์นี้ — ค่ามาจาก environment variable ที่ตั้งในไฟล์ workflow แทน)
@@ -38,6 +40,12 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 DEBUG = env("DJANGO_DEBUG")
 # host ที่อนุญาตให้เรียก backend ได้
 ALLOWED_HOSTS = env("DJANGO_ALLOWED_HOSTS")
+# บน Render: Render ใส่ชื่อเว็บของ service ให้ในตัวแปร RENDER_EXTERNAL_HOSTNAME เอง
+# (เช่น mangosteen-campus.onrender.com) → เพิ่มให้อัตโนมัติ ไม่ต้องพิมพ์ชื่อเว็บซ้ำในค่าตั้งค่า
+# และถ้า Render ให้ชื่อที่มีตัวอักษรเติมท้าย (ชื่อถูกใช้แล้ว) ก็ยังใช้ได้ (docs/decisions/deploy.md "ขั้น D.1")
+RENDER_EXTERNAL_HOSTNAME = env("RENDER_EXTERNAL_HOSTNAME", default="")
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 # --- app ที่ติดตั้งในระบบ ---
 INSTALLED_APPS = [
@@ -203,8 +211,8 @@ REST_FRAMEWORK = {
     # รายการที่แบ่งหน้าใช้รูปแบบเดียวกันทั้งระบบ: {count, next, previous, results} หน้าละ 20 (ขั้น 2.3)
     "DEFAULT_PAGINATION_CLASS": "common.pagination.StandardPagination",
     # จำกัดความถี่ของที่อยู่ที่ระบุ throttle_scope (นับต่อบัญชี) — เกินแล้วได้ 429 throttled
-    # join_code: เข้าร่วมรายวิชาด้วยรหัส 10 ครั้ง/นาที กันโปรแกรมเดารหัส (ขั้น 3.4 ; ตัวนับเก็บในหน่วยความจำ
-    # ของแต่ละ process — ทบทวนตอน deploy)
+    # join_code: เข้าร่วมรายวิชาด้วยรหัส 10 ครั้ง/นาที กันโปรแกรมเดารหัส (ขั้น 3.4) ;
+    # ตัวนับเก็บใน cache แบบฐานข้อมูล (หัวข้อ "cache" ด้านล่าง — งช1 ขั้น D.1)
     "DEFAULT_THROTTLE_RATES": {"join_code": "10/min"},
 }
 
@@ -243,9 +251,51 @@ CORS_ALLOW_CREDENTIALS = True
 # ใช้กฎ CORS เฉพาะที่อยู่ใต้ /api/ เท่านั้น
 CORS_URLS_REGEX = r"^/api/.*$"
 
+# --- cache: ที่เก็บตัวนับจำกัดความถี่ (งช1 — ผู้ใช้เลือก ขั้น D.1, docs/decisions/deploy.md) ---
+# ใช้ cache แบบฐานข้อมูลของ Django (ตาราง django_cache — สร้างโดย migration common/0001) แทน
+# ค่าเริ่มต้นที่เก็บในหน่วยความจำ เพราะบน Render:
+# - Render restart เว็บฟรีได้ทุกเมื่อ → ตัวนับในหน่วยความจำหาย คนเดารหัสรอ restart แล้วเดาต่อได้
+# - gunicorn รันหลาย process → ตัวนับในหน่วยความจำแยกกันคนละชุด
+# ไม่ใช้ Redis เพราะต้องสมัครบริการเพิ่ม และผู้ใช้มีแค่ 3 คน (เรียกฐานข้อมูลเพิ่มเล็กน้อยไม่มีผล)
+# MAX_ENTRIES ตั้งสูงกว่าค่าเริ่มต้น (300) — กันคนส่งคำขอจำนวนมากจนตัวนับของคนอื่นถูกลบทิ้ง
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+        "OPTIONS": {"MAX_ENTRIES": 10_000},
+    }
+}
+
+# --- เว็บจริง: HTTPS และความปลอดภัย (ขั้น D.2 ก — docs/decisions/deploy.md "ขั้น D.1") ---
+# DJANGO_HTTPS = เว็บนี้ให้บริการผ่าน HTTPS ไหม — ค่าเริ่มต้น "เปิด" เมื่อไม่ใช่โหมดพัฒนา
+# (ลืมตั้งบนเว็บจริงก็ยังปลอดภัย) ; ต้องแยกจาก DEBUG เพราะ CI รัน test ด้วย DEBUG=False ผ่าน http —
+# ถ้าผูกกับ DEBUG ทุก test ที่เรียก API จะถูกพาไป https แล้วพัง → CI ตั้ง DJANGO_HTTPS=False เอง
+HTTPS = env.bool("DJANGO_HTTPS", default=not DEBUG)
+if HTTPS:
+    # Render รับ HTTPS ที่ตัวกลางแล้วส่งต่อมาเป็น http + header X-Forwarded-Proto
+    # → บอก Django ให้เชื่อ header นี้ ไม่งั้นทุกคำขอดูเป็น http และพาไป https วนไม่จบ
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # เปิดแบบ http → พาไป https
+    SECURE_SSL_REDIRECT = True
+    # ยกเว้น /api/health/ — ให้ตัวตรวจสุขภาพที่เรียกแบบ http ภายใน Render ได้คำตอบ 200 ตรง ๆ
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
+    # cookie ของหน้า /admin/ (session / csrf) ส่งผ่าน HTTPS เท่านั้น
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # HSTS = บอกเบราว์เซอร์ให้เปิดเว็บนี้ด้วย HTTPS เสมอ — เริ่มที่ 1 ชั่วโมง (แก้ได้ถ้าตั้งพลาด ;
+    # Claude เลือก ขั้น D.2) เพิ่มทีหลังด้วยค่า DJANGO_HSTS_SECONDS
+    SECURE_HSTS_SECONDS = env("DJANGO_HSTS_SECONDS")
+    # ครอบคลุมชื่อย่อยของเว็บเรา (ไม่กระทบเว็บอื่นใน onrender.com)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+# ไม่ขอเข้ารายชื่อ HSTS preload ของเบราว์เซอร์ (security.W021): เป็นรายชื่อถาวรระดับโดเมน
+# ซึ่งเราไม่ได้เป็นเจ้าของ onrender.com — ปิดคำเตือนนี้ใน check --deploy
+SILENCED_SYSTEM_CHECKS = ["security.W021"]
+
 # --- การบันทึก log ---
-# แสดง error ที่ไม่คาดคิดใน API (พร้อมรายละเอียดเต็ม) ทางหน้าจอ console ของเซิร์ฟเวอร์
-# (ผู้ใช้ไม่เห็นรายละเอียดนี้ — API ตอบกลับแค่ {"code": "server_error"})
+# ทุกอย่างพิมพ์ออกหน้าจอ console — บน Render ดูได้ในแท็บ Logs (ไม่มีดิสก์ถาวรให้เขียนไฟล์ log)
+# - common: error ที่ไม่คาดคิดใน API พร้อมรายละเอียดเต็ม (ผู้ใช้ไม่เห็น — API ตอบแค่ {"code": "server_error"})
+# - django.request: error 500 ที่เกิดนอก API (เช่น หน้า /admin/)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -254,5 +304,6 @@ LOGGING = {
     },
     "loggers": {
         "common": {"handlers": ["console"], "level": "ERROR"},
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
     },
 }

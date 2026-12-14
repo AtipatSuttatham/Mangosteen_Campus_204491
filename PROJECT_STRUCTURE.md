@@ -193,7 +193,7 @@ Mangosteen_Campus_204491/
 │       ├── pagination.py     ตัวแบ่งหน้ากลางของทั้งระบบ หน้าละ 20 → {count, next, previous, results} (docs/api.md §2)
 │       ├── admin_display.py  ตัวช่วยจัดรูปค่าในหน้า /admin/ — ขนาดไฟล์ "ไบต์ (ขนาดอ่านง่าย)" เช่น 1812577 (1.7 MB) ; ใช้ซ้ำกับตารางที่มี file_size
 │       ├── apps.py           ข้อมูลประจำ app
-│       ├── migrations/       ไฟล์เปลี่ยนโครงสร้างฐานข้อมูลของ app นี้ (ยังว่าง)
+│       ├── migrations/       0001 สร้างตาราง django_cache ของ cache แบบฐานข้อมูล (ตัวนับจำกัดความถี่ — งช1 ขั้น D.2 ก)
 │       └── tests/
 │           ├── test_health.py      test ของ /api/health/ (ปกติ / ฐานข้อมูลล่ม / ส่ง method ผิด)
 │           ├── test_exceptions.py  test รูปแบบ error ทุกชนิด (กรอกผิด / ไม่พบ / ไม่มีสิทธิ์ / ApiError / บั๊ก 500)
@@ -201,6 +201,7 @@ Mangosteen_Campus_204491/
 │           ├── test_dev_media.py   test ตัวส่งไฟล์ตอนพัฒนา: ส่งไฟล์ได้ + ไม่มี Content-Disposition + ไฟล์ข้อความเป็น UTF-8
 │           ├── test_admin_names.py test ชื่อในหน้า /admin/ ของทุก model: กลุ่ม = ชื่อ app, ตาราง = "Model (ชื่อตารางจริง)", คอลัมน์ = ชื่อ field (docs/database.md §1) + หน้ารายการขึ้นต้นด้วย id
 │           ├── test_admin_display.py test ขนาดไฟล์ในหน้า /admin/: ค่าดิบ (ไบต์) อยู่หน้า + ขนาดอ่านง่ายในวงเล็บ ; ไม่มีไฟล์ = "-"
+│           ├── test_deploy_settings.py test ค่าตั้งค่าเว็บจริง (เปิด Django อีก process): check --deploy ไม่มีคำเตือน, บังคับ HTTPS เป็นค่าเริ่มต้น, ปิดได้แบบ CI, ชื่อเว็บจาก Render, cache แบบฐานข้อมูล (ขั้น D.2 ก)
 │           └── error_views.py      view ตัวอย่างที่ใช้ใน test เท่านั้น (ไม่อยู่ในระบบจริง)
 │
 ├── frontend/                 ส่วนหน้าบ้าน: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 (จัดการแพ็กเกจด้วย pnpm)

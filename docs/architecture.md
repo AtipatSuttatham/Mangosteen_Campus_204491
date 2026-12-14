@@ -66,8 +66,8 @@ flowchart TB
 | `enrollment` | `Enrollment` | รายชื่อผู้เรียน / เพิ่ม / ถอน / เข้าร่วมด้วยรหัส | 3 |
 | `content` | `Module`, `Content` | หน่วยการเรียน (บท) / เนื้อหา 6 ชนิด / ตรวจและเก็บไฟล์ / ลิงก์ชั่วคราว | 4 |
 | `assessments` | `Quiz`, `Question`, `QuestionMedia`, `Choice`, `MatchingPair`, `QuizAttempt`, `Answer` | แบบทดสอบ 5 ชนิดคำถาม / สื่อในโจทย์ / การทำแบบจับเวลา / คำตอบ (ขั้น 5.2 = ตาราง ; 5.3 = API ผู้สอน `access` → `services` / `question_services` → `serializers` → `views` / `question_views` แบบเดียวกับ `content` ; 5.4 = API ผู้เรียน `student_views` → `access` → `attempt_services` (+ `grading` ตรวจคะแนนตอนส่ง / หมดเวลา) → `student_serializers` (ฉบับไม่มีเฉลย) — `GET quizzes/` สลับฉบับตามบทบาทแบบหน้าบทเรียน ; 5.5 = หน้าจอผู้สอน `pages/courses/quizzes/` ; 5.7 ข = ผลการทำของผู้สอน `result_views` → `access` → `result_services` → `result_serializers` (ฉบับมีเฉลย) — `GET attempts/{id}/` สลับฉบับตามบทบาท ; หน้าจอ `pages/courses/quizResults/`) — ใช้ตัวตรวจไฟล์และตัวตั้งชื่อไฟล์ของ `content` | 5 |
-| `common` | (ไม่มี) | ของที่ทุก app ใช้ร่วม | 0 |
-| `config` | (ไม่มี) | ตั้งค่า Django + รวมเส้นทาง | 0 |
+| `common` | (ไม่มี model) — migration สร้างตาราง `django_cache` | ของที่ทุก app ใช้ร่วม ; ตาราง cache เก็บตัวนับจำกัดความถี่ (รหัสเข้าร่วม / รหัสผ่าน) ให้ไม่หายตอน Render restart (งช1 — ขั้น D.2 ก) | 0, D |
+| `config` | (ไม่มี) | ตั้งค่า Django + รวมเส้นทาง ; ค่าเว็บจริง (บังคับ HTTPS เมื่อ `DJANGO_HTTPS` — ค่าเริ่มต้นเปิดเมื่อ DEBUG ปิด) | 0, D |
 
 **app ต่อกันอย่างไร:** `content` และ `enrollment` เรียก `academics.access` เพื่อหารายวิชาและตรวจสิทธิ์ ; ทุก app เรียก `audit.services.log_action()` และใช้ `common.exceptions.ApiError` ; ไม่มี app ไหนเรียก view ของ app อื่น
 

@@ -52,6 +52,8 @@ jobs:
       DJANGO_SECRET_KEY: ci-only-insecure-secret-key
       DJANGO_DEBUG: "False"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      # test เรียก API ผ่าน http — ปิดการบังคับ HTTPS (ค่าเริ่มต้นเปิดเมื่อ DEBUG=False ; settings.py "เว็บจริง")
+      DJANGO_HTTPS: "False"
 
     steps:
       # ดึงโค้ดของ commit นี้ลงเครื่อง CI
