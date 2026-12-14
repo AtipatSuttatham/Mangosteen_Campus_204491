@@ -13,6 +13,7 @@
 import codecs
 import csv
 import io
+import re
 from dataclasses import dataclass, field
 
 from django.conf import settings
@@ -34,6 +35,10 @@ COLUMNS = ["email", "student_or_staff_id", "first_name", "last_name", "role"]
 REPORT_VALUE_MAX = 200
 # จำนวนแถวตัวอย่างที่ส่งกลับเมื่อไฟล์ถูกทุกแถว (ตารางในหน้า "พร้อมนำเข้า" — ขั้น 2.7)
 PREVIEW_ROWS = 5
+# ช่องที่เขียนแบบสูตรข้อความของ Excel ="690000001" (คอ2 — ขั้น 5.9 ค)
+# ไฟล์ตัวอย่าง (sampleCsv ใน frontend/src/lib/csvFiles.ts) เขียนรหัสแบบนี้ ให้ Excel แสดงรหัสเต็ม
+# ไม่ย่อเป็น 6.9E+08 ; ตัวอ่านจึงลอกออกให้เหลือค่าข้างใน — แก้รูปแบบต้องแก้ excelText ใน csvFiles.ts ด้วย
+EXCEL_TEXT_FORMULA = re.compile(r'^="(.*)"$', re.DOTALL)
 
 
 @dataclass
@@ -75,6 +80,12 @@ def decode_csv_bytes(raw: bytes) -> str:
             break
         return text
     raise _unreadable("The file is not a UTF-8 or TIS-620 CSV file.")
+
+
+def unwrap_excel_text(value: str) -> str:
+    """="690000001" → 690000001 ; ค่าอื่นคืนตามเดิม (" ข้างในที่เขียนซ้ำ "" คืนเป็น " ตัวเดียว)"""
+    match = EXCEL_TEXT_FORMULA.match(value)
+    return match.group(1).replace('""', '"') if match else value
 
 
 def _normalize_header(name: str) -> str:
@@ -126,7 +137,7 @@ def read_csv_upload(upload: UploadedFile) -> list[CsvRow]:
     # เลขแถวแบบ Excel: นับ "ระเบียน" ไม่ใช่บรรทัด (ช่องที่มีขึ้นบรรทัดใหม่ยังเป็นแถวเดียวใน Excel)
     for number, record in enumerate(records[1:], start=2):
         values = {
-            column: record[index].strip() if index < len(record) else ""
+            column: unwrap_excel_text(record[index].strip()) if index < len(record) else ""
             for column, index in positions.items()
             if column in COLUMNS
         }
