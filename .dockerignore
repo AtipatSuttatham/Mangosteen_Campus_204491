@@ -1,0 +1,30 @@
+# =============================================================
+# .dockerignore — ไฟล์ที่ "ไม่" ส่งเข้าไปตอน docker build (ขั้น D.2 ง)
+# เป้าหมาย: ค่าลับไม่หลุดเข้า image + build เร็ว (ไม่ส่งไฟล์ใหญ่ที่ไม่ใช้)
+# =============================================================
+
+# ค่าลับ — ค่าจริงของเว็บจริงมาจาก Environment ของ Render เท่านั้น
+.env
+.env.*
+!.env.example
+
+# ของที่ติดตั้ง / สร้างใหม่ได้ใน Dockerfile เอง (ของในเครื่องเป็นของ Windows ใช้ใน Linux ไม่ได้)
+**/node_modules
+**/.venv
+frontend/dist
+backend/staticfiles
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+frontend/coverage
+
+# ไฟล์ที่ผู้ใช้อัปโหลดตอนพัฒนา (เว็บจริงเก็บบน B2)
+backend/media
+
+# ไม่ใช้ในเว็บจริง
+.git
+.github
+docs
+sample-files
+*.docx
+*.md
