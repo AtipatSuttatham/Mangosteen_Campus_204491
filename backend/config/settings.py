@@ -91,6 +91,9 @@ MIDDLEWARE = [
     # whitenoise: ส่งไฟล์ static + ไฟล์หน้าเว็บที่ build แล้วโดยไม่ผ่าน view (เร็ว มี gzip / brotli)
     # ต้องอยู่ต่อจาก SecurityMiddleware ทันที (ตามคู่มือของ whitenoise) — ขั้น D.2 ข
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # ปฏิเสธคำขอที่ใหญ่เกินไฟล์ใดที่ระบบรับ ก่อนอ่านเนื้อคำขอ (กผ3 — common/request_size.py ขั้น D.2 ฉ)
+    # อยู่ต้น ๆ เพื่อไม่ให้ middleware ตัวอื่นแตะเนื้อคำขอก่อน
+    "common.request_size.RequestSizeLimitMiddleware",
     # ตรวจ/ใส่ header ของ CORS — ต้องอยู่ก่อน CommonMiddleware (ตามคู่มือของ django-cors-headers)
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -246,6 +249,18 @@ AVATAR_MAX_PIXELS = 25_000_000
 CONTENT_MAX_BYTES = 20 * 1024 * 1024
 # วิดีโอที่อัปโหลด: ไม่เกิน 100 MB (ยาวกว่านี้แนะนำลิงก์ YouTube)
 CONTENT_VIDEO_MAX_BYTES = 100 * 1024 * 1024
+
+# --- เพดานขนาดคำขอทั้งก้อน (กผ3 — common/request_size.py ขั้น D.2 ฉ) ---
+# = ไฟล์ใหญ่ที่สุดที่ระบบรับ (วิดีโอ 100 MB) + 1 MB เผื่อส่วนหัวของ multipart และช่องอื่นในฟอร์ม
+# เพิ่มชนิดไฟล์ที่ใหญ่กว่านี้ (เช่น งานที่ส่งในก้อน 6) → ใส่เพดานนั้นใน max() ด้วย
+MAX_REQUEST_BYTES = max(AVATAR_MAX_BYTES, CONTENT_MAX_BYTES, CONTENT_VIDEO_MAX_BYTES) + 1024 * 1024
+# ตัวรับไฟล์: ตัวนับขนาด (หยุดรับเมื่อเกิน MAX_REQUEST_BYTES) ก่อน แล้วจึงตัวเก็บมาตรฐานของ Django
+# (ไฟล์เล็กเก็บในหน่วยความจำ ไฟล์ใหญ่เก็บลงไฟล์ชั่วคราว — ค่าเริ่มต้นของ Django ตามลำดับเดิม)
+FILE_UPLOAD_HANDLERS = [
+    "common.request_size.SizeLimitUploadHandler",
+    "django.core.files.uploadhandler.MemoryFileUploadHandler",
+    "django.core.files.uploadhandler.TemporaryFileUploadHandler",
+]
 
 # --- นำเข้าบัญชีจากไฟล์ CSV (การตัดสินใจก้อน 2 / docs/api.md §7.4) ---
 # ขนาดไฟล์สูงสุด: 1 MB

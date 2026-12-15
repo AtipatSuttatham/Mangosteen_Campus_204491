@@ -234,7 +234,7 @@
 | D.2 ค | ต่อ Backblaze B2 ผ่าน `django-storages` (มีค่า B2 = ใช้ B2 ; ไม่มี = เก็บในเครื่อง) + ลิงก์ชั่วคราว 1 ชั่วโมง + ตัวตรวจ `check --deploy` เมื่อเว็บจริงลืมตั้ง B2 | ✅ | [#106](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/106) |
 | D.2 ง | Dockerfile 2 ขั้น + `render.yaml` (งฌ1 — deploy เมื่อ CI ของ main ผ่าน, สิงคโปร์) + `backend/start.sh` (`migrate` → ล้าง token หมดอายุ → `gunicorn` 2×4) + test ไฟล์ deploy + คู่มือทดสอบ image ในเครื่อง | ✅ | [#107](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/107) |
 | D.2 จ | จำกัดการลองรหัสผ่าน (งจ1 + งซ1): ผิด 5 ครั้งล็อก 15 นาที ต่อรหัสที่พิมพ์ + IP (`accounts/login_lockout.py`) ; รหัส `login_locked` (429) + ข้อความหน้า login บอกนาทีที่เหลือ ; คำสั่ง `unlock_login` ; IP ผ่าน `DJANGO_NUM_PROXIES` | ✅ | [#108](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/108) |
-| D.2 ฉ | จำกัดขนาดคำขอก่อนรับไฟล์ (กผ3) + test เนื้อหาถูกลบระหว่างเปลี่ยนไฟล์ + ข้อความไทยของรหัส 415 | ⬜ | |
+| D.2 ฉ | จำกัดขนาดคำขอก่อนรับไฟล์ (กผ3) — `common/request_size.py` ดู Content-Length + นับไบต์ระหว่างรับ → 413 `request_too_large` ; test เนื้อหาถูกลบระหว่างเปลี่ยนไฟล์ ; ข้อความไทยของรหัส 413 / 415 | ✅ | [#109](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/109) |
 | D.2 ช | แบ่งไฟล์หน้าเว็บตามหน้า (ห1) + `docs/deployment.md` ส่วนขั้นตอนสมัครบริการสำหรับ D.3 + อัปเดตคู่มือ | ⬜ | |
 | D.3 | **ผู้ใช้สมัครบริการและใส่ค่าลับเอง** (Render, Supabase, B2, UptimeRobot) ตามขั้นตอนที่ Claude เขียนให้ — Claude ไม่สร้างบัญชี / ไม่พิมพ์ค่าลับแทน | ⬜ | |
 | D.4 | deploy จริง + ทดสอบบนเว็บจริงด้วย Chrome (รวมเรื่องที่ทดสอบในเครื่องไม่ได้) + สคริปต์สำรองข้อมูล + `docs/deployment.md` | ⬜ | |
