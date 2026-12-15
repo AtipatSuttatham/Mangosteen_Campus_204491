@@ -4,7 +4,7 @@
  * การแลก token (refresh) ไม่อยู่ที่นี่ — อยู่ใน auth/session.ts เพราะต้องกันการแลกซ้ำ
  * และ apiFetch() ต้องเรียกใช้ได้โดยไม่วนกลับมาหาตัวเอง
  */
-import { apiFetch } from './client'
+import { ApiError, apiFetch } from './client'
 
 /** บทบาทระดับระบบ (docs/database.md §3) */
 export type Role = 'admin' | 'teacher' | 'student'
@@ -29,7 +29,8 @@ export type TokenResponse = {
 
 /**
  * เข้าสู่ระบบ — refresh token มากับ cookie (httpOnly) ให้เอง
- * @throws ApiError เช่น invalid_credentials / account_disabled / validation_error
+ * @throws ApiError เช่น invalid_credentials / account_disabled / validation_error /
+ *   login_locked (พิมพ์รหัสผ่านผิด 5 ครั้ง — นาทีที่เหลืออ่านด้วย loginLockedMinutes())
  */
 export function login(identifier: string, password: string): Promise<TokenResponse> {
   return apiFetch<TokenResponse>('/auth/login/', {
@@ -38,6 +39,23 @@ export function login(identifier: string, password: string): Promise<TokenRespon
     // ไม่แนบ access token และไม่พยายามแลก token เมื่อได้ 401
     auth: false,
   })
+}
+
+/** ล็อกนานกี่นาทีถ้าไม่มีตัวเลขมากับคำตอบ (เท่ากับเพดานของ backend — accounts/login_lockout.py LOCK_SECONDS) */
+const DEFAULT_LOCK_MINUTES = 15
+
+/**
+ * นาทีที่ต้องรอก่อนลองเข้าสู่ระบบใหม่ เมื่อ error เป็น login_locked (ขั้น D.2 จ — งจ1) ; error อื่น = null
+ * backend แนบ retry_after_minutes มากับคำตอบ (ปัดขึ้นแล้ว — เหลือไม่กี่วินาทีก็เป็น 1)
+ */
+export function loginLockedMinutes(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.code !== 'login_locked') return null
+  const body = error.body
+  if (typeof body === 'object' && body !== null && 'retry_after_minutes' in body) {
+    const minutes = (body as { retry_after_minutes: unknown }).retry_after_minutes
+    if (typeof minutes === 'number' && minutes > 0) return minutes
+  }
+  return DEFAULT_LOCK_MINUTES
 }
 
 /** ออกจากระบบ — backend ยกเลิก refresh token และลบ cookie (สำเร็จเสมอ) */
