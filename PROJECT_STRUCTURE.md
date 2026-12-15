@@ -195,6 +195,7 @@ Mangosteen_Campus_204491/
 │   └── common/               app ของใช้ร่วมกันทุก app
 │       ├── models.py         TimeStampedModel — ต้นแบบที่เพิ่ม created_at / updated_at ให้ทุกตาราง
 │       ├── views.py          GET /api/health/ (ตรวจสุขภาพระบบ) + 404 แบบ JSON ของที่อยู่ API ที่ไม่มีจริง
+│       ├── request_size.py   จำกัดขนาดคำขอก่อนรับไฟล์ 2 ชั้น: ดู Content-Length ก่อนอ่าน + นับไบต์ระหว่างรับ → 413 request_too_large (กผ3 ขั้น D.2 ฉ)
 │       ├── checks.py         ตัวตรวจระบบของโปรเจกต์ (check --deploy): เว็บจริงที่ยังเก็บไฟล์ในดิสก์เครื่อง (ลืมตั้ง B2) → เตือน mangosteen.W001 (ขั้น D.2 ค)
 │       ├── frontend.py       ส่ง index.html ของหน้าเว็บ React ที่ build แล้วให้ทุกที่อยู่ของหน้าเว็บ (เว็บจริง — service เดียว ; ไฟล์ /assets/ whitenoise ส่ง) + รูปแบบที่อยู่ที่ไม่ใช่หน้าเว็บ (ขั้น D.2 ข)
 │       ├── dev_media.py      ส่งไฟล์ใน backend/media/ ตอนพัฒนา (DEBUG) โดยไม่ส่ง Content-Disposition — ปุ่มดาวน์โหลดได้ชื่อไฟล์เดิม + ไฟล์ข้อความบอก charset=utf-8 (ขั้น 4.7 ก)
@@ -207,6 +208,7 @@ Mangosteen_Campus_204491/
 │           ├── test_health.py      test ของ /api/health/ (ปกติ / ฐานข้อมูลล่ม / ส่ง method ผิด)
 │           ├── test_exceptions.py  test รูปแบบ error ทุกชนิด (กรอกผิด / ไม่พบ / ไม่มีสิทธิ์ / ApiError / บั๊ก 500)
 │           ├── test_api_routing.py test 404 แบบ JSON ของ /api/ และการตั้งค่า CORS
+│           ├── test_request_size.py test การจำกัดขนาดคำขอ: แจ้งขนาดเกิน / ตัวนับหยุดรับ → 413, คำขอเล็กไม่กระทบ, เพดานรวมไม่ต่ำกว่าไฟล์ใหญ่สุด (ขั้น D.2 ฉ)
 │           ├── test_b2_storage.py  test ลิงก์ไฟล์บน B2 (ค่าสมมติ ไม่ติดต่อ B2): ลิงก์ชั่วคราวมีลายเซ็น 1 ชั่วโมง + ดาวน์โหลดได้ชื่อเดิม + ไฟล์ข้อความ UTF-8 (ขั้น D.2 ค)
 │           ├── test_frontend_serving.py test การส่งหน้าเว็บที่ build แล้ว: ลิงก์ลึกได้ index.html (no-cache), ไฟล์ที่ไม่มีได้ 404 จริง, /api/ /admin/ ไม่ถูกแย่ง, ยังไม่ build = 404, cache ของ whitenoise (ขั้น D.2 ข)
 │           ├── test_dev_media.py   test ตัวส่งไฟล์ตอนพัฒนา: ส่งไฟล์ได้ + ไม่มี Content-Disposition + ไฟล์ข้อความเป็น UTF-8
