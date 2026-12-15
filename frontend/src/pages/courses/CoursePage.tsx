@@ -16,7 +16,8 @@
  *   (ตาม board) ; ปุ่มกลับไป "จัดการรายวิชา"
  */
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
+import { PageLoading } from '../../components/layout/PageLoading'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
@@ -109,7 +110,10 @@ export default function CoursePage({ isAdmin = false }: { isAdmin?: boolean }) {
           {notice && <Notice notice={notice} />}
           {/* key = รหัสวิชา: เปลี่ยนวิชาโดยตรง (ย้อนกลับ / พิมพ์ที่อยู่ ขณะข้อมูลวิชาใหม่อยู่ในแคช) → แท็บถูกสร้างใหม่
               ค่าที่ค้างในแท็บ (ผู้สอนที่เลือกไว้, ป้ายผลลัพธ์, ฟอร์ม) จึงไม่ติดไปวิชาอื่น */}
-          <Outlet key={context.course.id} context={context} />
+          {/* แท็บโหลดแยกไฟล์ (ขั้น D.2 ช) — ระหว่างรอ หัว + แถบแท็บยังอยู่ แสดงตัวโหลดใต้แท็บ (งญ1) */}
+          <Suspense fallback={<PageLoading />}>
+            <Outlet key={context.course.id} context={context} />
+          </Suspense>
         </>
       )}
     </div>

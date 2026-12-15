@@ -14,13 +14,17 @@
  * สิทธิ์จริงตรวจที่ backend ทุกคำขอ (เช่น ผู้เรียนเรียก API ของแท็บตั้งค่า → 403 / 404)
  */
 import { useAuth } from '../../auth/AuthContext'
-import AdminCoursesPage from './AdminCoursesPage'
-import CoursePage from './CoursePage'
-import QuizPage from './quizzes/QuizPage'
-import StudentCoursePage from './StudentCoursePage'
-import StudentCoursesPage from './StudentCoursesPage'
-import StudentQuizPage from './studentQuizzes/StudentQuizPage'
-import TeacherCoursesPage from './TeacherCoursesPage'
+import { lazyPage } from '../../lib/lazyPage'
+
+// แต่ละหน้าโหลดแยกไฟล์ (ขั้น D.2 ช — lib/lazyPage.ts) → ผู้เรียนไม่ต้องโหลดหน้าของผู้สอน และกลับกัน
+// ระหว่างรอ <Suspense> ใน AppShell แสดงตัวโหลด (งญ1)
+const AdminCoursesPage = lazyPage(() => import('./AdminCoursesPage'))
+const CoursePage = lazyPage(() => import('./CoursePage'))
+const QuizPage = lazyPage(() => import('./quizzes/QuizPage'))
+const StudentCoursePage = lazyPage(() => import('./StudentCoursePage'))
+const StudentCoursesPage = lazyPage(() => import('./StudentCoursesPage'))
+const StudentQuizPage = lazyPage(() => import('./studentQuizzes/StudentQuizPage'))
+const TeacherCoursesPage = lazyPage(() => import('./TeacherCoursesPage'))
 
 /** /courses */
 export function MyCoursesRoute() {
