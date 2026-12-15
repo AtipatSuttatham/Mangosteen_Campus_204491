@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from accounts import login_lockout
 from accounts.avatars import AvatarError, process_avatar
 from accounts.models import User, normalize_email
 from accounts.serializers import (
@@ -46,6 +47,22 @@ def _find_user(identifier: str) -> User | None:
     if "@" in identifier:
         return User.objects.filter(email=normalize_email(identifier)).first()
     return User.objects.filter(student_or_staff_id=identifier).first()
+
+
+def _login_locked_error(seconds: int) -> ApiError:
+    """
+    429 login_locked — พิมพ์รหัสผ่านผิดครบ 5 ครั้ง (งจ1 — accounts/login_lockout.py)
+    ส่งนาทีที่เหลือให้หน้าเว็บบอก "ลองใหม่ได้ในอีก … นาที" + header Retry-After (วินาที — มาตรฐาน HTTP)
+    """
+    error = ApiError(
+        "login_locked",
+        "Too many failed login attempts. Try again later.",
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        extra={"retry_after_minutes": login_lockout.minutes_left(seconds)},
+    )
+    # DRF ใส่ header Retry-After ให้เองเมื่อ exception มี wait (แบบเดียวกับ 429 ของตัวจำกัดความถี่)
+    error.wait = seconds
+    return error
 
 
 def _token_response(
@@ -89,6 +106,8 @@ class LoginView(APIView):
     - ไม่พบบัญชี / รหัสผ่านผิด → 400 invalid_credentials (ข้อความรวม ไม่บอกว่าผิดช่องไหน)
     - รหัสผ่านถูกแต่บัญชีถูกระงับ → 403 account_disabled
       (บอกว่าระงับ "เฉพาะเมื่อรหัสผ่านถูก" — คนเดารหัสจะไม่รู้สถานะบัญชี ; CLAUDE.md ก้อน 1)
+    - พิมพ์ผิดครบ 5 ครั้ง (รหัสที่พิมพ์ + IP) → 429 login_locked {retry_after_minutes} 15 นาที
+      ระหว่างล็อกตอบ 429 เสมอ **แม้รหัสผ่านถูก** และไม่ตรวจรหัสผ่านเลย — ไม่งั้นยังเดาต่อได้ (งจ1 ขั้น D.2 จ)
     """
 
     # ไม่ต้องเข้าสู่ระบบก่อน และไม่อ่าน access token เก่า (ถ้าหมดอายุจะไม่ทำให้ login ล้ม)
@@ -101,14 +120,24 @@ class LoginView(APIView):
         identifier = serializer.validated_data["identifier"]
         password = serializer.validated_data["password"]
 
+        ip = login_lockout.client_ip(request)
+        locked = login_lockout.seconds_locked(identifier, ip)
+        if locked:
+            raise _login_locked_error(locked)
+
         user = _find_user(identifier)
         if user is None:
             # ไม่พบบัญชี → เสียเวลาเข้ารหัสรหัสผ่านเท่ากับกรณีพบบัญชี
             # (กันการเดาจากเวลาตอบว่าอีเมล/รหัสนี้มีอยู่ในระบบหรือไม่)
             User().set_password(password)
+        if user is None or not user.check_password(password):
+            # นับทั้งรหัสที่ไม่มีบัญชีด้วย — ไม่งั้นการล็อกจะบอกคนเดาว่ารหัสไหนมีอยู่จริง
+            locked = login_lockout.record_failure(identifier, ip)
+            if locked:
+                raise _login_locked_error(locked)
             raise ApiError("invalid_credentials", "Invalid identifier or password.")
-        if not user.check_password(password):
-            raise ApiError("invalid_credentials", "Invalid identifier or password.")
+        # รหัสผ่านถูก → ล้างตัวนับ (รวมกรณีบัญชีถูกระงับ — พิมพ์ถูกแล้ว ไม่ใช่การเดา)
+        login_lockout.clear(identifier, ip)
         if not user.is_active:
             raise ApiError(
                 "account_disabled", "This account is disabled.", status.HTTP_403_FORBIDDEN

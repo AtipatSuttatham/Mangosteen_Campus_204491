@@ -43,6 +43,9 @@ services:
       # --- ค่าที่ไม่ลับ ---
       - key: DJANGO_DEBUG
         value: "False"
+      # มี proxy ของ Render 1 ชั้นหน้าเว็บ → IP ผู้ใช้ = ตัวขวาสุดของ X-Forwarded-For (settings.py REST_FRAMEWORK)
+      - key: DJANGO_NUM_PROXIES
+        value: "1"
       # ไม่ต้องตั้ง DJANGO_ALLOWED_HOSTS — settings.py เพิ่มชื่อเว็บจาก RENDER_EXTERNAL_HOSTNAME ที่ Render ตั้งให้เอง
       # (Render ตรวจสุขภาพด้วยชื่อ .onrender.com เดียวกัน จึงผ่าน ALLOWED_HOSTS)
       # --- ค่าลับที่ Render สุ่มให้ (ไม่มีใครต้องรู้ค่า) ---
