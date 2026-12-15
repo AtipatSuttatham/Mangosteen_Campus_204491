@@ -287,6 +287,41 @@ def test_replace_on_content_without_file_is_rejected(
     assert stored_files(media_in_tmp) == []
 
 
+def test_replace_when_content_is_deleted_meanwhile(
+    teacher_client: APIClient,
+    course: Course,
+    media_in_tmp: Path,
+    django_capture_on_commit_callbacks,
+) -> None:
+    """
+    มีคนลบเนื้อหาระหว่างกำลังส่งไฟล์ใหม่ (ไฟล์เก็บนอกล็อก — กป1) → 404 และไฟล์ใหม่ที่เพิ่งเก็บถูกลบทิ้ง
+    ไม่มีไฟล์ค้างในที่เก็บ (เรื่องที่ส่งต่อมาทำในขั้น D.2 ฉ)
+    """
+    from content import services
+
+    original = uploaded_content(teacher_client, course, "สไลด์.pdf")
+    real_store_upload = services.store_upload
+
+    def store_then_delete(*args, **kwargs):
+        stored = real_store_upload(*args, **kwargs)
+        # จำลองผู้สอนอีกแท็บกดลบเนื้อหานี้ ระหว่างที่ไฟล์ใหม่กำลังถูกเก็บ
+        Content.objects.filter(pk=original["id"]).delete()
+        return stored
+
+    with (
+        mock.patch.object(services, "store_upload", side_effect=store_then_delete),
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        response = post_file(
+            teacher_client, contents_url(course, f"{original['id']}/file/"), "รายงาน.docx"
+        )
+
+    assert response.status_code == 404
+    assert not Content.objects.exists()
+    # ทั้งไฟล์เดิม (ลบพร้อมเนื้อหา) และไฟล์ใหม่ (ลบเพราะบันทึกไม่สำเร็จ) ไม่ค้าง
+    assert stored_files(media_in_tmp) == []
+
+
 def test_delete_uploaded_content_removes_file(
     teacher_client: APIClient,
     course: Course,
