@@ -20,7 +20,9 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Suspense } from 'react'
 import { Link, Outlet } from 'react-router'
+import { PageLoading } from './PageLoading'
 import { useAuth } from '../../auth/AuthContext'
 import { CalyxPattern } from '../brand/CalyxPattern'
 import { Avatar, Logo } from '../ui'
@@ -128,7 +130,10 @@ export default function AppShell() {
           className="pointer-events-none absolute -right-[130px] -bottom-[150px] hidden text-brand opacity-[0.07] lg:block"
         />
         <div className="relative">
-          <Outlet />
+          {/* หน้าที่โหลดแยกไฟล์ (ขั้น D.2 ช) — ระหว่างรอแสดงตัวโหลดในพื้นที่เนื้อหา เมนูยังอยู่ (งญ1) */}
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 

@@ -113,7 +113,7 @@ flowchart TB
 | ชั้น | ไฟล์ / โฟลเดอร์ | หน้าที่ |
 |---|---|---|
 | โครงนอก | `main.tsx`, `Root.tsx` | ครอบทั้งแอปด้วยแคชข้อมูล + ระบบ login + router |
-| ที่อยู่ | `router.tsx`, `pages/courses/CourseRoutes.tsx` | ที่อยู่ → หน้า ; `/courses` สลับหน้าตามบทบาท (ผู้สอน / ผู้เรียน / ผู้ดูแลระบบ) |
+| ที่อยู่ | `router.tsx`, `pages/courses/CourseRoutes.tsx` | ที่อยู่ → หน้า ; `/courses` สลับหน้าตามบทบาท (ผู้สอน / ผู้เรียน / ผู้ดูแลระบบ) ; หน้าส่วนใหญ่**โหลดแยกไฟล์**ด้วย `lazyPage()` (`lib/lazyPage.ts` — ขั้น D.2 ช): ระหว่างโหลด `Suspense` แสดง `PageLoading` ; ไฟล์หน้าเก่าหายหลัง deploy → โหลดหน้าใหม่ 1 ครั้ง แล้วจึง `RouteError` กล่อง "เว็บมีรุ่นใหม่" |
 | ยาม | `auth/guards.tsx` | ยังไม่ login → หน้าเข้าสู่ระบบ ; บทบาทไม่ตรง → หน้าแรก (**แค่ซ่อนหน้า สิทธิ์จริงตรวจที่ backend**) |
 | โครงหน้าจอ | `components/layout/` | sidebar (จอใหญ่) / เมนูลิ้นชัก (มือถือ) ; รายการเมนูใน `navigation.ts` |
 | หน้าจอ | `pages/` | `LoginPage`, `HomePage`, `profile/`, `admin/users/`, `courses/` (+ `content/`, `lesson/`, `settings/`, `quizzes/` — หน้าแบบทดสอบอยู่นอกหน้ารายวิชา `/courses/:id/quizzes/:quizId` มีแท็บย่อยของตัวเอง (คำถาม / ตั้งค่า) ส่งข้อมูลผ่าน `useQuizPage()` แบบ `useCoursePage()` ; ตัวแก้คำถามแยกส่วนคำนวณไว้ใน `questionForm.ts` แบบ `quizSettingsForm.ts`) |
@@ -221,7 +221,7 @@ flowchart LR
 | เพิ่ม API ใหม่ | `<app>/urls.py` → `views.py` → `serializers.py` / `services.py` + test ใน `<app>/tests/` | ฟังก์ชันใน `api/<เรื่อง>.ts` + ชนิดข้อมูล |
 | เพิ่ม / แก้ตาราง | `<app>/models.py` → `uv run python manage.py makemigrations` + `admin.py` (ดูอย่างเดียว) | ชนิดข้อมูลใน `api/*.ts` |
 | สิทธิ์ใครทำอะไรได้ | `academics/access.py`, `content/access.py` | ซ่อนปุ่ม/เมนูให้ตรง (`navigation.ts`, `guards.tsx`) — แต่ backend ต้องตรวจเสมอ |
-| เพิ่มหน้าใหม่ | — | `pages/...` + `router.tsx` + เมนูใน `navigation.ts` + ข้อความ `th.ts` |
+| เพิ่มหน้าใหม่ | — | `pages/...` + `router.tsx` (ใช้ `lazyPage(() => import(...))` แบบหน้าอื่น) + เมนูใน `navigation.ts` + ข้อความ `th.ts` |
 | ข้อความบนจอ | — | `i18n/locales/th.ts` เท่านั้น |
 | สี / ฟอนต์ / มุมโค้ง | — | `index.css` (`@theme`) — ห้ามใส่ hex ในหน้าจอ |
 | ชิ้นส่วนหน้าจอกลาง | — | `components/ui/` + ตัวอย่างใน `/dev/components` |

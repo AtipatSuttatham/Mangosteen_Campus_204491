@@ -21,7 +21,8 @@
  * - ไม่พบวิชา / แบบทดสอบ / ไม่มีสิทธิ์ → backend ตอบ 404 เหมือนกัน → "ไม่พบแบบทดสอบ"
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { Suspense, useId, useState } from 'react'
+import { PageLoading } from '../../../components/layout/PageLoading'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useParams } from 'react-router'
 import { useAuth } from '../../../auth/AuthContext'
@@ -248,7 +249,10 @@ export default function QuizPage() {
           </section>
           {notice && <Notice notice={notice} />}
           {/* key = รหัสแบบทดสอบ: เปลี่ยนชุดโดยตรง (ย้อนกลับ / พิมพ์ที่อยู่) → ฟอร์มในแท็บถูกสร้างใหม่ ค่าที่แก้ค้างไม่ติดไปชุดอื่น */}
-          <Outlet key={context.quiz.id} context={context} />
+          {/* แท็บโหลดแยกไฟล์ (ขั้น D.2 ช) — ระหว่างรอ หัว + แถบแท็บยังอยู่ แสดงตัวโหลดใต้แท็บ (งญ1) */}
+          <Suspense fallback={<PageLoading />}>
+            <Outlet key={context.quiz.id} context={context} />
+          </Suspense>
         </>
       )}
     </div>

@@ -29,6 +29,13 @@
  * แทน <BrowserRouter> เดิม เพราะมีตัวกันออกจากหน้า (useBlocker) ที่กันได้ทุกทาง — เมนู, ปุ่มย้อนกลับ,
  * ลิงก์ — ใช้ในหน้านำเข้า CSV (กันรหัสผ่านหายก่อนดาวน์โหลด) และหน้าอื่นในก้อนหลังได้
  * ที่อยู่และหน้าทุกหน้าเหมือนเดิม — เปลี่ยนแค่วิธีประกอบ router
+ *
+ * แบ่งไฟล์ตามหน้า (ขั้น D.2 ช — ห1): หน้าส่วนใหญ่โหลดแยกไฟล์ด้วย lazyPage() (lib/lazyPage.ts) เมื่อเปิดครั้งแรก
+ * - โหลดทันที (ไม่แยก): โครงหน้าจอ AppShell, หน้าเข้าสู่ระบบ, หน้าแรก — หน้าแรกที่ทุกคนเห็น ไม่ควรรอโหลดเพิ่ม
+ * - ระหว่างรอ: <Suspense> ใน AppShell / CoursePage / QuizPage แสดง PageLoading (งญ1) — หัวรายวิชา / แท็บยังอยู่
+ * - โหลดไฟล์ไม่ได้หลัง deploy รุ่นใหม่: โหลดหน้าใหม่ 1 ครั้ง แล้วจึงแสดงกล่อง "เว็บมีรุ่นใหม่" ผ่าน
+ *   errorElement={<RouteError />} (งฎ1) — ครอบหน้าทั้งหมดใน AppShell ด้วย route ไม่มีที่อยู่ (pathless)
+ * เพิ่มหน้าใหม่: ใช้ lazyPage() แบบหน้าอื่น
  */
 import { lazy, Suspense } from 'react'
 import {
@@ -40,21 +47,26 @@ import {
 } from 'react-router'
 import { RedirectIfAuthed, RequireAuth } from './auth/guards'
 import AppShell from './components/layout/AppShell'
-import QuizTakePage from './pages/courses/studentQuizzes/QuizTakePage'
+import { PageLoading } from './components/layout/PageLoading'
+import { RouteError } from './components/layout/RouteError'
+import { lazyPage } from './lib/lazyPage'
+import { CourseRoute, MyCoursesRoute, QuizRoute } from './pages/courses/CourseRoutes'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
-import ProfilePage from './pages/profile/ProfilePage'
-import CsvImportPage from './pages/admin/users/import/CsvImportPage'
-import { CourseRoute, MyCoursesRoute, QuizRoute } from './pages/courses/CourseRoutes'
-import ContentTab from './pages/courses/content/ContentTab'
-import QuizQuestionsTab from './pages/courses/quizzes/QuizQuestionsTab'
-import QuizSettingsTab from './pages/courses/quizzes/QuizSettingsTab'
-import QuizzesTab from './pages/courses/quizzes/QuizzesTab'
-import AttemptViewPage from './pages/courses/quizResults/AttemptViewPage'
-import ResultsTab from './pages/courses/quizResults/ResultsTab'
-import SettingsTab from './pages/courses/SettingsTab'
-import StudentsTab from './pages/courses/StudentsTab'
-import UsersPage from './pages/admin/users/UsersPage'
+
+// หน้าที่โหลดแยกไฟล์ (ขั้น D.2 ช) — หน้าของรายวิชาที่สลับตามบทบาทแยกไฟล์ใน CourseRoutes.tsx
+const ProfilePage = lazyPage(() => import('./pages/profile/ProfilePage'))
+const UsersPage = lazyPage(() => import('./pages/admin/users/UsersPage'))
+const CsvImportPage = lazyPage(() => import('./pages/admin/users/import/CsvImportPage'))
+const ContentTab = lazyPage(() => import('./pages/courses/content/ContentTab'))
+const QuizzesTab = lazyPage(() => import('./pages/courses/quizzes/QuizzesTab'))
+const StudentsTab = lazyPage(() => import('./pages/courses/StudentsTab'))
+const SettingsTab = lazyPage(() => import('./pages/courses/SettingsTab'))
+const QuizQuestionsTab = lazyPage(() => import('./pages/courses/quizzes/QuizQuestionsTab'))
+const QuizSettingsTab = lazyPage(() => import('./pages/courses/quizzes/QuizSettingsTab'))
+const ResultsTab = lazyPage(() => import('./pages/courses/quizResults/ResultsTab'))
+const AttemptViewPage = lazyPage(() => import('./pages/courses/quizResults/AttemptViewPage'))
+const QuizTakePage = lazyPage(() => import('./pages/courses/studentQuizzes/QuizTakePage'))
 
 // หน้าสำหรับนักพัฒนา: โหลดแยกไฟล์เมื่อเปิดหน้านั้นเท่านั้น
 // import.meta.env.DEV เป็น false ตอน build → Vite ตัดโค้ดส่วนนี้ทิ้ง ไม่อยู่ในไฟล์ที่ deploy
@@ -80,84 +92,92 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
         </RequireAuth>
       }
     >
-      <Route path="/" element={<HomePage />} />
-      <Route path="/profile" element={<ProfilePage />} />
-      {/* หน้าของผู้ดูแลระบบ: ยามชั้นที่สองตรวจบทบาท (ซ่อนหน้าจอเท่านั้น — backend ตรวจสิทธิ์ทุกคำขอ) */}
-      <Route
-        path="/users"
-        element={
-          <RequireAuth roles={['admin']}>
-            <UsersPage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/users/import"
-        element={
-          <RequireAuth roles={['admin']}>
-            <CsvImportPage />
-          </RequireAuth>
-        }
-      />
-      {/* รายวิชาของฉัน: ผู้สอน (ขั้น 3.5) + ผู้เรียน (ขั้น 3.7) + จัดการรายวิชาของผู้ดูแลระบบ (ขั้น 3.8)
+      {/* route ไม่มีที่อยู่: ครอบทุกหน้าใน AppShell ด้วยตัวรับ error ของไฟล์หน้าเก่า (งฎ1) — กล่องแจ้งขึ้นใน
+          พื้นที่เนื้อหา เมนูด้านข้างยังอยู่ */}
+      <Route errorElement={<RouteError />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        {/* หน้าของผู้ดูแลระบบ: ยามชั้นที่สองตรวจบทบาท (ซ่อนหน้าจอเท่านั้น — backend ตรวจสิทธิ์ทุกคำขอ) */}
+        <Route
+          path="/users"
+          element={
+            <RequireAuth roles={['admin']}>
+              <UsersPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/users/import"
+          element={
+            <RequireAuth roles={['admin']}>
+              <CsvImportPage />
+            </RequireAuth>
+          }
+        />
+        {/* รายวิชาของฉัน: ผู้สอน (ขั้น 3.5) + ผู้เรียน (ขั้น 3.7) + จัดการรายวิชาของผู้ดูแลระบบ (ขั้น 3.8)
           — สลับหน้าตามบทบาทใน CourseRoutes */}
-      <Route
-        path="/courses"
-        element={
-          <RequireAuth roles={['admin', 'teacher', 'student']}>
-            <MyCoursesRoute />
-          </RequireAuth>
-        }
-      />
-      {/* หน้ารายวิชา: ผู้สอน / ผู้ดูแลระบบ = CoursePage + แท็บตรง <Outlet /> ;
+        <Route
+          path="/courses"
+          element={
+            <RequireAuth roles={['admin', 'teacher', 'student']}>
+              <MyCoursesRoute />
+            </RequireAuth>
+          }
+        />
+        {/* หน้ารายวิชา: ผู้สอน / ผู้ดูแลระบบ = CoursePage + แท็บตรง <Outlet /> ;
           ผู้เรียน = StudentCoursePage (ไม่มีแท็บ) */}
-      <Route
-        path="/courses/:courseId"
-        element={
-          <RequireAuth roles={['admin', 'teacher', 'student']}>
-            <CourseRoute />
-          </RequireAuth>
-        }
-      >
-        {/* แท็บเนื้อหาเป็นแท็บแรก (กช1) ; แท็บผู้เรียนย้ายไป /students (ขั้น 4.5) */}
-        <Route index element={<ContentTab />} />
-        <Route path="quizzes" element={<QuizzesTab />} />
-        <Route path="students" element={<StudentsTab />} />
-        <Route path="settings" element={<SettingsTab />} />
-      </Route>
-      {/* หน้าแบบทดสอบ 1 ชุด — ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา ตาม board) ; สลับหน้าตามบทบาทใน CourseRoutes:
+        <Route
+          path="/courses/:courseId"
+          element={
+            <RequireAuth roles={['admin', 'teacher', 'student']}>
+              <CourseRoute />
+            </RequireAuth>
+          }
+        >
+          {/* แท็บเนื้อหาเป็นแท็บแรก (กช1) ; แท็บผู้เรียนย้ายไป /students (ขั้น 4.5) */}
+          <Route index element={<ContentTab />} />
+          <Route path="quizzes" element={<QuizzesTab />} />
+          <Route path="students" element={<StudentsTab />} />
+          <Route path="settings" element={<SettingsTab />} />
+        </Route>
+        {/* หน้าแบบทดสอบ 1 ชุด — ไม่อยู่ใต้หน้ารายวิชา (ไม่มีหัวรายวิชา ตาม board) ; สลับหน้าตามบทบาทใน CourseRoutes:
           ผู้สอน / ผู้ดูแลระบบ = QuizPage (ขั้น 5.5 ก1) แท็บย่อย: คำถาม (ก2 — หน้าเริ่มต้น เพราะงานหลักหลังสร้างชุด
           คือใส่คำถาม) / ตั้งค่า (ก1) ; ผู้เรียน = หน้าก่อนเริ่มทำ (ขั้น 5.6 ก — ไม่ใช้แท็บย่อย) */}
-      <Route
-        path="/courses/:courseId/quizzes/:quizId"
-        element={
-          <RequireAuth roles={['admin', 'teacher', 'student']}>
-            <QuizRoute />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<Navigate to="questions" replace />} />
-        <Route path="questions" element={<QuizQuestionsTab />} />
-        <Route path="settings" element={<QuizSettingsTab />} />
-        <Route path="results" element={<ResultsTab />} />
-      </Route>
-      {/* หน้า "ดู" การทำของผู้เรียน (ขั้น 5.7 ข) — หน้าแยก ไม่อยู่ใต้แท็บของ QuizPage (board C5QuizAttemptView
+        <Route
+          path="/courses/:courseId/quizzes/:quizId"
+          element={
+            <RequireAuth roles={['admin', 'teacher', 'student']}>
+              <QuizRoute />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<Navigate to="questions" replace />} />
+          <Route path="questions" element={<QuizQuestionsTab />} />
+          <Route path="settings" element={<QuizSettingsTab />} />
+          <Route path="results" element={<ResultsTab />} />
+        </Route>
+        {/* หน้า "ดู" การทำของผู้เรียน (ขั้น 5.7 ข) — หน้าแยก ไม่อยู่ใต้แท็บของ QuizPage (board C5QuizAttemptView
           ไม่มีหัวแบบทดสอบ + แท็บ ; มีปุ่มกลับแท็บผลการทำแทน) ; มีเฉลย จึงไม่ให้ผู้เรียนเปิด */}
-      <Route
-        path="/courses/:courseId/quizzes/:quizId/results/:studentId"
-        element={
-          <RequireAuth roles={['admin', 'teacher']}>
-            <AttemptViewPage />
-          </RequireAuth>
-        }
-      />
+        <Route
+          path="/courses/:courseId/quizzes/:quizId/results/:studentId"
+          element={
+            <RequireAuth roles={['admin', 'teacher']}>
+              <AttemptViewPage />
+            </RequireAuth>
+          }
+        />
+      </Route>
     </Route>
     {/* หน้าทำแบบทดสอบ: นอก AppShell (ไม่มี sidebar) ; เฉพาะผู้เรียน — บทบาทอื่นกลับหน้าแรก */}
     <Route
       path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId"
+      errorElement={<RouteError />}
       element={
         <RequireAuth roles={['student']}>
-          <QuizTakePage />
+          {/* อยู่นอก AppShell จึงต้องมี Suspense ของตัวเอง */}
+          <Suspense fallback={<PageLoading />}>
+            <QuizTakePage />
+          </Suspense>
         </RequireAuth>
       }
     />
