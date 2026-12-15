@@ -10,6 +10,11 @@ describe('errorMessage', () => {
     expect(errorMessage('network_error')).toBe('ติดต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบการเชื่อมต่อ')
   })
 
+  it('413 / 415 (ขั้น D.2 ฉ) → ข้อความไทย ไม่ใช่ข้อความสำรอง', () => {
+    expect(errorMessage('request_too_large')).toBe('ไฟล์มีขนาดใหญ่เกินกว่าที่ระบบรับได้')
+    expect(errorMessage('unsupported_media_type')).toBe('รูปแบบข้อมูลที่ส่งไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง')
+  })
+
   it('รหัสของการเข้าสู่ระบบ (ก้อน 1) → ข้อความตาม wireframe / รายงาน', () => {
     expect(errorMessage('invalid_credentials')).toBe(
       'รหัสหรืออีเมล หรือรหัสผ่านไม่ถูกต้อง ตรวจสอบแล้วลองอีกครั้ง',
