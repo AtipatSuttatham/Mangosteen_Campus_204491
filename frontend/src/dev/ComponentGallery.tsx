@@ -8,6 +8,8 @@
  */
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { PageLoading } from '../components/layout/PageLoading'
+import { NewVersionNotice } from '../components/layout/RouteError'
 import {
   Avatar,
   Button,
@@ -465,6 +467,15 @@ export default function ComponentGallery() {
           <Avatar user={SAMPLE_STUDENT} size={128} variant="ring" />
           <Avatar user={SAMPLE_STUDENT} size={88} variant="ring" />
         </div>
+      </Section>
+
+      {/* ตัวโหลดหน้า (งญ1 — ขึ้นหลัง 0.3 วินาที) + กล่องเว็บมีรุ่นใหม่ (งฎ1) — ขั้น D.2 ช components/layout/ ;
+          ตัวอย่างกล่องไม่โฟกัสหัวข้อ (โฟกัสเฉพาะตอนแสดงจริงใน RouteError) */}
+      <Section title={t('devGallery.pageLoad')}>
+        <Card className="max-w-md">
+          <PageLoading />
+        </Card>
+        <NewVersionNotice autoFocus={false} />
       </Section>
     </main>
   )
