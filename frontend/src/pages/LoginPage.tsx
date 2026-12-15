@@ -26,6 +26,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
+import { loginLockedMinutes } from '../api/auth'
 import { errorMessage, fieldErrorMessage } from '../api/errors'
 import { useAuth } from '../auth/AuthContext'
 import { CalyxPattern } from '../components/brand/CalyxPattern'
@@ -66,7 +67,13 @@ export default function LoginPage() {
       await login(identifier.trim(), password)
     } catch (caught) {
       // แสดงข้อความจากรหัส error เท่านั้น — ห้ามแสดง detail ของ backend
-      setServerError(errorMessage(caught instanceof ApiError ? caught.code : 'unknown'))
+      // พิมพ์ผิดครบ 5 ครั้ง (login_locked) → ข้อความมีจำนวนนาทีที่ต้องรอ (ขั้น D.2 จ — งจ1)
+      const lockedMinutes = loginLockedMinutes(caught)
+      setServerError(
+        lockedMinutes !== null
+          ? t('errors.login_locked', { minutes: lockedMinutes })
+          : errorMessage(caught instanceof ApiError ? caught.code : 'unknown'),
+      )
     }
   }
 

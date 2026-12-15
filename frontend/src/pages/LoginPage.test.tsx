@@ -106,6 +106,30 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 
+  it('ผิดครบ 5 ครั้ง (login_locked) → บอกจำนวนนาทีที่ต้องรอจาก backend (ขั้น D.2 จ)', async () => {
+    renderLogin(
+      vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError(429, 'login_locked', {}, '', { code: 'login_locked', retry_after_minutes: 12 }),
+        ),
+    )
+
+    await fillAndSubmit('690000001', 'wrong')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'ใส่รหัสผ่านผิดหลายครั้งเกินไป ลองใหม่ได้ในอีก 12 นาที',
+    )
+  })
+
+  it('login_locked แต่ไม่มีตัวเลขมาด้วย → ใช้ 15 นาที (ไม่แสดง {{minutes}} ดิบ)', async () => {
+    renderLogin(vi.fn().mockRejectedValue(new ApiError(429, 'login_locked')))
+
+    await fillAndSubmit('690000001', 'wrong')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('ลองใหม่ได้ในอีก 15 นาที')
+  })
+
   it('ระหว่างรอผล → ปุ่มกดไม่ได้ และขึ้น "กำลังเข้าสู่ระบบ…" (กันกดซ้ำ)', async () => {
     const login = vi.fn(() => new Promise<void>(() => {}))
     renderLogin(login)

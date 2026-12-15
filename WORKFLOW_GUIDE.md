@@ -359,6 +359,7 @@ repo: https://github.com/AtipatSuttatham/Mangosteen_Campus_204491
 
 | อาการ | สาเหตุ | วิธีแก้ |
 |---|---|---|
+| หน้าเข้าสู่ระบบขึ้น "ใส่รหัสผ่านผิดหลายครั้งเกินไป ลองใหม่ได้ในอีก … นาที" | พิมพ์รหัสผ่านผิด 5 ครั้งจากเครื่องเดียวกัน → ระบบล็อกรหัส/อีเมลนั้นจากเครื่องนั้น 15 นาที (กันการเดารหัส — ขั้น D.2 จ) | รอตามเวลาที่บอก หรือปลดทันที: `cd backend` แล้ว `uv run python manage.py unlock_login อีเมลหรือรหัสที่พิมพ์` ; **บนเว็บจริง** (Render ไม่มี Shell) รันคำสั่งเดียวกันจากเครื่องตัวเองโดยตั้ง `DATABASE_URL` เป็นที่อยู่ฐานข้อมูลของเว็บจริงชั่วคราว (`$env:DATABASE_URL="..."` ใน PowerShell — อย่าแก้ไฟล์ `.env`) ; ถ้าผู้ใช้ลืมรหัสผ่านจริง ให้ผู้ดูแลระบบรีเซ็ตรหัสผ่านในหน้าจัดการบัญชีต่อ |
 | `gh` บอกว่ายังไม่ได้ login | token หมดอายุหรือยังไม่ได้ login | เปิด PowerShell พิมพ์ `gh auth login --hostname github.com --git-protocol https --web --scopes workflow` แล้วทำตามหน้าจอ |
 | push แล้วขึ้น `protected branch hook declined` / `Changes must be made through a pull request` | `main` ถูกป้องกัน — รับงานผ่าน PR เท่านั้น (ขั้น 0.3) | เป็นเรื่องปกติ — ทำงานบน branch แล้วเปิด PR |
 | PR ขึ้นว่า `Merging is blocked` / `Required statuses must pass` | CI ยังไม่ผ่าน หรือยังรันไม่เสร็จ | รอ CI หรือดูว่า job ไหนไม่ผ่าน (หัวข้อ 4) |

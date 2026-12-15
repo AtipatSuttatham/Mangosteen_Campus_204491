@@ -26,6 +26,8 @@ env = environ.Env(
     CORS_ALLOWED_ORIGINS=(list, []),
     # อายุของ HSTS (วินาที) — ดูหัวข้อ "เว็บจริง" ด้านล่าง
     DJANGO_HSTS_SECONDS=(int, 3600),
+    # จำนวน proxy หน้าเว็บ — ใช้หา IP ของผู้ใช้ (หัวข้อ REST_FRAMEWORK ด้านล่าง)
+    DJANGO_NUM_PROXIES=(int, 0),
 )
 # ถ้ามีไฟล์ .env ที่ root ของ repo ให้โหลดค่าจากไฟล์นั้น
 # (บน CI ไม่มีไฟล์นี้ — ค่ามาจาก environment variable ที่ตั้งในไฟล์ workflow แทน)
@@ -270,6 +272,12 @@ REST_FRAMEWORK = {
     # join_code: เข้าร่วมรายวิชาด้วยรหัส 10 ครั้ง/นาที กันโปรแกรมเดารหัส (ขั้น 3.4) ;
     # ตัวนับเก็บใน cache แบบฐานข้อมูล (หัวข้อ "cache" ด้านล่าง — งช1 ขั้น D.1)
     "DEFAULT_THROTTLE_RATES": {"join_code": "10/min"},
+    # IP ของผู้ใช้ (ตัวจำกัดการลองรหัสผ่าน accounts/login_lockout.py + ตัวจำกัดของ DRF — ขั้น D.2 จ):
+    # 0 = IP ของเครื่องที่ต่อเข้ามาตรง ๆ (เครื่องพัฒนา / CI ไม่มี proxy)
+    # 1 = ตัวขวาสุดของ X-Forwarded-For = IP ที่ proxy ของ Render เห็น (render.yaml ตั้งไว้) — ไม่ใช้ตัวซ้ายสุด
+    #     เพราะผู้ใช้ส่ง X-Forwarded-For ปลอมมาเองได้ ;
+    #     เอกสาร Render ไม่ได้บอกรูปแบบ header ไว้ → ตรวจบนเว็บจริงใน D.4
+    "NUM_PROXIES": env("DJANGO_NUM_PROXIES"),
 }
 
 # --- Simple JWT: token สำหรับเข้าสู่ระบบ (CLAUDE.md หัวข้อ "Token", docs/api.md §6) ---
