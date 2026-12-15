@@ -11,7 +11,9 @@
 # =============================================================
 
 # ---------- ขั้น 1: build หน้าเว็บ ----------
-FROM node:24-slim AS frontend
+# ระบุรุ่น Debian (trixie) ให้ตรงกับ python:3.13-slim ด้านล่าง — ทั้ง 2 ขั้นใช้ระบบพื้นฐานรุ่นเดียวกัน
+# และไม่ปนกับ image ชื่อสั้น node:24-slim ที่อาจค้างอยู่ในเครื่อง (เครื่องพัฒนาเคยมีรุ่นที่เสีย — ขั้น D.2 ง)
+FROM node:24-trixie-slim AS frontend
 WORKDIR /app/frontend
 # corepack ติดตั้ง pnpm ตามเวอร์ชันในช่อง packageManager ของ package.json (ไม่พิมพ์เลขเวอร์ชันซ้ำที่นี่)
 # COREPACK_ENABLE_DOWNLOAD_PROMPT=0 = ดาวน์โหลด pnpm โดยไม่ถามยืนยัน (build ไม่มีคนตอบ)
@@ -26,7 +28,7 @@ COPY frontend/ ./
 RUN pnpm build
 
 # ---------- ขั้น 2: เว็บจริง ----------
-FROM python:3.13-slim
+FROM python:3.13-slim-trixie AS web
 # ไม่เขียนไฟล์ .pyc ; แสดง log ทันทีไม่พักไว้ (เห็นใน Logs ของ Render ตรงเวลา)
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

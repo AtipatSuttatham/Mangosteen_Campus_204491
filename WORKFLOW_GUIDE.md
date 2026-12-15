@@ -291,6 +291,8 @@ t('dashboard.pendingTasks', { count: 3 })   // → "คุณมีงานค�
 
 ### 3.8 ทดสอบ image ของเว็บจริงในเครื่อง (ไม่บังคับ — ใช้เมื่อแก้ `Dockerfile` / `start.sh` / `render.yaml`)
 
+> ⚠️ **ตรวจพื้นที่ว่างไดรฟ์ C ก่อน (ควรเหลือ ≥ 5 GB)** — build ครั้งแรกดาวน์โหลดราว 1–2 GB ลงไฟล์ข้อมูลของ Docker ; ถ้าดิสก์เต็มระหว่างทาง Docker เขียนไม่ได้ (`input/output error`) และ image / cache ที่สร้างค้างไว้อาจเสีย ต้องลบแล้ว build ใหม่ (`docker build --no-cache-filter web -t mangosteen-campus .`) — เคยเกิดขึ้นแล้ว 2026-12-15
+
 เว็บจริงบน Render สร้างจาก `Dockerfile` ที่ root ของ repo (หน้าเว็บ + backend ใน image เดียว — `docs/decisions/deploy.md` ขั้น D.2 ง) ; CI **ไม่ได้ build image นี้** จึงควรลองในเครื่องก่อนเปิด PR ที่แก้ไฟล์เหล่านี้ (ต้องเปิด Docker Desktop + ฐานข้อมูลในข้อ 3.1)
 
 ```bash
