@@ -1,0 +1,66 @@
+# =============================================================
+# render.yaml — ตั้งค่า service บน Render แบบเขียนเป็นไฟล์ (Blueprint — งฌ1 ขั้น D.2 ; docs/decisions/deploy.md)
+#
+# ทำไมใช้ไฟล์นี้แทนการกดตั้งในหน้าเว็บของ Render: ค่าทั้งหมดอยู่ใน repo — คนต่อมาเห็นว่าตั้งอะไรไว้และทำไม
+# และตั้ง service ใหม่ได้เหมือนเดิม (เช่น ถ้าต้องสร้างใหม่) ; ค่าลับไม่อยู่ในไฟล์นี้ — ผู้ใช้ใส่เองในหน้า Render
+# อ้างอิงชื่อช่อง: https://render.com/docs/blueprint-spec
+# วิธีสร้าง service จากไฟล์นี้: docs/deployment.md (ขั้น D.3)
+# =============================================================
+
+services:
+  - type: web
+    # ชื่อ service → ชื่อเว็บ mangosteen-campus.onrender.com (ข3 — ถ้าชื่อถูกใช้แล้ว Render เติมตัวอักษรท้าย ;
+    # settings.py อ่านชื่อจริงจาก RENDER_EXTERNAL_HOSTNAME เองจึงยังใช้ได้)
+    name: mangosteen-campus
+    # build จาก Dockerfile ที่ root ของ repo (หน้าเว็บ + backend ใน image เดียว)
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # แผนฟรี: CPU 0.1 / RAM 512 MB / หลับเมื่อไม่มีคนใช้ 15 นาที (UptimeRobot ปลุกทุก 5 นาที)
+    plan: free
+    # สิงคโปร์ = ใกล้ไทยที่สุดในตัวเลือกของ Render ; Supabase ควรอยู่ภูมิภาคเดียวกัน (ฐานข้อมูลตอบเร็ว)
+    # **เปลี่ยนภายหลังไม่ได้** (ต้องสร้าง service ใหม่)
+    region: singapore
+    branch: main
+    # deploy อัตโนมัติเมื่อ merge เข้า main (งค1) — รอให้ CI ของ commit นั้นผ่านก่อน
+    # (checksPass: ถ้า test บน main ไม่ผ่าน เว็บจริงยังเป็นรุ่นเดิม)
+    autoDeployTrigger: checksPass
+    # Render เรียกที่อยู่นี้ตรวจว่าเว็บรุ่นใหม่พร้อมก่อนสลับให้ผู้ใช้ (ได้ 2xx / 3xx ภายใน 5 วินาที)
+    healthCheckPath: /api/health/
+    # deploy ใหม่เฉพาะเมื่อแก้ไฟล์ที่อยู่ใน image (แก้แค่เอกสาร ไม่ต้อง build ใหม่)
+    buildFilter:
+      paths:
+        - backend/**
+        - frontend/**
+        - Dockerfile
+        - .dockerignore
+      ignoredPaths:
+        - "**/*.md"
+        - "**/tests/**"
+        - "**/*.test.ts"
+        - "**/*.test.tsx"
+    envVars:
+      # --- ค่าที่ไม่ลับ ---
+      - key: DJANGO_DEBUG
+        value: "False"
+      # ไม่ต้องตั้ง DJANGO_ALLOWED_HOSTS — settings.py เพิ่มชื่อเว็บจาก RENDER_EXTERNAL_HOSTNAME ที่ Render ตั้งให้เอง
+      # (Render ตรวจสุขภาพด้วยชื่อ .onrender.com เดียวกัน จึงผ่าน ALLOWED_HOSTS)
+      # --- ค่าลับที่ Render สุ่มให้ (ไม่มีใครต้องรู้ค่า) ---
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      # --- ค่าลับที่ผู้ใช้ใส่เองในหน้า Render ตอนสร้าง (sync: false = ไม่อยู่ในไฟล์นี้) ---
+      # Render รับค่าเหล่านี้ตอนสร้าง service ครั้งแรกเท่านั้น — เพิ่ม / แก้ทีหลังทำในหน้า Environment
+      # ที่อยู่ฐานข้อมูล Supabase แบบ Session pooler (พอร์ต 5432) — แบบ Direct ใช้ IPv6 ซึ่ง Render ต่อไม่ได้
+      - key: DATABASE_URL
+        sync: false
+      # Backblaze B2 (settings.py หัวข้อ "เก็บไฟล์บน Backblaze B2" / .env.example)
+      - key: B2_BUCKET_NAME
+        sync: false
+      - key: B2_KEY_ID
+        sync: false
+      - key: B2_APPLICATION_KEY
+        sync: false
+      - key: B2_ENDPOINT_URL
+        sync: false
+      - key: B2_REGION
+        sync: false

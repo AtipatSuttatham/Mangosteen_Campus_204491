@@ -19,6 +19,9 @@ Mangosteen_Campus_204491/
 ├── .git-blame-ignore-revs    รายการ commit ที่เปลี่ยนแค่รูปแบบโค้ด — git blame / GitHub ข้ามไป แสดง commit ที่แก้เนื้อหาจริงแทน
 ├── .gitattributes            บังคับการขึ้นบรรทัดแบบ LF ทุกเครื่อง (กันไฟล์ "เปลี่ยน" ระหว่าง Windows กับ CI)
 ├── .env.example              ตัวอย่างค่าตั้งค่า (ไม่มีค่าจริง) — คัดลอกเป็น .env ก่อนรันระบบ
+├── Dockerfile                สร้าง image ของเว็บจริง 2 ขั้น: build หน้าเว็บด้วย Node → Python + Django + หน้าเว็บที่ build แล้ว (ขั้น D.2 ง ; ลองในเครื่อง WORKFLOW_GUIDE.md 3.8)
+├── .dockerignore             ไฟล์ที่ไม่ส่งเข้า docker build (.env / node_modules / .venv / media / เอกสาร)
+├── render.yaml               ตั้งค่า service บน Render แบบไฟล์ (Blueprint): Docker, แผนฟรี, สิงคโปร์, deploy เมื่อ CI ของ main ผ่าน, ตรวจสุขภาพ /api/health/, รายชื่อค่าลับที่ผู้ใช้ใส่เอง (ขั้น D.2 ง)
 ├── docker-compose.yml        รันฐานข้อมูล PostgreSQL 18 ในเครื่องด้วย Docker (พอร์ตตั้งได้ใน .env)
 │
 ├── .github/
@@ -30,6 +33,7 @@ Mangosteen_Campus_204491/
 ├── backend/                  ส่วนหลังบ้าน: Django 5.2 + Django REST Framework (จัดการแพ็กเกจด้วย uv)
 │   ├── manage.py             ตัวสั่งงาน Django ผ่าน command line (runserver, migrate ฯลฯ)
 │   ├── pyproject.toml        รายการแพ็กเกจ Python + ตั้งค่า pytest และ ruff
+│   ├── start.sh              คำสั่งเริ่มเว็บจริงใน container: migrate → ล้าง token หมดอายุ → gunicorn 2 worker × 4 thread (Render ฟรีไม่มี pre-deploy / Shell — ขั้น D.2 ง)
 │   ├── uv.lock               ล็อกเวอร์ชันแพ็กเกจทุกตัว (ทุกเครื่อง/CI ได้เวอร์ชันเดียวกัน) — uv สร้างให้ ห้ามแก้มือ
 │   ├── config/               ตั้งค่าของโปรเจกต์ Django
 │   │   ├── settings.py       ตั้งค่าหลัก: อ่านค่าลับจาก .env, ฐานข้อมูล, เขตเวลา, DRF, ตารางผู้ใช้ (AUTH_USER_MODEL), Simple JWT + cookie ของ refresh token, ที่เก็บไฟล์ (STORAGES/MEDIA) + ขนาดรูปประจำตัว
@@ -205,6 +209,7 @@ Mangosteen_Campus_204491/
 │           ├── test_dev_media.py   test ตัวส่งไฟล์ตอนพัฒนา: ส่งไฟล์ได้ + ไม่มี Content-Disposition + ไฟล์ข้อความเป็น UTF-8
 │           ├── test_admin_names.py test ชื่อในหน้า /admin/ ของทุก model: กลุ่ม = ชื่อ app, ตาราง = "Model (ชื่อตารางจริง)", คอลัมน์ = ชื่อ field (docs/database.md §1) + หน้ารายการขึ้นต้นด้วย id
 │           ├── test_admin_display.py test ขนาดไฟล์ในหน้า /admin/: ค่าดิบ (ไบต์) อยู่หน้า + ขนาดอ่านง่ายในวงเล็บ ; ไม่มีไฟล์ = "-"
+│           ├── test_deploy_files.py test ไฟล์ deploy สอดคล้องกับ settings: render.yaml มีค่าบังคับครบ + ค่าลับไม่อยู่ในไฟล์, ที่อยู่ตรวจสุขภาพ, เวอร์ชัน Node / Python ตรง CI, start.sh migrate ก่อน gunicorn (ขั้น D.2 ง)
 │           ├── test_deploy_settings.py test ค่าตั้งค่าเว็บจริง (เปิด Django อีก process): check --deploy ไม่มีคำเตือน, บังคับ HTTPS เป็นค่าเริ่มต้น, ปิดได้แบบ CI, ชื่อเว็บจาก Render, cache แบบฐานข้อมูล (ขั้น D.2 ก)
 │           └── error_views.py      view ตัวอย่างที่ใช้ใน test เท่านั้น (ไม่อยู่ในระบบจริง)
 │

@@ -289,6 +289,31 @@ t('dashboard.pendingTasks', { count: 3 })   // → "คุณมีงานค�
 - **มีเฉพาะตอนพัฒนา** — ไม่อยู่ในระบบที่ deploy
 - ถ้าอยากปรับสีของทั้งระบบ แก้ที่ `frontend/src/index.css` (ส่วน `@theme`) ที่เดียว ทุกหน้าเปลี่ยนตาม
 
+### 3.8 ทดสอบ image ของเว็บจริงในเครื่อง (ไม่บังคับ — ใช้เมื่อแก้ `Dockerfile` / `start.sh` / `render.yaml`)
+
+> ⚠️ **ตรวจพื้นที่ว่างไดรฟ์ C ก่อน (ควรเหลือ ≥ 5 GB)** — build ครั้งแรกดาวน์โหลดราว 1–2 GB ลงไฟล์ข้อมูลของ Docker ; ถ้าดิสก์เต็มระหว่างทาง Docker เขียนไม่ได้ (`input/output error`) และ image / cache ที่สร้างค้างไว้อาจเสีย ต้องลบแล้ว build ใหม่ (`docker build --no-cache-filter web -t mangosteen-campus .`) — เคยเกิดขึ้นแล้ว 2026-12-15
+
+เว็บจริงบน Render สร้างจาก `Dockerfile` ที่ root ของ repo (หน้าเว็บ + backend ใน image เดียว — `docs/decisions/deploy.md` ขั้น D.2 ง) ; CI **ไม่ได้ build image นี้** จึงควรลองในเครื่องก่อนเปิด PR ที่แก้ไฟล์เหล่านี้ (ต้องเปิด Docker Desktop + ฐานข้อมูลในข้อ 3.1)
+
+```bash
+# 1) build image (ครั้งแรกหลายนาที — ดาวน์โหลด Node / Python ; ครั้งต่อไปเร็วขึ้น)
+docker build -t mangosteen-campus .
+
+# 2) รันแบบเว็บจริงที่พอร์ต 8090 (ไม่ชนกับ 5180 / 8008)
+#    DATABASE_URL: ใช้ชื่อผู้ใช้ / รหัสผ่าน / ชื่อฐานข้อมูลจาก .env ของคุณ แต่เปลี่ยน host เป็น host.docker.internal
+#    (ใน container "localhost" คือตัว container เอง) ; DJANGO_HTTPS=False เพราะในเครื่องไม่มี https
+docker run --rm --name mangosteen-web-test -p 8090:10000 \
+  -e DJANGO_SECRET_KEY=local-test-only-change-me-0123456789-abcdefghijklmnopqrstuvwxyz \
+  -e DATABASE_URL=postgres://ผู้ใช้:รหัสผ่าน@host.docker.internal:5434/ชื่อฐานข้อมูล \
+  -e DJANGO_ALLOWED_HOSTS=localhost \
+  -e DJANGO_HTTPS=False \
+  mangosteen-campus
+```
+
+- เปิด **http://localhost:8090** → ได้หน้าเข้าสู่ระบบ (ส่งโดย Django ไม่ผ่าน Vite) ; **http://localhost:8090/api/health/** → `{"status": "ok", ...}`
+- ไม่ได้ตั้งค่า B2 → ไฟล์ที่อัปโหลดเก็บในตัว container และหายเมื่อปิด (ปกติสำหรับการทดสอบ)
+- ปิด: กด `Ctrl + C` ในหน้าต่างที่รัน (`--rm` ลบ container ให้เอง) ; ลบ image เมื่อไม่ใช้: `docker image rm mangosteen-campus`
+
 ---
 
 ## 4. ดูผลงานบน GitHub
