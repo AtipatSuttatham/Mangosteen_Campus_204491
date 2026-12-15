@@ -293,7 +293,7 @@ t('dashboard.pendingTasks', { count: 3 })   // → "คุณมีงานค�
 
 > ⚠️ **ตรวจพื้นที่ว่างไดรฟ์ C ก่อน (ควรเหลือ ≥ 5 GB)** — build ครั้งแรกดาวน์โหลดราว 1–2 GB ลงไฟล์ข้อมูลของ Docker ; ถ้าดิสก์เต็มระหว่างทาง Docker เขียนไม่ได้ (`input/output error`) และ image / cache ที่สร้างค้างไว้อาจเสีย ต้องลบแล้ว build ใหม่ (`docker build --no-cache-filter web -t mangosteen-campus .`) — เคยเกิดขึ้นแล้ว 2026-12-15
 
-เว็บจริงบน Render สร้างจาก `Dockerfile` ที่ root ของ repo (หน้าเว็บ + backend ใน image เดียว — `docs/decisions/deploy.md` ขั้น D.2 ง) ; CI **ไม่ได้ build image นี้** จึงควรลองในเครื่องก่อนเปิด PR ที่แก้ไฟล์เหล่านี้ (ต้องเปิด Docker Desktop + ฐานข้อมูลในข้อ 3.1)
+ขั้นตอนสมัครบริการและ deploy เว็บจริงอยู่ใน [`docs/deployment.md`](docs/deployment.md) ; เว็บจริงบน Render สร้างจาก `Dockerfile` ที่ root ของ repo (หน้าเว็บ + backend ใน image เดียว — `docs/decisions/deploy.md` ขั้น D.2 ง) ; CI **ไม่ได้ build image นี้** จึงควรลองในเครื่องก่อนเปิด PR ที่แก้ไฟล์เหล่านี้ (ต้องเปิด Docker Desktop + ฐานข้อมูลในข้อ 3.1)
 
 ```bash
 # 1) build image (ครั้งแรกหลายนาที — ดาวน์โหลด Node / Python ; ครั้งต่อไปเร็วขึ้น)
@@ -360,6 +360,7 @@ repo: https://github.com/AtipatSuttatham/Mangosteen_Campus_204491
 | อาการ | สาเหตุ | วิธีแก้ |
 |---|---|---|
 | หน้าเข้าสู่ระบบขึ้น "ใส่รหัสผ่านผิดหลายครั้งเกินไป ลองใหม่ได้ในอีก … นาที" | พิมพ์รหัสผ่านผิด 5 ครั้งจากเครื่องเดียวกัน → ระบบล็อกรหัส/อีเมลนั้นจากเครื่องนั้น 15 นาที (กันการเดารหัส — ขั้น D.2 จ) | รอตามเวลาที่บอก หรือปลดทันที: `cd backend` แล้ว `uv run python manage.py unlock_login อีเมลหรือรหัสที่พิมพ์` ; **บนเว็บจริง** (Render ไม่มี Shell) รันคำสั่งเดียวกันจากเครื่องตัวเองโดยตั้ง `DATABASE_URL` เป็นที่อยู่ฐานข้อมูลของเว็บจริงชั่วคราว (`$env:DATABASE_URL="..."` ใน PowerShell — อย่าแก้ไฟล์ `.env`) ; ถ้าผู้ใช้ลืมรหัสผ่านจริง ให้ผู้ดูแลระบบรีเซ็ตรหัสผ่านในหน้าจัดการบัญชีต่อ |
+| ผู้ใช้เห็นกล่อง "เว็บมีรุ่นใหม่" | หน้าเว็บแบ่งไฟล์ตามหน้า (ขั้น D.2 ช) — หลัง deploy รุ่นใหม่ ไฟล์ของรุ่นก่อนหาย คนที่เปิดแท็บค้างไว้แล้วกดไปหน้าที่ยังไม่เคยเปิดจะโหลดไฟล์ไม่ได้ ; ระบบโหลดหน้าใหม่ให้เอง 1 ครั้งแล้ว ยังไม่ได้จึงขึ้นกล่องนี้ (อีกสาเหตุ: เน็ตหลุด) | กดปุ่ม "โหลดหน้าใหม่" ; ยังขึ้นซ้ำ → ตรวจเน็ต / ดูว่าเว็บ deploy เสร็จหรือยัง (หน้า Render) ; ในเครื่องพัฒนา: เกิดถ้าลบ / build `frontend/dist` ใหม่ระหว่างเปิดหน้าที่ส่งจาก Django (พอร์ต 8008) |
 | `gh` บอกว่ายังไม่ได้ login | token หมดอายุหรือยังไม่ได้ login | เปิด PowerShell พิมพ์ `gh auth login --hostname github.com --git-protocol https --web --scopes workflow` แล้วทำตามหน้าจอ |
 | push แล้วขึ้น `protected branch hook declined` / `Changes must be made through a pull request` | `main` ถูกป้องกัน — รับงานผ่าน PR เท่านั้น (ขั้น 0.3) | เป็นเรื่องปกติ — ทำงานบน branch แล้วเปิด PR |
 | PR ขึ้นว่า `Merging is blocked` / `Required statuses must pass` | CI ยังไม่ผ่าน หรือยังรันไม่เสร็จ | รอ CI หรือดูว่า job ไหนไม่ผ่าน (หัวข้อ 4) |

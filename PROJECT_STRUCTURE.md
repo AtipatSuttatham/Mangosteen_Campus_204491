@@ -234,7 +234,7 @@ Mangosteen_Campus_204491/
 │   └── src/                  โค้ดของแอป
 │       ├── main.tsx          จุดเริ่มต้น: เปิดระบบข้อความ แล้ววาด <Root /> ลงในหน้า HTML
 │       ├── Root.tsx          โครงนอกสุด: QueryClientProvider → AuthProvider → RouterProvider (data router — ขั้น 2.7)
-│       ├── router.tsx        แผนที่ของหน้าทั้งหมด appRoutes (/login, /, /profile, /users, /users/import, /courses (+ แท็บ quizzes), /courses/:id/quizzes/:quizId (ผู้สอน: /questions | settings | results + หน้า "ดู" …/results/:studentId ; ผู้เรียน: หน้าก่อนเริ่มทำ), /dev/...) + ยามหน้าประตู ; ที่อยู่อื่น → หน้าแรก ; createAppRouter()
+│       ├── router.tsx        แผนที่ของหน้าทั้งหมด appRoutes (/login, /, /profile, /users, /users/import, /courses (+ แท็บ quizzes), /courses/:id/quizzes/:quizId (ผู้สอน: /questions | settings | results + หน้า "ดู" …/results/:studentId ; ผู้เรียน: หน้าก่อนเริ่มทำ), /dev/...) + ยามหน้าประตู ; ที่อยู่อื่น → หน้าแรก ; createAppRouter() ; หน้าส่วนใหญ่โหลดแยกไฟล์ด้วย lazyPage() + Suspense / errorElement (ขั้น D.2 ช)
 │       ├── index.css         CSS หลัก: โหลด Tailwind + ธีมของระบบ (@theme: สี 20 ค่า, ฟอนต์, มุมโค้ง, ภาพเคลื่อนไหวเมนูลิ้นชัก — ตรงกับ canvas)
 │       ├── auth/             ระบบเข้าสู่ระบบฝั่งหน้าเว็บ (docs/api.md §6.3)
 │       │   ├── session.ts    ที่เก็บ access token (ในหน่วยความจำ) + ตัวแลกบัตรครั้งเดียวต่อรอบ (กันหลายแท็บด้วย Web Locks)
@@ -467,6 +467,8 @@ Mangosteen_Campus_204491/
 │       │   │   ├── AppShell.tsx      โครง: sidebar ม่วง (จอใหญ่ ≥ 1024px) / แถบบน + ปุ่ม ☰ (มือถือ), ลายจาง, ลิงก์ข้ามเมนู
 │       │   │   ├── MobileDrawer.tsx  เมนูลิ้นชักบนมือถือ (dialog: โฟกัส, Tab วน, Esc/แตะพื้นมืด/✕ ปิด, ล็อก scroll)
 │       │   │   ├── NavMenu.tsx       รายการเมนู + ส่วนผู้ใช้ (รูป ชื่อ บทบาท ข้อมูลส่วนตัว ออกจากระบบ) ใช้ทั้ง sidebar และลิ้นชัก
+│       │   │   ├── PageLoading.tsx   ตัวโหลดระหว่างรอไฟล์ของหน้า: ไม่แสดงอะไร 0.3 วินาทีแรก แล้วจึงวงหมุนม่วง + ข้อความ (งญ1 ขั้น D.2 ช)
+│       │   │   ├── RouteError.tsx    errorElement ของ router: ไฟล์หน้าเก่าหายหลัง deploy → กล่อง "เว็บมีรุ่นใหม่" + ปุ่มโหลดหน้าใหม่ (งฎ1) ; error อื่นโยนต่อ
 │       │   │   ├── navigation.ts     รายการเมนูกลาง + บทบาทที่เห็น: ภาพรวม (ทุกบทบาท), จัดการผู้ใช้ (ผู้ดูแลระบบ — ขั้น 2.5), รายวิชาของฉัน (ผู้สอน — ขั้น 3.5)
 │       │   │   ├── icons.tsx         ไอคอนเส้น ☰ / ✕ / ภาพรวม / จัดการผู้ใช้ / รายวิชาของฉัน (จาก canvas)
 │       │   │   └── AppShell.test.tsx test ของโครงและเมนูลิ้นชัก
@@ -517,6 +519,8 @@ Mangosteen_Campus_204491/
 │       │   ├── rosterFile.test.ts  test การอ่านไฟล์ทุกชนิด + ปัญหาของไฟล์
 │       │   ├── terms.ts      currentTerm() ภาคเรียนปัจจุบัน (ปีการศึกษาเริ่ม มิ.ย.) / termKey() / groupByTerm() จัดกลุ่มตามภาค (ขั้น 3.5)
 │       │   ├── terms.test.ts test ของภาคเรียนปัจจุบัน (ทุกช่วงเดือน, เวลาไทย) + การจัดกลุ่ม
+│       │   ├── lazyPage.ts   lazyPage(): React.lazy ที่รับมือไฟล์หน้าเก่าหลัง deploy — โหลดหน้าใหม่ 1 ครั้ง (reloadOnce จดเวลาใน sessionStorage) แล้วจึงโยน NewVersionError (ขั้น D.2 ช)
+│       │   ├── lazyPage.test.tsx  test: โหลดใหม่ครั้งเดียว / ไม่ซ้ำใน 60 วินาที, ตัวโหลดขึ้นหลัง 0.3 วินาที, กล่องเว็บมีรุ่นใหม่ + ปุ่ม
 │       │   ├── useStoredState.ts  useState ที่จำค่าใน localStorage (ห่อ try/catch — ใช้ไม่ได้ก็ใช้ค่าเริ่มต้น) (ขั้น 3.5)
 │       │   ├── useStoredState.test.tsx  test (อ่าน/เขียน, ข้อมูลเสีย, storage ใช้ไม่ได้)
 │       │   └── useLeaveGuard.ts  ถามยืนยันก่อนออกจากหน้าที่มีงานค้าง: useBlocker + beforeunload + requestLeave (ปุ่มออกจากระบบ) (ขั้น 2.7)
@@ -538,6 +542,7 @@ Mangosteen_Campus_204491/
     ├── api.md                มาตรฐาน API: ที่อยู่ /api/v1/, รูปแบบ error กลาง, ตารางรหัส error, CORS
     ├── architecture.md       สถาปัตยกรรม: โค้ดแต่ละชั้นทำงานร่วมกันอย่างไร (แผนภาพ Mermaid), ตัวอย่างเดินทางครบวง,
     │                         การเข้าสู่ระบบ, เส้นทางของ error, ตาราง "อยากแก้เรื่องนี้ต้องไปที่ไหน"
+    ├── deployment.md         ขั้นตอน deploy ทำจริง: ส่วนที่ 1 สมัครบริการ + เตรียมค่าลับ (D.3 — Supabase → B2 → Render → UptimeRobot) ; ส่วนที่ 2 deploy / ดูแลระบบ (D.4)
     ├── report-notes.md       วัตถุดิบสำหรับเขียนรายงานฉบับสมบูรณ์ รายก้อน (ทำอะไร / ต้องเขียนอะไรในรายงาน / การทดสอบ)
     │                         — เติมทุกครั้งที่ปิดก้อน
     └── decisions/            การตัดสินใจที่ผู้ใช้ยืนยันแล้ว แยกไฟล์ละก้อน (ย้ายจาก CLAUDE.md — ลำดับความสำคัญเท่า CLAUDE.md)
