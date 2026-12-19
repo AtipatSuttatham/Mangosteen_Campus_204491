@@ -165,8 +165,9 @@ uv run python manage.py migrate
 cd backend
 uv run python manage.py seed_dev_users
 ```
-- ได้ 3 บัญชี: `admin@example.com` (ผู้ดูแลระบบ), `teacher@example.com` (ผู้สอน), `student@example.com` (ผู้เรียน รหัส `690000001`)
+- ได้ 3 บัญชี: `admin@example.com` (ผู้ดูแลระบบ รหัส `A00001`), `teacher@example.com` (ผู้สอน รหัส `T00001`), `student@example.com` (ผู้เรียน รหัส `690000001`)
 - **รหัสผ่านสุ่มและแสดงบนหน้าจอครั้งเดียว** — จดไว้เอง (ไม่ได้บันทึกลงไฟล์ใด)
+- บัญชี `admin@example.com` ที่สร้างก่อนขั้น PK.1 ไม่มีรหัส → สั่งคำสั่งเดิมซ้ำ ระบบเติม `A00001` ให้ (ไม่เปลี่ยนรหัสผ่าน)
 - ลืมรหัส → `uv run python manage.py seed_dev_users --reset-passwords` (สุ่มรหัสใหม่ทั้ง 3 บัญชี)
 - คำสั่งนี้ทำงานเฉพาะเมื่อ `DJANGO_DEBUG=True` (โหมดพัฒนา)
 
