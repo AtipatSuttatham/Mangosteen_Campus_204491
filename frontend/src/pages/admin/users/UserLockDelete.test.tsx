@@ -76,6 +76,18 @@ describe('ล็อกอีเมล / รหัส (คร2)', () => {
     await waitFor(() => expect(updateAdminUser).toHaveBeenCalledWith(8, { first_name: 'มาณี' }))
   })
 
+  it('บัญชีเก่าที่ล็อกแล้วและไม่มีรหัส → ยังแก้ช่องอื่นได้ (ช่องรหัสแก้ไม่ได้ จึงไม่บังคับ)', async () => {
+    fetchAdminUsers.mockResolvedValue(page([{ ...USED, student_or_staff_id: null }]))
+    updateAdminUser.mockResolvedValue({ ...USED, first_name: 'มาณี' })
+    const { user, dialog } = await openEdit('มานี มีนา')
+
+    await user.clear(within(dialog).getByLabelText('ชื่อ'))
+    await user.type(within(dialog).getByLabelText('ชื่อ'), 'มาณี')
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึก' }))
+
+    await waitFor(() => expect(updateAdminUser).toHaveBeenCalledWith(8, { first_name: 'มาณี' }))
+  })
+
   it('backend ตอบ "locked" (เจ้าของบัญชีเพิ่งเข้าสู่ระบบ) → ข้อความใต้ช่องนั้น', async () => {
     updateAdminUser.mockRejectedValue(new ApiError(400, 'validation_error', { email: ['locked'] }))
     const { user, dialog } = await openEdit('กันต์พงษ์ วิไลรัตน์')

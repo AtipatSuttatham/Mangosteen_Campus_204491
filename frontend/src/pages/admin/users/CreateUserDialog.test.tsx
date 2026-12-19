@@ -82,8 +82,33 @@ describe('หน้าต่างเพิ่มผู้ใช้ — ฟอ�
 
     await user.click(screen.getByRole('button', { name: 'สร้างบัญชี' }))
 
-    expect(await screen.findAllByText('กรุณากรอกข้อมูลช่องนี้')).toHaveLength(3)
+    expect(await screen.findAllByText('กรุณากรอกข้อมูลช่องนี้')).toHaveLength(4)
     expect(createAdminUser).not.toHaveBeenCalled()
+  })
+
+  it('เว้นแค่รหัส → บังคับกรอกรหัส (งฒ1 — ทุกบัญชีต้องมีรหัส)', async () => {
+    const { user, dialog } = await openCreateDialog()
+    await fillForm(user)
+    const id = within(dialog).getByLabelText('รหัสนักศึกษา/พนักงาน')
+    await user.clear(id)
+
+    await user.click(screen.getByRole('button', { name: 'สร้างบัญชี' }))
+
+    expect(await screen.findByText('กรุณากรอกข้อมูลช่องนี้')).toBeInTheDocument()
+    expect(id).toBeInvalid()
+    expect(createAdminUser).not.toHaveBeenCalled()
+  })
+
+  it('รหัสมีอักขระที่ใช้ไม่ได้ (backend ตอบ id_characters) → บอกว่าใช้อะไรได้', async () => {
+    createAdminUser.mockRejectedValue(
+      new ApiError(400, 'validation_error', { student_or_staff_id: ['id_characters'] }),
+    )
+    const { user } = await openCreateDialog()
+    await fillForm(user)
+
+    await user.click(screen.getByRole('button', { name: 'สร้างบัญชี' }))
+
+    expect(await screen.findByText(/^รหัสใช้ได้เฉพาะ A–Z และ 0–9/)).toBeInTheDocument()
   })
 
   it('backend ปฏิเสธรายช่อง → ข้อความใต้ช่องนั้น (อีเมลซ้ำ / รหัสผ่านไม่ผ่านกฎ)', async () => {

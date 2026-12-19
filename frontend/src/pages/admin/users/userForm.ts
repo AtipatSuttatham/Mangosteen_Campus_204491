@@ -12,7 +12,7 @@ export type UserFormValues = {
   first_name: string
   last_name: string
   email: string
-  /** ว่าง = ไม่มีรหัส */
+  /** บังคับกรอก (A–Z, 0–9) — backend แปลงตัวพิมพ์เล็กเป็นตัวใหญ่ให้ */
   student_or_staff_id: string
   role: Role
   password: string
