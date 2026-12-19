@@ -7,6 +7,8 @@
 > - [`database-erd.md`](./database-erd.md) — ERD (Mermaid)
 > - [`database-fields.md`](./database-fields.md) — คำอธิบายสั้นราย field
 >
+> ⚠️ PK ของ `User` (`student_or_staff_id`) และ `Course` (`course_id`) ในไฟล์นี้เป็นแบบใหม่ที่**ยังไม่ลงโค้ด** — ดู [`database.md`](./database.md) §11 v2.17
+>
 > สำหรับ session/คนที่เพิ่งเข้ามา: **อ่าน `CLAUDE.md` ก่อน** (บริบทโปรเจกต์ + tech stack) แล้วค่อยอ่านไฟล์นี้
 
 ---
@@ -69,7 +71,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
   - ตัวผู้ใช้เอง (UC-02) → แก้ชื่อ-นามสกุล อีเมล รูปประจำตัว รหัสผ่าน
 - **อ่านโดย**: login, JWT serializer (`role` ใน token), ทุก serializer ที่แสดงชื่อคน, permission layer
 - **lifecycle**: ผู้ดูแลระบบสร้าง → ใช้งาน → ระงับ ↔ เปิดใช้งาน. **ปกติไม่ลบ** — ลบถาวรได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก (สร้างผิด / ซ้ำ — `database.md` §11 v2.15) ; อีเมล / รหัสล็อกหลังเจ้าของบัญชีเข้าสู่ระบบครั้งแรก
-- **invariant**: **ไม่มีการสมัครเอง** ; email และ `student_or_staff_id` ห้ามซ้ำ ; บัญชีที่ถูกระงับ login ไม่ได้และคำร้องขอค้างถูกปฏิเสธทันที
+- **invariant**: **ไม่มีการสมัครเอง** ; email และ `student_or_staff_id` (PK — ทุกคนต้องมี) ห้ามซ้ำ ; บัญชีที่ถูกระงับ login ไม่ได้และคำร้องขอค้างถูกปฏิเสธทันที
 - **เชื่อมกับ**: `Course.teacher`, `Enrollment.student`, `QuizAttempt`/`Submission`/`Score.student`, `Announcement.author`, `AuditLog.actor`, `created_by`/`graded_by`/`enrolled_by`
 
 ---
@@ -81,7 +83,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 - **เขียนโดย**: ผู้สอน หรือผู้ดูแลระบบที่ทำแทน (UC-07) — สร้าง, แก้ข้อมูล, เผยแพร่, เปิด/ปิดรหัสเข้าร่วม + สร้างรหัสใหม่ (UC-08), **ปิดรายวิชา**
 - **อ่านโดย**: หน้า "รายวิชาของฉัน" (จัดกลุ่มตามปีการศึกษา/ภาคเรียน, ป้ายยังไม่เผยแพร่/ปิดแล้ว), ทุกหน้าในวิชา, permission layer
 - **lifecycle**: draft (`is_published=False`) ⇄ เผยแพร่ → **ปิด (`is_closed=True`)** = ผู้เรียนดูย้อนหลังอย่างเดียว ; เปิดคืนได้เฉพาะ admin ; draft ที่ไม่เคยมีผู้เรียนลบได้ (v2.5)
-- **invariant**: `(academic_year, semester, code)` unique — ไม่ซ้ำภายในภาคเดียวกัน ; `join_code` ไม่ซ้ำ สุ่มแยกจากรหัสวิชา ; 1 วิชามีผู้สอนคนเดียว (`teacher`) — ผู้สอนสร้างเอง = ตัวเอง, admin สร้างแทน = ต้องเลือกผู้สอน (`role=teacher`), **เปลี่ยน `teacher` ได้เฉพาะ admin**
+- **invariant**: PK `course_id` = `รหัสวิชา-ภาค-ปี` — รหัสวิชาจึงไม่ซ้ำภายในภาคเดียวกัน ; แก้รหัส / ภาค / ปีได้เฉพาะวิชาที่ไม่เผยแพร่ ไม่ปิด และไม่เคยมีผู้เรียน ; `join_code` ไม่ซ้ำ สุ่มแยกจากรหัสวิชา ; 1 วิชามีผู้สอนคนเดียว (`teacher`) — ผู้สอนสร้างเอง = ตัวเอง, admin สร้างแทน = ต้องเลือกผู้สอน (`role=teacher`), **เปลี่ยน `teacher` ได้เฉพาะ admin**
 - **เชื่อมกับ**: `User` (teacher), `Enrollment`/`Module`/`Quiz`/`Assignment`/`GradingCategory`/`GradeItem`/`Announcement` (ลูก)
 
 ---
@@ -303,7 +305,7 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 3. → `AuditLog(action=create|update, actor=<admin>)` ใน transaction เดียวกัน — นำเข้า CSV = `create` 1 รายการต่อบัญชี (รายละเอียด `changes` ใน [`api.md`](./api.md) §7.3)
 
 ### W3 — สร้างรายวิชา (UC-07)
-1. ผู้สอน (หรือ admin ทำแทน) → `POST /courses` (academic_year, semester, code, name, description) → `Course(teacher=<ผู้สอน>, is_published=False, created_by=<ผู้สร้าง>)` — ผู้สอนสร้างเอง: `teacher` = ตัวเอง ; admin สร้างแทน: ต้องเลือกผู้สอนจากบัญชี `role=teacher` ; `code` ซ้ำกับวิชาอื่นในภาคเดียวกัน → แจ้งให้กำหนดใหม่
+1. ผู้สอน (หรือ admin ทำแทน) → `POST /courses` (academic_year, semester, code, name, description) → ระบบประกอบเป็น `course_id` → `Course(teacher=<ผู้สอน>, is_published=False, created_by=<ผู้สร้าง>)` — ผู้สอนสร้างเอง: `teacher` = ตัวเอง ; admin สร้างแทน: ต้องเลือกผู้สอนจากบัญชี `role=teacher` ; `code` ซ้ำกับวิชาอื่นในภาคเดียวกัน → แจ้งให้กำหนดใหม่
    - เปลี่ยนผู้สอนภายหลัง → admin เท่านั้น → `AuditLog(action=update)`
 2. → `AuditLog(action=create)`
 3. เปิดรหัสเข้าร่วม → `join_code_enabled=True` + สุ่ม `join_code` (สร้างใหม่ได้)
@@ -395,7 +397,7 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 - ประกาศล่าสุด: `Announcement(course__in=…, is_published=True)` order by `-published_at`
 
 ### รายวิชาของฉัน (5.3 / 5.4)
-- ผู้สอน: `Course(teacher=me)` จัดกลุ่มตาม `academic_year`, `semester` + จำนวนผู้เรียน/หน่วยการเรียน + `join_code` + ป้ายยังไม่เผยแพร่/ปิดแล้ว
+- ผู้สอน: `Course(teacher=me)` จัดกลุ่มตามปี / ภาค (แยกจาก `course_id`) + จำนวนผู้เรียน/หน่วยการเรียน + `join_code` + ป้ายยังไม่เผยแพร่/ปิดแล้ว
 - ผู้เรียน: ช่องกรอกรหัสเข้าร่วม + `Enrollment(student=me)`
 
 ### สมุดคะแนน (5.9)
@@ -412,7 +414,7 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 
 1. ไม่มีการสมัครเอง — สร้างบัญชีได้เฉพาะผู้ดูแลระบบ
 2. บัญชี `is_active=False` → ปฏิเสธทุกคำร้องขอทันที
-3. `Course.code` ไม่ซ้ำภายในภาคการศึกษาเดียวกัน (unique `(academic_year, semester, code)`) ; เปลี่ยน `Course.teacher` ได้เฉพาะ admin และต้องเป็นบัญชี `role=teacher`
+3. รหัสวิชาไม่ซ้ำภายในภาคการศึกษาเดียวกัน (PK `course_id`) ; เปลี่ยน `Course.teacher` ได้เฉพาะ admin และต้องเป็นบัญชี `role=teacher`
 4. วิชาที่ `is_closed` → ผู้เรียนอ่านอย่างเดียว ; เข้าร่วมด้วยรหัสไม่ได้
 5. `GradingCategory.weight_percent` รวม ≠ 100 → เตือน (ไม่บล็อก)
 6. Quiz ที่มี `QuizAttempt` → แก้ได้เฉพาะส่วนที่ไม่กระทบผลเดิม ; Quiz ที่เคยเผยแพร่ → ลบไม่ได้

@@ -20,6 +20,7 @@
       path("auth/", include("accounts.urls")),
   ]
   ```
+- ⚠️ **กำลังจะเปลี่ยน (ก้อน PK — ยังไม่ลงโค้ด):** `id` ของผู้ใช้และรายวิชาจะเป็น**ข้อความ** เช่น `/api/v1/courses/204111-1-2569/`, `/api/v1/admin/users/T00001/` ; ชื่อช่อง `id` ใน JSON และช่อง `code`, `semester`, `academic_year` คงเดิม — ตารางในไฟล์นี้ยังเป็นของปัจจุบัน (ตัวเลข) และจะแก้ใน PR ของขั้นนั้น ; กติกาอยู่ใน [`decisions/primary-key.md`](./decisions/primary-key.md)
 - ลงท้ายที่อยู่ด้วย `/` เสมอ (ตามธรรมเนียม Django) เช่น `/api/v1/courses/12/`
 - ฝั่ง frontend เรียกผ่าน `apiFetch('/courses/')` — ต่อ `/api/v1` ให้อัตโนมัติ
 
