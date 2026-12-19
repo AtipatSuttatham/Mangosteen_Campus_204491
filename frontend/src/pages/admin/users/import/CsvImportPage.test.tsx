@@ -275,6 +275,7 @@ describe('csvProblemText', () => {
       ['email', 'unique'],
       ['student_or_staff_id', 'unique'],
       ['email', 'blank'],
+      ['student_or_staff_id', 'blank'],
       ['first_name', 'blank'],
       ['last_name', 'required'],
       ['role', 'blank'],

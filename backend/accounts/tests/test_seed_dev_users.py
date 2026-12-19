@@ -65,6 +65,17 @@ def test_seed_rerun_upgrades_old_admin_without_touching_password() -> None:
     assert authenticate(username="admin@example.com", password=old_password) is not None
 
 
+def test_seed_gives_every_account_an_id_including_old_admin() -> None:
+    """ทุกบัญชีทดลองมีรหัส (ผู้ดูแลระบบ = A00001) ; บัญชีเก่าที่ไม่มีรหัส รันซ้ำแล้วได้รหัส"""
+    run_seed()
+    ids = dict(User.objects.values_list("role", "student_or_staff_id"))
+    assert ids == {"admin": "A00001", "teacher": "T00001", "student": "690000001"}
+
+    User.objects.filter(role="admin").update(student_or_staff_id=None)
+    run_seed()
+    assert User.objects.get(role="admin").student_or_staff_id == "A00001"
+
+
 def test_seed_uses_only_fake_example_domain() -> None:
     """บัญชีทดลองทุกบัญชีใช้โดเมน example.com (ข้อมูลสมมติ)"""
     run_seed()

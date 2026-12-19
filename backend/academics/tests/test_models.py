@@ -9,6 +9,7 @@ from django.db.models import ProtectedError
 from academics.join_codes import generate_join_code
 from academics.models import Course
 from accounts.models import User
+from accounts.tests.ids import id_for
 
 pytestmark = pytest.mark.django_db
 
@@ -18,6 +19,7 @@ def teacher() -> User:
     """ผู้สอนสมมติ"""
     return User.objects.create_user(
         email="teacher@example.com",
+        student_or_staff_id=id_for("teacher@example.com"),
         password="x-strong-pass-1",
         role=User.Role.TEACHER,
         first_name="กมล",
@@ -161,7 +163,10 @@ def test_teacher_with_courses_cannot_be_deleted(teacher: User) -> None:
 def test_creator_removed_keeps_course(teacher: User) -> None:
     """บัญชีผู้สร้าง (เช่น ผู้ดูแลระบบที่สร้างแทน) ถูกลบ → วิชายังอยู่ ช่องผู้สร้างว่าง"""
     admin = User.objects.create_user(
-        email="admin@example.com", password="x-strong-pass-1", role=User.Role.ADMIN
+        email="admin@example.com",
+        student_or_staff_id=id_for("admin@example.com"),
+        password="x-strong-pass-1",
+        role=User.Role.ADMIN,
     )
     course = make_course(teacher, created_by=admin)
 

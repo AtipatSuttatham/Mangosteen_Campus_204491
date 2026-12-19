@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from academics.join_codes import normalize_join_code
 from academics.models import Course
-from accounts.models import User
+from accounts.models import User, normalize_identifier
 from audit.models import AuditAction
 from audit.services import log_action
 from common.exceptions import ApiError
@@ -29,18 +29,15 @@ PREVIEW_REACTIVATE = "reactivate"  # เคยถูกถอน → เพิ�
 PREVIEW_ALREADY = "already"  # กำลังเรียนอยู่แล้ว
 
 
-def _normalize(identifier: str) -> str:
-    """รหัสหรืออีเมล 1 บรรทัด: ตัดช่องว่าง ; อีเมล (มี @) แปลงเป็นตัวพิมพ์เล็ก (ระบบเก็บอีเมลตัวเล็กเสมอ)"""
-    value = identifier.strip()
-    return value.lower() if "@" in value else value
-
-
 def clean_identifiers(identifiers: list[str]) -> list[str]:
-    """ข้ามบรรทัดว่าง และนับรายการซ้ำครั้งเดียว (ตามตำแหน่งแรก) — คงลำดับที่วางมา"""
+    """
+    จัดรูปทีละบรรทัด (อีเมลตัวเล็ก / รหัสตัวใหญ่ — ตรงกับที่ระบบเก็บ), ข้ามบรรทัดว่าง
+    และนับรายการซ้ำครั้งเดียว (ตามตำแหน่งแรก) — คงลำดับที่วางมา
+    """
     cleaned: list[str] = []
     seen: set[str] = set()
     for raw in identifiers:
-        value = _normalize(raw)
+        value = normalize_identifier(raw)
         if value and value not in seen:
             seen.add(value)
             cleaned.append(value)

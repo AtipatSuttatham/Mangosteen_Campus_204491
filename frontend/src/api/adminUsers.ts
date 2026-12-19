@@ -80,7 +80,7 @@ export function fetchAdminUsers(filters: AdminUserFilters): Promise<Paginated<Ad
 
 // ---------- ขั้น 2.6: เพิ่ม / แก้ไข / ระงับ / เปิดใช้งาน / รีเซ็ตรหัสผ่าน ----------
 
-/** ข้อมูลที่ส่งตอนเพิ่มบัญชีทีละคน (POST /admin/users/) — รหัสนักศึกษาว่าง = ไม่มีรหัส */
+/** ข้อมูลที่ส่งตอนเพิ่มบัญชีทีละคน (POST /admin/users/) — บังคับทุกช่อง รวมรหัสนักศึกษา/พนักงาน */
 export type AdminUserCreate = {
   email: string
   student_or_staff_id: string

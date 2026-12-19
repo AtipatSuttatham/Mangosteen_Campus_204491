@@ -7,6 +7,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.contenttypes.models import ContentType
 
 from accounts.models import User
+from accounts.tests.ids import id_for
 from audit.models import AuditAction, AuditLog, AuditLogImmutableError
 from audit.services import (
     MASK,
@@ -24,7 +25,10 @@ pytestmark = pytest.mark.django_db
 def admin_user() -> User:
     """ผู้ดูแลระบบสมมติ (ผู้กระทำ)"""
     return User.objects.create_user(
-        email="admin@example.com", password="x-strong-pass-1", role=User.Role.ADMIN
+        email="admin@example.com",
+        student_or_staff_id=id_for("admin@example.com"),
+        password="x-strong-pass-1",
+        role=User.Role.ADMIN,
     )
 
 

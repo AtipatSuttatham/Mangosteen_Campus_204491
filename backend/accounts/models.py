@@ -11,6 +11,7 @@
 import re
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -28,13 +29,26 @@ def normalize_email(value: str) -> str:
 
 def normalize_student_or_staff_id(value: str | None) -> str | None:
     """
-    จัดรูปรหัสนักศึกษา/รหัสพนักงาน: ตัดช่องว่างหัว-ท้าย ; ไม่มีรหัส (ว่าง) → None
-    เก็บเป็น NULL แทนข้อความว่าง เพราะ NULL ไม่นับว่า "ซ้ำกัน" — หลายคนไม่มีรหัสได้
+    จัดรูปรหัสนักศึกษา/รหัสพนักงาน: ตัดช่องว่างหัว-ท้าย + แปลงเป็นตัวพิมพ์ใหญ่ (t00001 = T00001)
+    ว่าง → None — เหลือไว้สำหรับบัญชีเก่าที่สร้างก่อนขั้น PK.1 (ตอนนี้ทุกบัญชีใหม่ต้องมีรหัส) ; เลิกใช้ในขั้น PK.2
     """
     if value is None:
         return None
-    value = value.strip()
+    value = value.strip().upper()
     return value or None
+
+
+def normalize_identifier(value: str) -> str:
+    """
+    จัดรูป "รหัสหรืออีเมล" ที่พิมพ์ในช่องเดียว: มี @ = อีเมล ; ไม่มี = รหัสนักศึกษา/พนักงาน
+
+    **ทุกจุดที่รับรหัสหรืออีเมลต้องใช้ฟังก์ชันนี้** (เข้าสู่ระบบ, ตัวนับล็อกรหัสผ่าน, เพิ่มผู้เรียน)
+    ถ้าจุดใดจัดรูปต่างออกไปจะเกิดช่องโหว่ — เช่น เข้าสู่ระบบถือว่า t00001 = T00001 แต่ตัวนับล็อกแยกตัวพิมพ์
+    → คนเดารหัสผ่านสลับตัวพิมพ์แล้วลองต่อได้ไม่จำกัด (docs/decisions/primary-key.md)
+    """
+    if "@" in value:
+        return normalize_email(value)
+    return normalize_student_or_staff_id(value) or ""
 
 
 # รหัสที่ Excel ย่อเป็นเลขวิทยาศาสตร์ เช่น 6.9E+08 / 6.61E+08 (คอ1 — ขั้น 5.9 ค)
@@ -51,6 +65,25 @@ def is_excel_number(value: str | None) -> bool:
     return bool(value) and EXCEL_NUMBER.match(value) is not None
 
 
+# อักขระที่ใช้ในรหัสได้ (หลังจัดรูปแล้ว): A–Z และ 0–9 เท่านั้น — รหัสจะเป็น PK และอยู่ใน URL (ขั้น PK.2)
+# ใช้ [0-9] ไม่ใช่ \d เพราะ \d ของ Python รับเลขไทย (๐–๙) ด้วย
+STUDENT_OR_STAFF_ID = re.compile(r"^[A-Z0-9]+\Z")
+
+
+def validate_student_or_staff_id(value: str) -> None:
+    """
+    ตรวจรหัสนักศึกษา/พนักงาน (ตัวพิมพ์เล็กผ่านได้ — save() แปลงเป็นตัวใหญ่ให้)
+    - รหัสที่ Excel ย่อ → excel_number (ตรวจก่อน เพราะบอกวิธีแก้ได้ตรงกว่า)
+    - มีอักขระอื่นนอกจาก A–Z, 0–9 → id_characters
+    ใช้ร่วมกันทั้งฟอร์ม /admin/, createsuperuser (ผ่าน validators ของ field) และ API
+    """
+    value = normalize_student_or_staff_id(value) or ""
+    if is_excel_number(value):
+        raise ValidationError("The ID looks like a number shortened by Excel.", code="excel_number")
+    if not STUDENT_OR_STAFF_ID.match(value):
+        raise ValidationError("Use only letters A-Z and digits 0-9.", code="id_characters")
+
+
 class UserManager(BaseUserManager["User"]):
     """ตัวช่วยสร้าง/ค้นหาผู้ใช้ (ใช้แทนตัวเดิมของ Django ที่อิง username)"""
 
@@ -62,11 +95,14 @@ class UserManager(BaseUserManager["User"]):
         return self.get(email=normalize_email(username or ""))
 
     def _create_user(self, email: str, password: str | None, **extra_fields) -> "User":
-        """สร้างผู้ใช้ 1 คน: ตรวจอีเมล/บทบาท แล้วเข้ารหัสรหัสผ่านก่อนบันทึก"""
+        """สร้างผู้ใช้ 1 คน: ตรวจอีเมล/บทบาท/รหัส แล้วเข้ารหัสรหัสผ่านก่อนบันทึก"""
         if not email:
             raise ValueError("email is required")
         if extra_fields.get("role") not in User.Role.values:
             raise ValueError("role must be one of: " + ", ".join(User.Role.values))
+        # ทุกคนต้องมีรหัส รวมผู้ดูแลระบบ (งฒ1 — รหัสจะเป็น PK ซึ่งว่างไม่ได้)
+        if not normalize_student_or_staff_id(extra_fields.get("student_or_staff_id")):
+            raise ValueError("student_or_staff_id is required")
         user = self.model(email=email, **extra_fields)
         # set_password เก็บเฉพาะค่าที่เข้ารหัสแล้ว (hash) ; ถ้า password=None → บัญชีนั้น login ไม่ได้
         user.set_password(password)
@@ -111,9 +147,15 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
 
     # อีเมล — ใช้เข้าสู่ระบบได้ ; เก็บเป็นตัวพิมพ์เล็กเสมอ (จัดรูปใน save())
     email = models.EmailField("email", unique=True)
-    # รหัสนักศึกษา/รหัสพนักงาน — ใช้เข้าสู่ระบบได้ ; ไม่มีรหัส = NULL
-    student_or_staff_id = models.CharField(
-        "student_or_staff_id", max_length=20, unique=True, null=True, blank=True
+    # รหัสนักศึกษา/รหัสพนักงาน — ใช้เข้าสู่ระบบได้ ; ทุกคนต้องมี (งฒ1) ; เก็บเป็นตัวพิมพ์ใหญ่ (จัดรูปใน save())
+    # null=True ยังอยู่เพื่อบัญชีเก่าในเครื่องที่ไม่มีรหัส — ช่องนี้จะเป็น PK ในขั้น PK.2 แล้วว่างไม่ได้เลย ;
+    # blank=False ทำให้ฟอร์ม /admin/ และ createsuperuser บังคับกรอก
+    student_or_staff_id = models.CharField(  # noqa: DJ001
+        "student_or_staff_id",
+        max_length=20,
+        unique=True,
+        null=True,
+        validators=[validate_student_or_staff_id],
     )
     # บทบาทระดับระบบ — จะใส่ไว้ใน token ตอนเข้าสู่ระบบด้วย (ขั้น 1.2)
     role = models.CharField("role", max_length=10, choices=Role.choices)
@@ -146,7 +188,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
     # ช่องที่ createsuperuser ถามเพิ่ม (นอกจากอีเมลและรหัสผ่าน)
-    REQUIRED_FIELDS = ["first_name", "last_name"]
+    REQUIRED_FIELDS = ["student_or_staff_id", "first_name", "last_name"]
 
     class Meta:
         # ชื่อในหน้า /admin/ = "ชื่อ model (ชื่อตารางจริง)" ให้เทียบกับ docs/database.md และ psql ได้

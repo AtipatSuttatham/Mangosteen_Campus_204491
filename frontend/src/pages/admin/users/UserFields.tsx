@@ -104,7 +104,8 @@ export function UserFields({ register, errors, lockedRole, firstFieldRef, identi
           spellCheck={false}
           hint={locked ? undefined : t('userForm.studentIdHint')}
           error={fieldMessage(errors, 'student_or_staff_id')}
-          {...register('student_or_staff_id')}
+          // ทุกบัญชีต้องมีรหัส (งฒ1) ; ล็อกแล้วไม่บังคับ เพราะแก้ไม่ได้ — บัญชีเก่าที่ไม่มีรหัสยังแก้ช่องอื่นได้
+          {...register('student_or_staff_id', { required: !locked })}
           {...lockedProps}
         />
         {identity && (

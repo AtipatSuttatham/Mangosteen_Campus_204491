@@ -4,9 +4,11 @@ test ของตาราง User และตัวช่วยสร้าง
 
 import pytest
 from django.contrib.auth import authenticate
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from accounts.models import User
+from accounts.models import User, validate_student_or_staff_id
+from accounts.tests.ids import id_for
 
 pytestmark = pytest.mark.django_db
 
@@ -21,6 +23,7 @@ def make_user(**overrides) -> User:
         "role": User.Role.STUDENT,
     }
     data.update(overrides)
+    data.setdefault("student_or_staff_id", id_for(data["email"]))
     return User.objects.create_user(**data)
 
 
@@ -42,7 +45,12 @@ def test_create_user_lowercases_email_and_hashes_password() -> None:
 def test_create_user_requires_valid_role() -> None:
     """ไม่ระบุบทบาท หรือบทบาทไม่ถูกต้อง → สร้างไม่ได้"""
     with pytest.raises(ValueError):
-        User.objects.create_user(email="a@example.com", password="x", first_name="a")
+        User.objects.create_user(
+            email="a@example.com",
+            student_or_staff_id=id_for("a@example.com"),
+            password="x",
+            first_name="a",
+        )
     with pytest.raises(ValueError):
         make_user(role="guest")
 
@@ -78,29 +86,62 @@ def test_duplicate_student_or_staff_id_is_rejected() -> None:
         make_user(email="b@example.com", student_or_staff_id="690000001")
 
 
-def test_users_without_id_do_not_conflict() -> None:
-    """หลายคนไม่มีรหัส (ว่าง / ช่องว่าง / None) → เก็บเป็น NULL และไม่ชนกัน"""
-    first = make_user(email="a@example.com", student_or_staff_id="")
-    second = make_user(email="b@example.com", student_or_staff_id="   ")
-    third = make_user(email="c@example.com", student_or_staff_id=None)
-
-    for user in (first, second, third):
-        user.refresh_from_db()
-        assert user.student_or_staff_id is None
+@pytest.mark.parametrize("value", ["", "   ", None])
+def test_create_user_requires_student_or_staff_id(value: str | None) -> None:
+    """ทุกคนต้องมีรหัส (งฒ1 — รหัสจะเป็น PK) → สร้างบัญชีโดยไม่มีรหัสไม่ได้"""
+    with pytest.raises(ValueError, match="student_or_staff_id"):
+        make_user(student_or_staff_id=value)
 
 
-def test_student_or_staff_id_is_trimmed() -> None:
-    """รหัสที่มีช่องว่างหัว-ท้าย → ตัดออกก่อนบันทึก"""
-    user = make_user(student_or_staff_id=" 690000001 ")
+def test_create_superuser_requires_student_or_staff_id() -> None:
+    """ผู้ดูแลระบบก็ต้องมีรหัส ; คำสั่ง createsuperuser ถามช่องนี้ (REQUIRED_FIELDS)"""
+    assert "student_or_staff_id" in User.REQUIRED_FIELDS
+    with pytest.raises(ValueError, match="student_or_staff_id"):
+        User.objects.create_superuser(email="root@example.com", password="x-strong-pass-1")
+
+
+def test_student_or_staff_id_is_trimmed_and_uppercased() -> None:
+    """ตัดช่องว่างหัว-ท้าย + เก็บตัวพิมพ์ใหญ่ → t00001 กับ T00001 เป็นรหัสเดียวกัน (ซ้ำกันไม่ได้)"""
+    user = make_user(student_or_staff_id=" t00001 ")
 
     user.refresh_from_db()
-    assert user.student_or_staff_id == "690000001"
+    assert user.student_or_staff_id == "T00001"
+    with pytest.raises(IntegrityError), transaction.atomic():
+        make_user(email="b@example.com", student_or_staff_id="T00001")
+
+
+@pytest.mark.parametrize("value", ["690000001", "T00001", "a00001", " T1 "])
+def test_valid_student_or_staff_ids(value: str) -> None:
+    validate_student_or_staff_id(value)
+
+
+@pytest.mark.parametrize(
+    ("value", "code"),
+    [
+        ("T-0001", "id_characters"),
+        ("T 0001", "id_characters"),
+        ("T0001\nX", "id_characters"),
+        ("ครู01", "id_characters"),
+        # เลขไทย: isdigit() / \\d ของ Python ถือว่าเป็นตัวเลข แต่ระบบไม่รับ (หน้าตาต่าง = คนละรหัส)
+        ("๖๙๐๐๐๐๐๐๑", "id_characters"),
+        ("6.9E+08", "excel_number"),
+    ],
+)
+def test_invalid_student_or_staff_ids(value: str, code: str) -> None:
+    """รหัสจะอยู่ใน URL (ขั้น PK.2) → รับเฉพาะ A–Z, 0–9 ; รหัสที่ Excel ย่อบอกเหตุผลเฉพาะ"""
+    with pytest.raises(ValidationError) as error:
+        validate_student_or_staff_id(value)
+    assert error.value.code == code
 
 
 def test_create_superuser_is_admin_with_admin_site_access() -> None:
     """createsuperuser → บทบาท admin + เข้าหน้า /admin/ ได้"""
     user = User.objects.create_superuser(
-        email="root@example.com", password="x-strong-pass-1", first_name="ผู้", last_name="ดูแล"
+        email="root@example.com",
+        student_or_staff_id=id_for("root@example.com"),
+        password="x-strong-pass-1",
+        first_name="ผู้",
+        last_name="ดูแล",
     )
 
     assert user.role == User.Role.ADMIN
@@ -112,7 +153,10 @@ def test_create_superuser_rejects_non_admin_role() -> None:
     """superuser ที่บทบาทไม่ใช่ admin → สร้างไม่ได้"""
     with pytest.raises(ValueError):
         User.objects.create_superuser(
-            email="root@example.com", password="x", role=User.Role.TEACHER
+            email="root@example.com",
+            student_or_staff_id=id_for("root@example.com"),
+            password="x",
+            role=User.Role.TEACHER,
         )
 
 

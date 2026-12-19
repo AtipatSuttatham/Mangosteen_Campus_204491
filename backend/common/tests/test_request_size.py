@@ -14,6 +14,7 @@ from django.test import RequestFactory, override_settings
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from accounts.tests.ids import id_for
 from common.request_size import (
     TOO_LARGE_FLAG,
     RequestSizeLimitMiddleware,
@@ -25,6 +26,7 @@ from common.request_size import (
 def student_client(db) -> APIClient:
     user = User.objects.create_user(
         email="size@example.com",
+        student_or_staff_id=id_for("size@example.com"),
         password="a-strong-pass-123",
         first_name="ทดสอบ",
         last_name="ขนาด",

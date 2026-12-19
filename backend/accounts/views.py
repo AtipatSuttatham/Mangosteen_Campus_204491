@@ -21,7 +21,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts import login_lockout
 from accounts.avatars import AvatarError, process_avatar
-from accounts.models import User, normalize_email
+from accounts.models import User, normalize_identifier
 from accounts.serializers import (
     AvatarUploadSerializer,
     LoginSerializer,
@@ -42,10 +42,10 @@ from common.exceptions import ApiError
 
 
 def _find_user(identifier: str) -> User | None:
-    """หาผู้ใช้จากช่องเดียว: มี "@" = อีเมล (ไม่สนตัวพิมพ์) ; ไม่มี = รหัสนักศึกษา/พนักงาน"""
-    identifier = identifier.strip()
+    """หาผู้ใช้จากช่องเดียว: มี "@" = อีเมล ; ไม่มี = รหัสนักศึกษา/พนักงาน (ไม่สนตัวพิมพ์ทั้งคู่)"""
+    identifier = normalize_identifier(identifier)
     if "@" in identifier:
-        return User.objects.filter(email=normalize_email(identifier)).first()
+        return User.objects.filter(email=identifier).first()
     return User.objects.filter(student_or_staff_id=identifier).first()
 
 

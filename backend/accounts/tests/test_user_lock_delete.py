@@ -17,6 +17,7 @@ from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
 from academics.models import Course
 from accounts.models import User
+from accounts.tests.ids import id_for
 from accounts.tokens import issue_refresh_token
 from accounts.user_deletion import linked_data_relations
 from audit.models import AuditAction, AuditLog
@@ -37,6 +38,7 @@ def make_user(email: str, role: str = User.Role.STUDENT, **extra) -> User:
     """บัญชีทดลอง (ข้อมูลสมมติ)"""
     extra.setdefault("first_name", "ทดลอง")
     extra.setdefault("last_name", "ระบบ")
+    extra.setdefault("student_or_staff_id", id_for(email))
     return User.objects.create_user(email=email, password=PASSWORD, role=role, **extra)
 
 
@@ -107,24 +109,25 @@ class TestIdentityLock:
         assert admin_client.get(detail_url(student)).data["identity_locked"] is True
 
     @pytest.mark.parametrize(
-        ("field", "value"),
+        ("field", "value", "code"),
         [
-            ("email", "other@example.com"),
-            ("student_or_staff_id", "690000009"),
-            ("student_or_staff_id", ""),
+            ("email", "other@example.com", "locked"),
+            ("student_or_staff_id", "690000009", "locked"),
+            # ลบรหัสทิ้งไม่ได้อยู่แล้วทุกบัญชี (ขั้น PK.1) จึงได้ blank ก่อนถึงการตรวจล็อก
+            ("student_or_staff_id", "", "blank"),
         ],
     )
     def test_locked_fields_cannot_change(
-        self, admin_client: APIClient, student: User, field: str, value: str
+        self, admin_client: APIClient, student: User, field: str, value: str, code: str
     ) -> None:
-        """เคยเข้าสู่ระบบแล้ว → แก้อีเมล / รหัส (รวมลบรหัสทิ้ง) ได้ error "locked" ใต้ช่องนั้น ไม่มีอะไรเปลี่ยน"""
+        """เคยเข้าสู่ระบบแล้ว → แก้อีเมล / รหัสไม่ได้ (error ใต้ช่องนั้น) ไม่มีอะไรเปลี่ยน"""
         User.objects.filter(pk=student.pk).update(last_login=timezone.now())
 
         response = admin_client.patch(detail_url(student), {field: value}, format="json")
 
         assert response.status_code == 400
         assert response.data["code"] == "validation_error"
-        assert response.data["fields"][field] == ["locked"]
+        assert response.data["fields"][field] == [code]
         student.refresh_from_db()
         assert (student.email, student.student_or_staff_id) == ("somchai@example.com", "690000001")
 

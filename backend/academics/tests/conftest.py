@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from academics.models import Course
 from accounts.models import User
+from accounts.tests.ids import id_for
 from accounts.tokens import issue_refresh_token
 from enrollment.models import Enrollment
 
@@ -20,6 +21,7 @@ def make_user(email: str, role: str, **extra) -> User:
     """สร้างบัญชีทดลอง"""
     extra.setdefault("first_name", "ทดลอง")
     extra.setdefault("last_name", "ระบบ")
+    extra.setdefault("student_or_staff_id", id_for(email))
     return User.objects.create_user(email=email, password=PASSWORD, role=role, **extra)
 
 

@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import User
+from accounts.tests.ids import id_for
 
 pytestmark = pytest.mark.django_db
 
@@ -40,6 +41,7 @@ def teacher() -> User:
     """ผู้สอนทดลอง — ใช้ทดสอบอีเมลซ้ำ"""
     return User.objects.create_user(
         email="teacher@example.com",
+        student_or_staff_id=id_for("teacher@example.com"),
         password=PASSWORD,
         first_name="ผู้สอน",
         last_name="ทดลอง",

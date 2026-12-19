@@ -11,6 +11,8 @@ import i18n from '../../../../i18n'
 const SPECIFIC: Record<string, string> = {
   'email:unique': 'csvImport.problem.emailUnique',
   'student_or_staff_id:unique': 'csvImport.problem.idUnique',
+  'student_or_staff_id:blank': 'csvImport.problem.idBlank',
+  'student_or_staff_id:required': 'csvImport.problem.idBlank',
   'email:blank': 'csvImport.problem.emailBlank',
   'email:required': 'csvImport.problem.emailBlank',
   'first_name:blank': 'csvImport.problem.firstNameBlank',

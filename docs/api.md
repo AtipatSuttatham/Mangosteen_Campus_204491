@@ -89,6 +89,7 @@
 | `duplicate_in_file` | คอลัมน์ `email` / `student_or_staff_id` ในรายงาน CSV | ค่าซ้ำกับแถวก่อนหน้าในไฟล์เดียวกัน (แถวที่ซ้ำอยู่ใน `duplicate_of`) | 2.4 |
 | `csv_admin_not_allowed` | คอลัมน์ `role` ในรายงาน CSV | แถวที่บทบาทเป็นผู้ดูแลระบบ — สร้างจาก CSV ไม่ได้ | 2.4 |
 | `excel_number` | `student_or_staff_id` (เพิ่ม / แก้ผู้ใช้ + คอลัมน์ในรายงาน CSV) | รหัสหน้าตาเหมือนเลขที่ Excel ย่อ เช่น `6.9E+08` (เลขจริงหายแล้ว — คอ1) ; ส่งรหัสเดิมของบัญชีมาได้ | 5.9 ค |
+| `id_characters` | `student_or_staff_id` (เพิ่ม / แก้ผู้ใช้ + คอลัมน์ในรายงาน CSV) | รหัสมีอักขระอื่นนอกจาก A–Z และ 0–9 (ตัวพิมพ์เล็กไม่ผิด — ระบบแปลงเป็นตัวใหญ่) ; ส่งรหัสเดิมของบัญชีมาได้ | PK.1 |
 | `does_not_exist` | ช่องที่เลือกจากรายการ เช่น `teacher` | รหัสที่ส่งมาไม่มีอยู่ในระบบ (รหัสมาตรฐานของ DRF) | 3.3 |
 | `course_code_duplicate` | `code` | รหัสวิชาซ้ำกับวิชาอื่นในปีการศึกษา + ภาคเรียนเดียวกัน | 3.3 |
 | `teacher_not_assignable` | `teacher` | ผู้สอนที่เลือกไม่ใช่บัญชีผู้สอน หรือถูกระงับ | 3.3 |
@@ -214,7 +215,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 | ที่อยู่ | ส่ง | สำเร็จ | ไม่สำเร็จ |
 |---|---|---|---|
-| `POST /api/v1/auth/login/` | `{"identifier": "...", "password": "..."}` — `identifier` มี `@` = อีเมล (ไม่สนตัวพิมพ์) ; ไม่มี = รหัสนักศึกษา/พนักงาน | 200 `{access, user}` + ตั้ง cookie | 400 `validation_error` (ไม่กรอก) / 400 `invalid_credentials` / 403 `account_disabled` / 429 `login_locked` `{retry_after_minutes}` (ขั้น D.2 จ) |
+| `POST /api/v1/auth/login/` | `{"identifier": "...", "password": "..."}` — `identifier` มี `@` = อีเมล ; ไม่มี = รหัสนักศึกษา/พนักงาน ; ไม่สนตัวพิมพ์ทั้งคู่ | 200 `{access, user}` + ตั้ง cookie | 400 `validation_error` (ไม่กรอก) / 400 `invalid_credentials` / 403 `account_disabled` / 429 `login_locked` `{retry_after_minutes}` (ขั้น D.2 จ) |
 | `POST /api/v1/auth/refresh/` | (ไม่มี body — ใช้ cookie) | 200 `{access, user}` + cookie **ใบใหม่** (ใบเก่าขึ้นบัญชีดำ — ใช้ได้ครั้งเดียว **แม้ยื่นพร้อมกันหลายคำขอ: ผ่านแค่คำขอแรก** — ขั้น 1.4.1) | 401 `authentication_failed` + ลบ cookie (ไม่มี cookie / หมดอายุ / ถูกยกเลิก / บัญชีถูกระงับ) |
 | `POST /api/v1/auth/logout/` | (ไม่มี body — ใช้ cookie) | 204 + ลบ cookie + refresh token ขึ้นบัญชีดำ | — (สำเร็จเสมอ) |
 | `GET /api/v1/auth/me/` | header `Authorization: Bearer <access>` | 200 `user` | 401 `not_authenticated` / `authentication_failed` |
@@ -252,7 +253,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 |---|---|---|---|
 | `GET /api/v1/admin/users/` | query (ไม่บังคับ): `search` (ชื่อ / นามสกุล / ชื่อเต็ม / อีเมล / รหัส — ไม่สนตัวพิมพ์), `role` (`admin`/`teacher`/`student`), `is_active` (`true`/`false`), `page` | 200 รายการแบ่งหน้า (§2) ของ `admin_user` เรียงบัญชีใหม่สุดก่อน | 400 `validation_error` (ค่ากรองผิด → `invalid_choice`) / 404 `not_found` (หน้าที่ไม่มี) |
 | `GET /api/v1/admin/users/{id}/` | – | 200 `admin_user` | 404 `not_found` |
-| `POST /api/v1/admin/users/` | `{email, student_or_staff_id?, first_name, last_name, role, password}` — `student_or_staff_id` ว่าง/ไม่ส่ง = ไม่มีรหัส ; ตัดช่องว่างหัวท้าย (ยกเว้นรหัสผ่าน) ; อีเมลเก็บตัวพิมพ์เล็ก | 201 `admin_user` ; `created_by` = ผู้ดูแลระบบที่กด ; `is_staff` = false เสมอ (ไม่เข้าหน้า Django admin) | 400 `validation_error`: `unique` (อีเมลซ้ำแบบไม่สนตัวพิมพ์ / รหัสซ้ำ), `invalid`, `blank`, `required`, `invalid_choice` ; `password` → รหัสกฎ §3.2 (ความคล้ายเทียบกับบัญชีใหม่) |
+| `POST /api/v1/admin/users/` | `{email, student_or_staff_id, first_name, last_name, role, password}` — `student_or_staff_id` บังคับ ใช้ A–Z และ 0–9 เก็บตัวพิมพ์ใหญ่ (ขั้น PK.1) ; ตัดช่องว่างหัวท้าย (ยกเว้นรหัสผ่าน) ; อีเมลเก็บตัวพิมพ์เล็ก | 201 `admin_user` ; `created_by` = ผู้ดูแลระบบที่กด ; `is_staff` = false เสมอ (ไม่เข้าหน้า Django admin) | 400 `validation_error`: `unique` (อีเมลซ้ำแบบไม่สนตัวพิมพ์ / รหัสซ้ำ), `invalid`, `blank`, `required`, `invalid_choice` ; `password` → รหัสกฎ §3.2 (ความคล้ายเทียบกับบัญชีใหม่) |
 | `PATCH /api/v1/admin/users/{id}/` | `{email?, student_or_staff_id?, first_name?, last_name?, role?}` — ส่งเฉพาะช่องที่แก้ ; `is_active` / `is_staff` / `password` ส่งมาไม่มีผล | 200 `admin_user` | 400 `validation_error` (เหมือนเพิ่มบัญชี ; แก้อีเมล / รหัสของบัญชีที่ `identity_locked` → รหัส `locked` ที่ช่องนั้น — ขั้น 5.9 ก) / 403 `cannot_modify_self` (เปลี่ยนบทบาทตัวเอง) / 404 / 409 `last_active_admin` |
 | `DELETE /api/v1/admin/users/{id}/` | – | 204 — ลบบัญชีถาวร + บัตรเข้าสู่ระบบ + รูปประจำตัว ; จด AuditLog `delete` พร้อมอีเมล / รหัส / ชื่อ (ไม่มีรหัสผ่าน) (ขั้น 5.9 ก) | 403 `cannot_modify_self` / 404 / 409 `user_has_data` (มีข้อมูลผูก — `has_linked_data: true`) |
 | `POST /api/v1/admin/users/{id}/suspend/` | (ไม่มี body) | 200 `admin_user` (`is_active: false`) — ระงับอยู่แล้วก็ 200 | 403 `cannot_modify_self` / 404 / 409 `last_active_admin` |
@@ -293,7 +294,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - การเข้ารหัส: UTF-8 (มี/ไม่มี BOM) หรือ TIS-620/cp874 — ตรวจอัตโนมัติ
 - ≤ 1 MB และ ≤ 500 แถวข้อมูล ; แถวว่างทั้งแถวถูกข้าม (เลขแถวยังนับตาม Excel)
 - `role`: `teacher` / `student` / `ผู้สอน` / `ผู้เรียน` (ไม่สนตัวพิมพ์ — ผู้ใช้เลือกแบบ ก) ; `admin` / `ผู้ดูแลระบบ` → `csv_admin_not_allowed`
-- `student_or_staff_id` ว่างได้ ; ช่องอื่นตรวจด้วยกติกาเดียวกับเพิ่มบัญชีทีละคน (§7.1)
+- ทุกช่องห้ามว่าง รวม `student_or_staff_id` (ขั้น PK.1) ; ตรวจด้วยกติกาเดียวกับเพิ่มบัญชีทีละคน (§7.1)
 - ช่องที่เขียนแบบ `="…"` (สูตรข้อความของ Excel — ไฟล์ตัวอย่างเขียนรหัสแบบนี้ ให้ Excel แสดงเลขเต็ม ; คอ2) ถูกลอกเหลือค่าข้างใน ; รหัสรูป `6.9E+08` → `excel_number` (คอ1)
 
 **รายงาน** (คำตอบของ `import/validate/` และ `report` ของ `csv_invalid`):
@@ -398,7 +399,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - `enrollment` = `{id, student: {id, first_name, last_name, email, student_or_staff_id, is_active}, status, method, enrolled_at, dropped_at}`
   - `student.is_active = false` → หน้าจอแสดงป้าย "บัญชีถูกระงับ" (ยังอยู่ในรายชื่อ — ข้อตกลงก้อน 3)
   - `method` = วิธีเข้าร่วม ดูจากผู้เพิ่ม (ไม่มี field แยก): ไม่มีผู้เพิ่ม → `join_code`, ผู้เพิ่มเป็นผู้ดูแลระบบ → `admin`, อื่น ๆ → `teacher`
-- ผลการเพิ่ม: `added` / `reactivated` / `already` = `[{identifier, student}]` (`identifier` = บรรทัดที่วางหลังจัดรูป) ; `failed` = `[{identifier, reason}]` **เรียงตามลำดับที่วาง** — `reason`: `not_found` (ไม่พบ), `not_student` (บัญชีผู้สอน / ผู้ดูแลระบบ), `suspended` (บัญชีถูกระงับ)
+- ผลการเพิ่ม: `added` / `reactivated` / `already` = `[{identifier, student}]` (`identifier` = บรรทัดที่วางหลังจัดรูป — อีเมลตัวพิมพ์เล็ก, รหัสตัวพิมพ์ใหญ่) ; `failed` = `[{identifier, reason}]` **เรียงตามลำดับที่วาง** — `reason`: `not_found` (ไม่พบ), `not_student` (บัญชีผู้สอน / ผู้ดูแลระบบ), `suspended` (บัญชีถูกระงับ)
 - ผลตรวจรายการ: `rows` = `[{identifier, result, student}]` เรียงตามลำดับที่วาง — `result`: `add` (จะเพิ่ม), `reactivate` (เพิ่มกลับ), `already` (อยู่แล้ว), `not_found` / `not_student` / `suspended` (เพิ่มไม่ได้) ; `student` = ข้อมูลผู้เรียน, เพิ่มไม่ได้ = `null` แม้บัญชีมีจริง (ไม่แสดงข้อมูลเกินจำเป็น) ; `duplicates` = บรรทัดที่นับครั้งเดียว (ซ้ำกันเอง หรือคนเดียวกันมาทั้งรหัสและอีเมล — ไม่มีแถวใน `rows`) ; ตอนกดเพิ่มจริง backend ตรวจซ้ำ ผลอาจต่างจากตารางถ้าข้อมูลเปลี่ยนระหว่างนั้น
 - **เพิ่มกลับ** (`reactivated`): ระเบียนเดิมกลับเป็น `active` — เวลาเข้าร่วมใหม่, ล้างเวลาถอน, ผู้เพิ่ม = คนที่กด ; คะแนนเดิมอยู่ครบ ; คนเดียวกันมาทั้งทางรหัสและอีเมลนับครั้งเดียว
 

@@ -67,7 +67,7 @@ class TestPermissions:
     @pytest.mark.parametrize("role", [User.Role.TEACHER, User.Role.STUDENT])
     def test_non_admin_gets_403(self, role: str, url: str) -> None:
         client = client_for(make_user("someone@example.com", role))
-        response = post_file(client, url, csv_file("a@example.com,,ก,ข,student"))
+        response = post_file(client, url, csv_file("a@example.com,A1,ก,ข,student"))
         assert response.status_code == 403
         assert response.json()["code"] == "permission_denied"
         assert not User.objects.filter(email="a@example.com").exists()
@@ -82,7 +82,7 @@ class TestValidateOk:
             admin_client,
             "a@example.com,690000001,สมชาย,ใจดี,student",
             "b@example.com,690000002,สมหญิง,รักเรียน,ผู้เรียน",
-            "t@example.com,T-01,อาจารย์,ใจเย็น,Teacher",
+            "t@example.com,T01,อาจารย์,ใจเย็น,Teacher",
         )
         assert report == {
             "valid": True,
@@ -110,7 +110,7 @@ class TestValidateOk:
                 {
                     "row": 4,
                     "email": "t@example.com",
-                    "student_or_staff_id": "T-01",
+                    "student_or_staff_id": "T01",
                     "first_name": "อาจารย์",
                     "last_name": "ใจเย็น",
                     "role": "teacher",
@@ -122,45 +122,62 @@ class TestValidateOk:
         self, admin_client: APIClient
     ) -> None:
         # 7 แถว (มีแถวว่างคั่น) → ตัวอย่างแค่ 5 แถวแรก ; เลขแถวนับแบบ Excel (แถวว่างยังนับ)
-        lines = [f"User{n}@Example.com,,ชื่อ{n},สกุล{n},student" for n in range(1, 8)]
+        lines = [f"User{n}@Example.com,t{n},ชื่อ{n},สกุล{n},student" for n in range(1, 8)]
         report = validate(admin_client, lines[0], "", *lines[1:])
         preview = report["preview"]
         assert [item["row"] for item in preview] == [2, 4, 5, 6, 7]
-        # อีเมลเก็บตัวพิมพ์เล็ก ; ไม่มีรหัส = null
+        # อีเมลเก็บตัวพิมพ์เล็ก ; รหัสเก็บตัวพิมพ์ใหญ่
         assert preview[0]["email"] == "user1@example.com"
-        assert preview[0]["student_or_staff_id"] is None
+        assert preview[0]["student_or_staff_id"] == "T1"
 
     def test_preview_empty_when_any_row_invalid(self, admin_client: APIClient) -> None:
         report = validate(
-            admin_client, "a@example.com,,สมชาย,ใจดี,student", "b@example.com,,ก,ข,admin"
+            admin_client, "a@example.com,A1,สมชาย,ใจดี,student", "b@example.com,B1,ก,ข,admin"
         )
         assert report["valid"] is False
         assert report["preview"] == []
 
     def test_validate_does_not_create_anything(self, admin_client: APIClient) -> None:
         before = User.objects.count()
-        validate(admin_client, "a@example.com,,สมชาย,ใจดี,student")
+        validate(admin_client, "a@example.com,A1,สมชาย,ใจดี,student")
         assert User.objects.count() == before
 
     @pytest.mark.parametrize("role", ["teacher", "STUDENT", " ผู้สอน ", "ผู้เรียน"])
     def test_role_aliases_accepted(self, admin_client: APIClient, role: str) -> None:
-        assert validate(admin_client, f"a@example.com,,ก,ข,{role}")["valid"] is True
+        assert validate(admin_client, f"a@example.com,A1,ก,ข,{role}")["valid"] is True
 
-    def test_student_id_is_optional(self, admin_client: APIClient) -> None:
-        report = validate(admin_client, "a@example.com,,ก,ข,student", "b@example.com,,ค,ง,student")
-        assert report["valid"] is True
+    def test_student_id_is_required(self, admin_client: APIClient) -> None:
+        """รหัสว่าง → รายงานทุกแถวที่ว่าง (งฒ1) ; ช่องว่างล้วนก็นับว่าว่าง และไม่นับว่า ซ้ำกัน"""
+        report = validate(admin_client, "a@example.com,,ก,ข,student", "b@example.com, ,ค,ง,student")
+        assert report["errors"] == [
+            {"row": 2, "column": "student_or_staff_id", "code": "blank", "value": ""},
+            {"row": 3, "column": "student_or_staff_id", "code": "blank", "value": ""},
+        ]
+
+    def test_student_id_case_and_characters(self, admin_client: APIClient) -> None:
+        """t01 กับ T01 = รหัสเดียวกัน → ซ้ำในไฟล์ ; มีขีด → id_characters"""
+        report = validate(
+            admin_client,
+            "a@example.com,t01,ก,ข,teacher",
+            "b@example.com,T01,ค,ง,teacher",
+            "c@example.com,T-03,จ,ฉ,teacher",
+        )
+        assert [(item["row"], item["code"]) for item in report["errors"]] == [
+            (3, "duplicate_in_file"),
+            (4, "id_characters"),
+        ]
 
     def test_tis620_file(self, admin_client: APIClient) -> None:
         response = post_file(
             admin_client,
             VALIDATE_URL,
-            csv_file("a@example.com,,สมชาย,ใจดี,ผู้เรียน", encoding="cp874"),
+            csv_file("a@example.com,A1,สมชาย,ใจดี,ผู้เรียน", encoding="cp874"),
         )
         assert response.json()["valid"] is True
 
     def test_email_case_matches_existing_account(self, admin_client: APIClient) -> None:
         make_user("taken@example.com")
-        report = validate(admin_client, " TAKEN@Example.com ,,ก,ข,student")
+        report = validate(admin_client, " TAKEN@Example.com ,X1,ก,ข,student")
         assert report["errors"] == [
             {"row": 2, "column": "email", "code": "unique", "value": "TAKEN@Example.com"}
         ]
@@ -176,13 +193,13 @@ class TestValidateRowErrors:
         make_user("taken@example.com", student_or_staff_id="690000009")
         report = validate(
             admin_client,
-            "ok@example.com,,สมชาย,ใจดี,student",  # แถว 2 ถูก
-            "not-an-email,,ก,ข,student",  # แถว 3
+            "ok@example.com,OK1,สมชาย,ใจดี,student",  # แถว 2 ถูก
+            "not-an-email,N1,ก,ข,student",  # แถว 3
             "taken@example.com,690000009,ก,ข,student",  # แถว 4
-            "c@example.com,,,ข,student",  # แถว 5
-            "d@example.com,,ก,ข,admin",  # แถว 6
-            "e@example.com,,ก,ข,boss",  # แถว 7
-            "f@example.com,,ก,ข,",  # แถว 8
+            "c@example.com,C1,,ข,student",  # แถว 5
+            "d@example.com,D1,ก,ข,admin",  # แถว 6
+            "e@example.com,E1,ก,ข,boss",  # แถว 7
+            "f@example.com,F1,ก,ข,",  # แถว 8
         )
         assert report["valid"] is False
         assert report["total"] == 7
@@ -199,7 +216,7 @@ class TestValidateRowErrors:
         assert report["by_role"] == {"teacher": 0, "student": 4}
 
     def test_thai_admin_alias_not_allowed(self, admin_client: APIClient) -> None:
-        report = validate(admin_client, "a@example.com,,ก,ข,ผู้ดูแลระบบ")
+        report = validate(admin_client, "a@example.com,A1,ก,ข,ผู้ดูแลระบบ")
         assert report["errors"][0]["code"] == "csv_admin_not_allowed"
 
     def test_duplicates_within_file_point_to_first_row(self, admin_client: APIClient) -> None:
@@ -227,12 +244,8 @@ class TestValidateRowErrors:
             },
         ]
 
-    def test_empty_ids_are_not_duplicates(self, admin_client: APIClient) -> None:
-        report = validate(admin_client, "a@example.com,,ก,ข,student", "b@example.com, ,ค,ง,student")
-        assert report["valid"] is True
-
     def test_row_numbers_follow_excel_with_blank_rows(self, admin_client: APIClient) -> None:
-        report = validate(admin_client, "a@example.com,,ก,ข,student", ",,,,", "bad,,ก,ข,student")
+        report = validate(admin_client, "a@example.com,A1,ก,ข,student", ",,,,", "bad,X,ก,ข,student")
         assert report["errors"][0]["row"] == 4
 
     def test_too_long_values(self, admin_client: APIClient) -> None:
@@ -242,7 +255,7 @@ class TestValidateRowErrors:
         assert codes == {("student_or_staff_id", "max_length"), ("first_name", "max_length")}
 
     def test_report_value_is_truncated(self, admin_client: APIClient) -> None:
-        report = validate(admin_client, f"a@example.com,,{'ก' * 500},ข,student")
+        report = validate(admin_client, f"a@example.com,A1,{'ก' * 500},ข,student")
         assert len(report["errors"][0]["value"]) == 200
 
 
@@ -286,8 +299,8 @@ class TestValidateFileErrors:
 
 VALID_LINES = (
     "a@example.com,690000001,สมชาย,ใจดี,student",
-    "b@example.com,,สมหญิง,รักเรียน,ผู้เรียน",
-    "t@example.com,T-01,อาจารย์,ใจเย็น,teacher",
+    "b@example.com,B1,สมหญิง,รักเรียน,ผู้เรียน",
+    "t@example.com,T01,อาจารย์,ใจเย็น,teacher",
 )
 
 
@@ -317,7 +330,7 @@ class TestImportSuccess:
             "role": "student",
         }
         assert [item["row"] for item in body["users"]] == [2, 3, 4]
-        assert body["users"][1]["student_or_staff_id"] is None
+        assert body["users"][1]["student_or_staff_id"] == "B1"
         assert body["users"][1]["role"] == "student"
         assert body["users"][2]["role"] == "teacher"
 
@@ -368,7 +381,9 @@ class TestImportSuccess:
 class TestImportRejected:
     def test_invalid_rows_create_nothing(self, admin_client: APIClient) -> None:
         before = User.objects.count()
-        response = do_import(admin_client, "a@example.com,,ก,ข,student", "b@example.com,,ก,ข,admin")
+        response = do_import(
+            admin_client, "a@example.com,A1,ก,ข,student", "b@example.com,B,ก,ข,admin"
+        )
         assert response.status_code == 400
         body = response.json()
         assert body["code"] == "csv_invalid"
