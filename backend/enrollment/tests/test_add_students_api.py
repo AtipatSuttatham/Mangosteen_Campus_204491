@@ -44,6 +44,16 @@ def test_add_by_id_and_email(teacher_client: APIClient, teacher: User, course: C
     assert enrollment.enrolled_by == teacher
 
 
+def test_id_matches_any_letter_case(teacher_client: APIClient, course: Course) -> None:
+    """รหัสไม่สนตัวพิมพ์ (ขั้น PK.1): s01 กับ S01 = คนเดียวกัน นับครั้งเดียว และรายงานเป็นตัวพิมพ์ใหญ่"""
+    student = make_student("S01")
+
+    response = add(teacher_client, course, "s01", " S01 ")
+
+    assert [row["identifier"] for row in response.data["added"]] == ["S01"]
+    assert response.data["added"][0]["student"]["id"] == student.pk
+
+
 def test_each_added_student_is_audited(
     teacher_client: APIClient, teacher: User, course: Course
 ) -> None:

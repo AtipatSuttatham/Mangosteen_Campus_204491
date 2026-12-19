@@ -7,7 +7,12 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from accounts.models import User, is_excel_number, normalize_email, normalize_student_or_staff_id
+from accounts.models import (
+    User,
+    normalize_email,
+    normalize_student_or_staff_id,
+    validate_student_or_staff_id,
+)
 from accounts.user_deletion import user_has_linked_data
 
 
@@ -97,8 +102,8 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
 
     - first_name / last_name: ห้ามว่าง (ตัดช่องว่างหัว-ท้าย)
     - email: ตรวจรูปแบบ, เก็บตัวพิมพ์เล็ก, ห้ามซ้ำกับบัญชีอื่น (ไม่สนตัวพิมพ์) → {"email": ["unique"]}
-    - student_or_staff_id: ไม่บังคับ (ว่าง = ไม่มีรหัส), ห้ามซ้ำ → {"student_or_staff_id": ["unique"]}
-      รหัสที่ Excel ย่อ (เช่น 6.9E+08) → {"student_or_staff_id": ["excel_number"]} (คอ1)
+    - student_or_staff_id: ห้ามว่าง (งฒ1 — ทุกคนต้องมีรหัส), เก็บตัวพิมพ์ใหญ่, ห้ามซ้ำ → ["unique"] ;
+      มีอักขระอื่นนอกจาก A–Z, 0–9 → ["id_characters"] ; รหัสที่ Excel ย่อ (เช่น 6.9E+08) → ["excel_number"]
     - role: admin / teacher / student
     ช่องอื่น (is_active, is_staff ฯลฯ) ไม่อยู่ในรายการ → ส่งมาก็ไม่มีผล
     (ระงับ/เปิดใช้งานมีที่อยู่ของตัวเอง ; is_staff ใช้กับ Django admin เท่านั้น ไม่ตั้งผ่าน API)
@@ -110,7 +115,8 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             # ปิดตัวตรวจซ้ำอัตโนมัติ (เทียบก่อนจัดรูป) — ตรวจเองใน validate_* หลังจัดรูปแทน
             "email": {"validators": []},
-            "student_or_staff_id": {"validators": [], "allow_null": True, "allow_blank": True},
+            # ช่องในฐานข้อมูลยังเป็น null ได้ (บัญชีเก่า) DRF จึงตั้ง "ไม่บังคับ" ให้เอง — ต้องสั่งบังคับตรงนี้
+            "student_or_staff_id": {"validators": [], "required": True, "allow_null": False},
         }
 
     def _others(self):
@@ -130,16 +136,17 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
                 "This field cannot change after the user has signed in.", code="locked"
             )
 
-    def _ensure_not_excel_number(self, value: str | None) -> None:
+    def _ensure_id_format(self, value: str) -> None:
         """
-        รหัสที่ Excel ย่อเป็นเลขวิทยาศาสตร์ → {"student_or_staff_id": ["excel_number"]} (คอ1 — ขั้น 5.9 ค)
-        ส่งค่าเดิมของบัญชีมาได้ (หน้าต่างแก้ไขส่งทุกช่อง — บัญชีเก่าที่รหัสแบบนี้ยังแก้ช่องอื่นได้)
+        ตรวจรูปแบบด้วย validate_student_or_staff_id → ["excel_number"] / ["id_characters"]
+        ส่งค่าเดิมของบัญชีมาได้ (บัญชีเก่าที่รหัสไม่ตรงรูปแบบยังแก้ช่องอื่นได้)
         """
-        unchanged = self.instance is not None and self.instance.student_or_staff_id == value
-        if is_excel_number(value) and not unchanged:
-            raise serializers.ValidationError(
-                "The ID looks like a number shortened by Excel.", code="excel_number"
-            )
+        if self.instance is not None and self.instance.student_or_staff_id == value:
+            return
+        try:
+            validate_student_or_staff_id(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.message, code=error.code) from error
 
     def validate_email(self, value: str) -> str:
         email = normalize_email(value)
@@ -148,19 +155,19 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("This email is already in use.", code="unique")
         return email
 
-    def validate_student_or_staff_id(self, value: str | None) -> str | None:
-        # ตัดช่องว่าง ; ว่าง → None (ไม่มีรหัส — หลายคนไม่มีรหัสได้โดยไม่ชนกัน)
-        value = normalize_student_or_staff_id(value)
-        self._ensure_not_excel_number(value)
+    def validate_student_or_staff_id(self, value: str) -> str:
+        # DRF ตัดช่องว่างและปฏิเสธค่าว่าง (blank) ก่อนมาถึงตรงนี้แล้ว → จัดรูปแล้วไม่มีทางเป็น None
+        value = normalize_student_or_staff_id(value) or ""
+        self._ensure_id_format(value)
         self._ensure_identity_unlocked("student_or_staff_id", value)
-        if value and self._others().filter(student_or_staff_id=value).exists():
+        if self._others().filter(student_or_staff_id=value).exists():
             raise serializers.ValidationError("This ID is already in use.", code="unique")
         return value
 
 
 class AdminUserCreateSerializer(AdminUserWriteSerializer):
     """
-    เพิ่มบัญชี: POST /api/v1/admin/users/  — ทุกช่องบังคับ ยกเว้น student_or_staff_id
+    เพิ่มบัญชี: POST /api/v1/admin/users/  — ทุกช่องบังคับ
 
     - password: รหัสผ่านชั่วคราวที่ผู้ดูแลระบบพิมพ์/สุ่ม (ไม่ตัดช่องว่าง) ต้องผ่านกฎ 4 ข้อของ Django
       โดยข้อ "ไม่คล้ายชื่อ/อีเมล" เทียบกับข้อมูลของบัญชีใหม่ → รหัสของกฎใต้ช่อง password
@@ -264,16 +271,12 @@ class CsvRowSerializer(AdminUserWriteSerializer):
         )
         return email
 
-    def validate_student_or_staff_id(self, value: str | None) -> str | None:
-        value = normalize_student_or_staff_id(value)
-        self._ensure_not_excel_number(value)
-        if value:
-            self._check_duplicate(
-                "student_or_staff_id",
-                value,
-                self.context["existing_ids"],
-                self.context["seen_ids"],
-            )
+    def validate_student_or_staff_id(self, value: str) -> str:
+        value = normalize_student_or_staff_id(value) or ""
+        self._ensure_id_format(value)
+        self._check_duplicate(
+            "student_or_staff_id", value, self.context["existing_ids"], self.context["seen_ids"]
+        )
         return value
 
     def validate_role(self, value: str) -> str:

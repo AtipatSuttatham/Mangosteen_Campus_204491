@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from accounts.models import User
+from accounts.tests.ids import id_for
 
 pytestmark = pytest.mark.django_db
 
@@ -337,7 +338,11 @@ def test_concurrent_refresh_with_same_token_succeeds_only_once() -> None:
     from django.db import connection
 
     User.objects.create_user(
-        email="race@example.com", password=PASSWORD, role=User.Role.STUDENT, first_name="ก"
+        email="race@example.com",
+        student_or_staff_id=id_for("race@example.com"),
+        password=PASSWORD,
+        role=User.Role.STUDENT,
+        first_name="ก",
     )
     raw_cookie = login(APIClient(), "race@example.com").cookies[COOKIE].value
     workers = 6

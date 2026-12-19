@@ -21,7 +21,7 @@ from accounts.models import User
 SEED_USERS = [
     {
         "email": "admin@example.com",
-        "student_or_staff_id": None,
+        "student_or_staff_id": "A00001",
         "first_name": "ผู้ดูแล",
         "last_name": "ทดลองระบบ",
         "role": User.Role.ADMIN,
@@ -105,6 +105,13 @@ class Command(BaseCommand):
                     user.is_staff = True
                     user.is_superuser = True
                     user.save(update_fields=["is_staff", "is_superuser", "updated_at"])
+            # บัญชีทดลองที่สร้างก่อนขั้น PK.1 ไม่มีรหัส (ผู้ดูแลระบบ) → เติมให้เมื่อรันคำสั่งซ้ำ
+            # ข้ามถ้ามีบัญชีอื่นใช้รหัสนั้นอยู่แล้ว (กันคำสั่งล้มกลางทางจากรหัสซ้ำ)
+            new_id = data["student_or_staff_id"]
+            taken = User.objects.filter(student_or_staff_id=new_id).exists()
+            if not user.student_or_staff_id and not taken:
+                user.student_or_staff_id = new_id
+                user.save(update_fields=["student_or_staff_id", "updated_at"])
             rows.append((user.email, user.student_or_staff_id or "-", user.role, shown_password))
 
         # บน Windows ถ้าส่งผลลัพธ์ต่อ (pipe) Python ใช้ชุดอักษร cp1252 ที่พิมพ์ภาษาไทยไม่ได้

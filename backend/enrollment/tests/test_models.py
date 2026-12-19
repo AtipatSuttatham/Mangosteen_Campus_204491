@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from academics.models import Course
 from accounts.models import User
+from accounts.tests.ids import id_for
 from enrollment.models import Enrollment
 
 pytestmark = pytest.mark.django_db
@@ -18,7 +19,10 @@ pytestmark = pytest.mark.django_db
 def teacher() -> User:
     """ผู้สอนสมมติ"""
     return User.objects.create_user(
-        email="teacher@example.com", password="x-strong-pass-1", role=User.Role.TEACHER
+        email="teacher@example.com",
+        student_or_staff_id=id_for("teacher@example.com"),
+        password="x-strong-pass-1",
+        role=User.Role.TEACHER,
     )
 
 
@@ -132,7 +136,10 @@ def test_deleting_course_removes_its_enrollments(course: Course, student: User) 
 def test_removed_adder_keeps_enrollment(course: Course, student: User) -> None:
     """บัญชีผู้เพิ่มถูกลบ → ระเบียนยังอยู่ ช่องผู้เพิ่มว่าง"""
     adder = User.objects.create_user(
-        email="admin@example.com", password="x-strong-pass-1", role=User.Role.ADMIN
+        email="admin@example.com",
+        student_or_staff_id=id_for("admin@example.com"),
+        password="x-strong-pass-1",
+        role=User.Role.ADMIN,
     )
     enrollment = Enrollment.objects.create(course=course, student=student, enrolled_by=adder)
 

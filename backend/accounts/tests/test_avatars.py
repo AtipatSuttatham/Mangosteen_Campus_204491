@@ -15,6 +15,7 @@ from rest_framework.test import APIClient
 
 from accounts.avatars import AvatarError, process_avatar
 from accounts.models import User
+from accounts.tests.ids import id_for
 
 AVATAR_URL = "/api/v1/auth/me/avatar/"
 LOGIN_URL = "/api/v1/auth/login/"
@@ -163,6 +164,7 @@ def test_rejects_too_many_pixels(settings) -> None:
 def student(db) -> User:
     return User.objects.create_user(
         email="student@example.com",
+        student_or_staff_id=id_for("student@example.com"),
         password=PASSWORD,
         first_name="ผู้เรียน",
         last_name="ทดลอง",

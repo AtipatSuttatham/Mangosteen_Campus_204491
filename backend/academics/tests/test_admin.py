@@ -7,6 +7,7 @@ from django.test import Client
 
 from academics.models import Course
 from accounts.models import User
+from accounts.tests.ids import id_for
 
 pytestmark = pytest.mark.django_db
 
@@ -14,7 +15,11 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def admin_client() -> Client:
     """ตัวจำลองเบราว์เซอร์ที่เข้าสู่ระบบหน้า /admin/ แล้ว (นักพัฒนา)"""
-    superuser = User.objects.create_superuser(email="root@example.com", password="x-strong-pass-1")
+    superuser = User.objects.create_superuser(
+        email="root@example.com",
+        student_or_staff_id=id_for("root@example.com"),
+        password="x-strong-pass-1",
+    )
     client = Client()
     client.force_login(superuser)
     return client
@@ -24,7 +29,10 @@ def admin_client() -> Client:
 def course() -> Course:
     """รายวิชาสมมติ 1 วิชา"""
     teacher = User.objects.create_user(
-        email="teacher@example.com", password="x-strong-pass-1", role=User.Role.TEACHER
+        email="teacher@example.com",
+        student_or_staff_id=id_for("teacher@example.com"),
+        password="x-strong-pass-1",
+        role=User.Role.TEACHER,
     )
     return Course.objects.create(
         academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher

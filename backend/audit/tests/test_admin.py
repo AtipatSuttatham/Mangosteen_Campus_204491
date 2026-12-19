@@ -6,6 +6,7 @@ import pytest
 from django.test import Client
 
 from accounts.models import User
+from accounts.tests.ids import id_for
 from audit.models import AuditAction, AuditLog
 from audit.services import log_action
 
@@ -15,7 +16,11 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def superuser() -> User:
     """นักพัฒนาที่เข้าหน้า /admin/ ได้"""
-    return User.objects.create_superuser(email="root@example.com", password="x-strong-pass-1")
+    return User.objects.create_superuser(
+        email="root@example.com",
+        student_or_staff_id=id_for("root@example.com"),
+        password="x-strong-pass-1",
+    )
 
 
 @pytest.fixture
@@ -30,7 +35,10 @@ def admin_client(superuser: User) -> Client:
 def log(superuser: User) -> AuditLog:
     """บันทึกตัวอย่าง 1 แถว (มีภาษาไทยใน changes)"""
     target = User.objects.create_user(
-        email="student@example.com", password="x-strong-pass-1", role=User.Role.STUDENT
+        email="student@example.com",
+        student_or_staff_id=id_for("student@example.com"),
+        password="x-strong-pass-1",
+        role=User.Role.STUDENT,
     )
     return log_action(
         actor=superuser,

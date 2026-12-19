@@ -168,7 +168,7 @@ def test_teachers_for_picker_and_filter(
         "id": suspended.pk,
         "first_name": "ปรียา",
         "last_name": "ระบบ",
-        "student_or_staff_id": None,
+        "student_or_staff_id": suspended.student_or_staff_id,
         "is_active": False,
         "assignable": False,
         "course_count": 1,

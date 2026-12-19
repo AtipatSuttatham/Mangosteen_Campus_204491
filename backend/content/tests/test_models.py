@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 
 from academics.models import Course
 from accounts.models import User
+from accounts.tests.ids import id_for
 from content.models import Content, Module
 from content.uploads import content_upload_path, safe_extension
 
@@ -28,7 +29,10 @@ def media_in_tmp(settings, tmp_path: Path) -> Path:
 def course() -> Course:
     """รายวิชาสมมติ 204111"""
     teacher = User.objects.create_user(
-        email="teacher@example.com", password="x-strong-pass-1", role=User.Role.TEACHER
+        email="teacher@example.com",
+        student_or_staff_id=id_for("teacher@example.com"),
+        password="x-strong-pass-1",
+        role=User.Role.TEACHER,
     )
     return Course.objects.create(
         academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher

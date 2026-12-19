@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 from accounts.manage_views import ensure_not_last_active_admin, lock_active_admins
 from accounts.models import User
+from accounts.tests.ids import id_for
 from accounts.tokens import issue_refresh_token
 from audit.models import AuditAction, AuditLog
 from common.exceptions import ApiError
@@ -30,6 +31,7 @@ def make_user(email: str, role: str = User.Role.STUDENT, **extra) -> User:
     """สร้างบัญชีทดลอง (ข้อมูลสมมติ)"""
     extra.setdefault("first_name", "ทดลอง")
     extra.setdefault("last_name", "ระบบ")
+    extra.setdefault("student_or_staff_id", id_for(email))
     return User.objects.create_user(email=email, password=PASSWORD, role=role, **extra)
 
 
@@ -185,7 +187,7 @@ def new_user_payload(**overrides) -> dict:
     """ข้อมูลบัญชีใหม่ที่ถูกต้อง (ข้อมูลสมมติ)"""
     payload = {
         "email": "  New.Teacher@Example.com ",
-        "student_or_staff_id": " T-0001 ",
+        "student_or_staff_id": " T0001 ",
         "first_name": "  มานี ",
         "last_name": "มีสุข",
         "role": "teacher",
@@ -201,7 +203,7 @@ class TestCreate:
         assert response.status_code == 201
         body = response.json()
         assert body["email"] == "new.teacher@example.com"
-        assert body["student_or_staff_id"] == "T-0001"
+        assert body["student_or_staff_id"] == "T0001"
         assert body["first_name"] == "มานี"
         assert body["is_active"] is True
         assert "password" not in body
@@ -216,20 +218,32 @@ class TestCreate:
         admin_client.post(USERS_URL, new_user_payload(), format="json")
         response = APIClient().post(
             "/api/v1/auth/login/",
-            {"identifier": "T-0001", "password": "temp-pass-4821"},
+            {"identifier": "T0001", "password": "temp-pass-4821"},
             format="json",
         )
         assert response.status_code == 200
 
-    def test_id_is_optional(self, admin_client: APIClient) -> None:
-        for index, value in enumerate([None, "", "   "]):
-            payload = new_user_payload(email=f"noid{index}@example.com", student_or_staff_id=value)
-            response = admin_client.post(USERS_URL, payload, format="json")
-            assert response.status_code == 201
-            assert response.json()["student_or_staff_id"] is None
-        missing = new_user_payload(email="missing@example.com")
-        del missing["student_or_staff_id"]
-        assert admin_client.post(USERS_URL, missing, format="json").status_code == 201
+    @pytest.mark.parametrize(
+        ("value", "code"),
+        [(None, "null"), ("", "blank"), ("   ", "blank"), ("T-0001", "id_characters")],
+    )
+    def test_id_is_required_and_checked(
+        self, admin_client: APIClient, value: str | None, code: str
+    ) -> None:
+        """ทุกบัญชีต้องมีรหัส (งฒ1) และใช้ได้เฉพาะ A–Z, 0–9"""
+        payload = new_user_payload(student_or_staff_id=value)
+        response = admin_client.post(USERS_URL, payload, format="json")
+        assert response.status_code == 400
+        assert response.json()["fields"] == {"student_or_staff_id": [code]}
+
+    def test_id_is_stored_uppercase_and_matches_any_case(self, admin_client: APIClient) -> None:
+        """พิมพ์ตัวเล็ก → เก็บตัวใหญ่ ; คนถัดไปใช้รหัสเดียวกันคนละตัวพิมพ์ไม่ได้"""
+        first = new_user_payload(student_or_staff_id="t0001")
+        response = admin_client.post(USERS_URL, first, format="json")
+        assert response.json()["student_or_staff_id"] == "T0001"
+        second = new_user_payload(email="other@example.com", student_or_staff_id="T0001")
+        response = admin_client.post(USERS_URL, second, format="json")
+        assert response.json()["fields"] == {"student_or_staff_id": ["unique"]}
 
     def test_can_create_admin(self, admin_client: APIClient) -> None:
         response = admin_client.post(USERS_URL, new_user_payload(role="admin"), format="json")
@@ -241,6 +255,7 @@ class TestCreate:
         assert response.status_code == 400
         assert response.json()["fields"] == {
             "email": ["required"],
+            "student_or_staff_id": ["required"],
             "first_name": ["required"],
             "last_name": ["required"],
             "role": ["required"],
@@ -290,7 +305,7 @@ class TestCreate:
         assert log.object_id == str(response.json()["id"])
         assert log.changes == {
             "email": [None, "new.teacher@example.com"],
-            "student_or_staff_id": [None, "T-0001"],
+            "student_or_staff_id": [None, "T0001"],
             "first_name": [None, "มานี"],
             "last_name": [None, "มีสุข"],
             "role": [None, "teacher"],
@@ -311,7 +326,12 @@ class TestCreate:
 
         def create_twice(**kwargs):
             # สร้างบัญชีที่ชนกันด้วยตัวดั้งเดิม (ไม่ผ่านตัวจำลองนี้ซ้ำ)
-            original(email=kwargs["email"], password=PASSWORD, role="student")
+            original(
+                email=kwargs["email"],
+                password=PASSWORD,
+                role="student",
+                student_or_staff_id="OTHER1",
+            )
             return original(**kwargs)
 
         monkeypatch.setattr(User.objects, "create_user", create_twice)
@@ -339,11 +359,26 @@ class TestUpdate:
         assert body["first_name"] == "สมชาย"
         assert body["student_or_staff_id"] == "690000001"
 
-    def test_can_clear_id(self, admin_client: APIClient, student: User) -> None:
+    def test_cannot_clear_id(self, admin_client: APIClient, student: User) -> None:
+        """แก้ไขให้รหัสว่างไม่ได้ (งฒ1) — รหัสเดิมยังอยู่"""
         response = admin_client.patch(
             detail_url(student), {"student_or_staff_id": ""}, format="json"
         )
-        assert response.json()["student_or_staff_id"] is None
+        assert response.json()["fields"] == {"student_or_staff_id": ["blank"]}
+        student.refresh_from_db()
+        assert student.student_or_staff_id == "690000001"
+
+    def test_old_account_without_id_can_still_edit_other_fields(
+        self, admin_client: APIClient, student: User
+    ) -> None:
+        """บัญชีเก่าที่ไม่มีรหัส (ก่อนขั้น PK.1): แก้ชื่อได้โดยไม่ต้องส่งรหัส และเติมรหัสทีหลังได้"""
+        User.objects.filter(pk=student.pk).update(student_or_staff_id=None)
+        response = admin_client.patch(detail_url(student), {"first_name": "ใหม่"}, format="json")
+        assert response.status_code == 200
+        response = admin_client.patch(
+            detail_url(student), {"student_or_staff_id": "690000009"}, format="json"
+        )
+        assert response.json()["student_or_staff_id"] == "690000009"
 
     def test_ignores_status_staff_and_password_fields(
         self, admin_client: APIClient, student: User
@@ -426,7 +461,7 @@ class TestSelfEdit:
         # ผู้ใช้เลือกข้อ 2.ก: แก้บัญชีตัวเองผ่านหน้าจัดการผู้ใช้ → จดบันทึก
         assert AuditLog.objects.get().changes == {
             "email": ["admin@example.com", "admin2@example.com"],
-            "student_or_staff_id": [None, "S1"],
+            "student_or_staff_id": ["ADMIN", "S1"],
             "first_name": ["ผู้ดูแล", "ผู้ดูแลใหม่"],
         }
 

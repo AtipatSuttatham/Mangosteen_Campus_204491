@@ -27,7 +27,7 @@ from django.core.cache import cache
 from rest_framework.request import Request
 from rest_framework.throttling import BaseThrottle
 
-from accounts.models import normalize_email
+from accounts.models import normalize_identifier
 
 # ผิดกี่ครั้งจึงล็อก และล็อกนานเท่าไร (งจ1) — แก้ตรงนี้ต้องแก้ข้อความใน docs/decisions/deploy.md ด้วย
 MAX_FAILURES = 5
@@ -44,14 +44,11 @@ def _now() -> float:
     return time.time()
 
 
-def normalize_identifier(identifier: str) -> str:
-    """ทำให้รหัสที่พิมพ์เป็นแบบเดียวกับตอนหาบัญชี: อีเมลไม่สนตัวพิมพ์ ; รหัสนักศึกษาตัดช่องว่างหัวท้าย"""
-    identifier = identifier.strip()
-    return normalize_email(identifier) if "@" in identifier else identifier
-
-
 def _cache_key(identifier: str) -> str:
-    """ชื่อรายการใน cache ของรหัสที่พิมพ์ — แฮช (ไม่เก็บอีเมลตรง ๆ และความยาวคงที่)"""
+    """
+    ชื่อรายการใน cache ของรหัสที่พิมพ์ — แฮช (ไม่เก็บอีเมลตรง ๆ และความยาวคงที่)
+    จัดรูปด้วยฟังก์ชันเดียวกับตอนหาบัญชี → สลับตัวพิมพ์ / เติมช่องว่างแล้วยังนับเป็นรหัสเดียวกัน
+    """
     digest = hashlib.sha256(normalize_identifier(identifier).encode()).hexdigest()
     return f"login-lockout:{digest}"
 

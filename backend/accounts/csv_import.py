@@ -244,7 +244,7 @@ def validate_rows(rows: list[CsvRow]) -> ValidationResult:
                 {
                     "row": number,
                     "email": data["email"],
-                    "student_or_staff_id": data.get("student_or_staff_id"),
+                    "student_or_staff_id": data["student_or_staff_id"],
                     "first_name": data["first_name"],
                     "last_name": data["last_name"],
                     "role": data["role"],

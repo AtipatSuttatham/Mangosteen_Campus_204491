@@ -69,6 +69,25 @@ def test_fifth_failure_locks_for_fifteen_minutes(student: User) -> None:
     assert response["Retry-After"] == "900"
 
 
+def test_changing_letter_case_does_not_bypass_the_lock() -> None:
+    """
+    t00001 = T00001 = " T00001 " ทั้งตอนเข้าสู่ระบบและตอนนับครั้งที่ผิด (ขั้น PK.1)
+    ถ้าตัวนับแยกตัวพิมพ์ คนเดารหัสผ่านสลับตัวพิมพ์แล้วลองต่อได้ไม่จำกัด
+    """
+    User.objects.create_user(
+        email="teacher@example.com",
+        password=PASSWORD,
+        student_or_staff_id="T00001",
+        role=User.Role.TEACHER,
+    )
+    assert login("t00001", PASSWORD).status_code == 200
+
+    for identifier in ("T00001", "t00001", " T00001 ", "t00001"):
+        assert fail(1, identifier).json()["code"] == "invalid_credentials"
+    assert fail(1, "T00001").json()["code"] == "login_locked"
+    assert login("t00001", PASSWORD).status_code == 429
+
+
 def test_locked_even_with_the_right_password(student: User) -> None:
     """ระหว่างล็อก พิมพ์รหัสผ่านถูกก็ยังเข้าไม่ได้ — ไม่งั้นคนเดาจะเดาต่อได้เรื่อย ๆ"""
     fail(5)
