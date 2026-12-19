@@ -29,6 +29,7 @@ erDiagram
 
 > ชื่อ/หัวข้อทุกตารางเป็น **field เดียว** (ไม่แยก `_th` / `_en`)
 > ไม่มี soft delete ; Quiz/Assignment ที่มีข้อมูลผู้เรียนลบไม่ได้ → ยกเลิกเผยแพร่ ; FK เข้าสู่คะแนน = `PROTECT` ; User ระงับด้วย `is_active` — ลบถาวรได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก (§11 v2.15)
+> ⚠️ PK ของ `USER` / `COURSE` และ FK ที่อ้างถึง (ชนิด `string`) เป็นแบบใหม่ที่**ยังไม่ลงโค้ด** ([`database.md`](./database.md) §11 v2.17) — ระบบตอนนี้ยังเป็น `bigint`
 > ตารางระบบที่ไม่นับ: `django_content_type` (อ้างโดย `AUDIT_LOG.content_type`), Simple JWT `token_blacklist`
 
 ## 1. กลุ่มบัญชีผู้ใช้และรายวิชา (+ ตารางเชื่อม Enrollment)
@@ -36,38 +37,34 @@ erDiagram
 ```mermaid
 erDiagram
     USER {
-        bigint   id PK
+        string   student_or_staff_id PK
         string   email UK
-        string   student_or_staff_id UK "nullable"
         string   role "admin|teacher|student"
         string   first_name
         string   last_name
         bool     is_active
         string   avatar_url "nullable"
-        bigint   created_by FK "nullable"
+        string   created_by FK "nullable"
         datetime last_login
         datetime date_joined
     }
     COURSE {
-        bigint   id PK
-        int      academic_year
-        smallint semester "1|2|3"
-        bigint   teacher_id FK
-        string   code "UK ร่วมกับ academic_year+semester"
+        string   course_id PK "รหัสวิชา-ภาค-ปี"
+        string   teacher_id FK
         string   name
         text     description
         bool     join_code_enabled
         string   join_code UK "nullable"
         bool     is_published
         bool     is_closed
-        bigint   created_by FK "nullable"
+        string   created_by FK "nullable"
     }
     ENROLLMENT {
         bigint   id PK
-        bigint   course_id FK
-        bigint   student_id FK
+        string   course_id FK
+        string   student_id FK
         string   status "active|dropped"
-        bigint   enrolled_by FK "nullable = เข้าร่วมด้วยรหัส"
+        string   enrolled_by FK "nullable = เข้าร่วมด้วยรหัส"
         datetime enrolled_at
         datetime dropped_at "nullable"
     }
@@ -87,7 +84,7 @@ erDiagram
     }
     MODULE {
         bigint id PK
-        bigint course_id FK
+        string course_id FK
         string title
         text   description
         int    order
@@ -121,7 +118,7 @@ erDiagram
 erDiagram
     QUIZ {
         bigint   id PK
-        bigint   course_id FK
+        string   course_id FK
         bigint   module_id FK "nullable = ไม่แสดงท้ายบท"
         bigint   grading_category_id FK "nullable (ก้อน 7)"
         string   title
@@ -136,7 +133,7 @@ erDiagram
         bool     show_question_results
         bool     is_published
         datetime published_at "nullable = ไม่เคยเผยแพร่"
-        bigint   created_by FK "nullable"
+        string   created_by FK "nullable"
     }
     QUESTION {
         bigint   id PK
@@ -181,7 +178,7 @@ erDiagram
     QUIZ_ATTEMPT {
         bigint   id PK
         bigint   quiz_id FK "PROTECT"
-        bigint   student_id FK "PROTECT"
+        string   student_id FK "PROTECT"
         int      attempt_number
         string   status "in_progress|submitted|auto_submitted"
         datetime started_at
@@ -189,7 +186,7 @@ erDiagram
         datetime submitted_at "nullable"
         decimal  score "nullable"
         datetime graded_at "nullable"
-        bigint   graded_by FK "nullable"
+        string   graded_by FK "nullable"
         jsonb    layout "ลำดับที่สุ่มไว้"
     }
     ANSWER {
@@ -217,7 +214,7 @@ erDiagram
 erDiagram
     ASSIGNMENT {
         bigint   id PK
-        bigint   course_id FK
+        string   course_id FK
         bigint   module_id FK "nullable"
         bigint   grading_category_id FK "nullable"
         bool     is_graded "default true"
@@ -227,7 +224,7 @@ erDiagram
         datetime due_at "nullable"
         string   late_policy "closed_after_due|accept_late"
         bool     is_published
-        bigint   created_by FK "nullable"
+        string   created_by FK "nullable"
     }
     ASSIGNMENT_ATTACHMENT {
         bigint   id PK
@@ -240,14 +237,14 @@ erDiagram
     SUBMISSION {
         bigint   id PK
         bigint   assignment_id FK "PROTECT"
-        bigint   student_id FK "PROTECT"
+        string   student_id FK "PROTECT"
         string   status "submitted|graded"
         datetime submitted_at "ล่าสุด"
         bool     is_late
         text     note
         decimal  score "nullable"
         text     feedback
-        bigint   graded_by FK "nullable"
+        string   graded_by FK "nullable"
         datetime graded_at "nullable"
     }
     SUBMISSION_FILE {
@@ -273,14 +270,14 @@ erDiagram
     }
     GRADING_CATEGORY {
         bigint  id PK
-        bigint  course_id FK
+        string  course_id FK
         string  name
         decimal weight_percent
         int     order
     }
     GRADE_ITEM {
         bigint  id PK
-        bigint  course_id FK
+        string  course_id FK
         bigint  category_id FK "nullable, PROTECT"
         string  title
         decimal max_score
@@ -291,7 +288,7 @@ erDiagram
     SCORE {
         bigint  id PK
         bigint  grade_item_id FK "PROTECT"
-        bigint  student_id FK "PROTECT"
+        string  student_id FK "PROTECT"
         decimal raw_score "nullable"
         decimal adjusted_score "nullable"
         text    comment
@@ -319,8 +316,8 @@ erDiagram
     }
     ANNOUNCEMENT {
         bigint   id PK
-        bigint   course_id FK
-        bigint   author_id FK "nullable"
+        string   course_id FK
+        string   author_id FK "nullable"
         string   title
         text     body
         bool     is_published
@@ -328,7 +325,7 @@ erDiagram
     }
     AUDIT_LOG {
         bigint   id PK
-        bigint   actor_id FK "nullable"
+        string   actor_id FK "nullable"
         string   action "create|update|delete|close_course|enroll|unenroll|grade|impersonate_start|impersonate_end"
         int      content_type_id FK "nullable"
         string   object_id "nullable"

@@ -1,9 +1,10 @@
 # เอกสารออกแบบฐานข้อมูล — LMS (Mangosteen Campus)
 
 > สถานะ: **v2.3 — ปรับให้ตรงกับรายงานบทที่ 1–5** (`document_660510730.docx` — ใช้แทนฉบับเดิม `บทที่_1_2_3_4_5 - ปรับปรุง - หลัง feedback - หลังเพิ่มสารบัญ.docx` ตั้งแต่ 2026-11-29 ; บทที่ 4 เหมือนเดิมทุก field จึงไม่ต้องปรับสเปก)
-> อัปเดตล่าสุด: 2026-10-10
+> อัปเดตล่าสุด: 2026-12-20
 >
 > **v1.1–v1.3** (2026-09-09) = ออกแบบรอบแรก 25 ตาราง (ลบสำเนาแล้ว — สรุปสิ่งที่เปลี่ยนอยู่ใน §11)
+> **v2.17** (2026-12-20) = PK ของ `User` เป็น `student_or_staff_id` และของ `Course` เป็น `course_id` (`รหัสวิชา-ภาค-ปี`) ตามคำแนะนำอาจารย์ที่ปรึกษา — **ตัดสินแล้ว ยังไม่ลงโค้ด** (§11 v2.17)
 > **v2.16** (2026-12-14) = คำอธิบายรูปของตัวเลือก / ฝั่งซ้ายจับคู่ไม่บังคับ — ลบ check constraint 2 ตัว (§11 v2.16)
 > **v2.15** (2026-12-14) = ลบบัญชีผู้ใช้ถาวรได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก + ล็อกอีเมล / รหัสหลังเข้าสู่ระบบครั้งแรก (§11 v2.15) — ไม่เปลี่ยนโครงสร้างตาราง
 > **v2.14** (2026-12-13) = สถานะการทำแบบทดสอบไม่มี `graded` — ตรวจเสร็จดูจาก `graded_at` (§11 v2.14)
@@ -25,7 +26,7 @@ field ปลีกย่อยปรับได้ภายหลังด้�
 
 | หัวข้อ | การตัดสินใจ | เหตุผล |
 |---|---|---|
-| Primary key | `BigAutoField` (int) ทุกตาราง — ชื่อ `id` ; Django สร้างให้เองจึงไม่เขียนใน `models.py` (ตั้งชนิดไว้ที่ `default_auto_field` ใน `apps.py` ของแต่ละ app) ; ตาราง field ใน §3 เขียนแถว `id` ไว้บนสุดให้ตรงกับรายงานบทที่ 4 (v2.9) | เรียบง่าย พอสำหรับ MVP ; รายงานเขียนชนิดเป็น Integer — `BigAutoField` คือจำนวนเต็มแบบ `bigint` (เก็บเลขได้ยาวกว่า) |
+| Primary key | `BigAutoField` (int) ชื่อ `id` **ทุกตารางยกเว้น `User` (`student_or_staff_id`) และ `Course` (`course_id`)** ซึ่งใช้รหัสจริงเป็น PK (§11 v2.17) ; Django สร้างให้เองจึงไม่เขียนใน `models.py` (ตั้งชนิดไว้ที่ `default_auto_field` ใน `apps.py` ของแต่ละ app) ; ตาราง field ใน §3 เขียนแถว `id` ไว้บนสุดให้ตรงกับรายงานบทที่ 4 (v2.9) | ตารางที่มีรหัสจริงใช้รหัสนั้น ส่วนเลขรันใช้กับ transaction และส่วนประกอบที่ไม่มีรหัส (คำแนะนำอาจารย์ที่ปรึกษา) ; รายงานเขียนชนิดเป็น Integer — `BigAutoField` คือจำนวนเต็มแบบ `bigint` (เก็บเลขได้ยาวกว่า) |
 | Timestamp | ทุกตาราง inherit `TimeStampedModel` (`created_at`, `updated_at`) **ยกเว้น `AuditLog` มีเฉพาะ `created_at`** (ตารางบันทึกเหตุการณ์) | ตามรายงาน §4.2 |
 | Timezone | เก็บ `datetime` เป็น UTC ใน DB, แปลงเป็น `Asia/Bangkok` ตอนแสดง — การเทียบ "ส่งช้า" ทำในเวลาไทย | มาตรฐาน Django (`USE_TZ = True`) ; รายงานแสดงตัวอย่างเป็นเวลาไทยแบบ พ.ศ. แต่ค่าจริงเป็น UTC |
 | Decimal | คะแนน (`max_score`, `points`, `raw_score`, `score` ฯลฯ) = `DecimalField(max_digits=7, decimal_places=2)` ; เปอร์เซ็นต์ (`weight_percent`) = `DecimalField(max_digits=5, decimal_places=2)` | กัน float error |
@@ -68,11 +69,12 @@ backend/
 
 ### `User` (custom, extends `AbstractBaseUser` + `PermissionsMixin`) — รายงานตาราง 4.3
 
+> ⚠️ **PK แบบใหม่ ยังไม่ลงโค้ด** (§11 v2.17) — ระบบตอนนี้ยังใช้ `id` รันเลข และรหัสว่างได้ จนกว่าขั้น PK.1–PK.2 จะ merge
+
 | field | type | หมายเหตุ |
 |---|---|---|
-| `id` | `BigAutoField`, **PK** | รหัสประจำตัวผู้ใช้ — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
+| `student_or_staff_id` | Char(20), **PK**, required | รหัสนักศึกษา / รหัสพนักงาน — **ทุกคนต้องมี รวมผู้ดูแลระบบ** ; ใช้เข้าสู่ระบบได้ ; เก็บเป็นตัวพิมพ์ใหญ่ ; ช่อง FK ของตารางอื่นเก็บรหัสนี้ (§11 v2.17) |
 | `email` | Email, **unique**, required | ใช้เข้าสู่ระบบได้ — **เก็บเป็นตัวพิมพ์เล็กเสมอ** + กันซ้ำแบบไม่สนตัวพิมพ์ใหญ่/เล็ก (§11 v2.3) |
-| `student_or_staff_id` | Char, **unique**, `null=True` | รหัสนักศึกษา/รหัสพนักงาน — ใช้เข้าสู่ระบบได้ ; ไม่มีรหัส = `NULL` (ไม่ใช่ข้อความว่าง — หลายคนไม่มีรหัสได้โดยไม่ชนกัน) |
 | `role` | Char choices: `admin` / `teacher` / `student` | บทบาทระดับระบบ — เก็บใน token claims ด้วย |
 | `first_name`, `last_name` | Char | ชื่อ-นามสกุล (ภาษาใดก็ได้) |
 | `is_active` | Bool, default `True` | `False` = ถูกผู้ดูแลระบบระงับบัญชี |
@@ -96,13 +98,12 @@ backend/
 
 ### `Course` — รายงานตาราง 4.4
 
+> ⚠️ **PK แบบใหม่ ยังไม่ลงโค้ด** (§11 v2.17) — ระบบตอนนี้ยังใช้ `id` รันเลข พร้อมช่อง `code`, `semester`, `academic_year` และ unique 3 ช่องนี้ จนกว่าขั้น PK.3 จะ merge
+
 | field | type | หมายเหตุ |
 |---|---|---|
-| `id` | `BigAutoField`, **PK** | เลขประจำรายวิชา — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
-| `academic_year` | int | ปีการศึกษาที่เปิดสอน (เช่น 2569) |
-| `semester` | smallint choices: `1` / `2` / `3` | 3 = ภาคฤดูร้อน |
+| `course_id` | Char(27), **PK** | `รหัสวิชา-ภาค-ปี` เช่น `"204111-1-2569"` ; ภาค 1 / 2 / 3 (3 = ฤดูร้อน) ; ช่อง FK ของตารางอื่นเก็บรหัสนี้ ; `code`, `semester`, `academic_year` ไม่ใช่ช่องในฐานข้อมูล — คำนวณจาก `course_id` ด้วย `@property` (§11 v2.17) |
 | `teacher` | FK → `User`, `PROTECT` | **ผู้สอนที่รับผิดชอบ — 1 รายวิชามีผู้สอนคนเดียว** (User 1 : N Course) |
-| `code` | Char | รหัสรายวิชา เช่น `"204111"` |
 | `name` | Char | ชื่อรายวิชา |
 | `description` | Text, blank | |
 | `join_code_enabled` | Bool, default `False` | เปิดให้ผู้เรียนเข้าร่วมด้วยรหัสเข้าร่วมหรือไม่ |
@@ -110,14 +111,14 @@ backend/
 | `is_published` | Bool, default `False` | ผู้เรียนเห็น/เข้าใช้งานได้เมื่อ `True` |
 | `is_closed` | Bool, default `False` | ปิดรายวิชาแล้ว → ผู้เรียน**ดูข้อมูลย้อนหลังได้อย่างเดียว** |
 | `created_by` | FK → `User`, `SET_NULL`, `null=True` | ผู้สร้าง (ผู้สอน หรือผู้ดูแลระบบที่สร้างแทน) |
-| — | unique_together | **`(academic_year, semester, code)`** — รหัสวิชาไม่ซ้ำ**ภายในภาคการศึกษาเดียวกัน** ; ข้ามภาคใช้รหัสเดิมได้ (เตรียมวิชาภาคหน้าได้โดยไม่ต้องปิดภาคเก่า) |
+| — | PK กันซ้ำ | รหัสวิชาไม่ซ้ำ**ภายในภาคการศึกษาเดียวกัน** (PK กันให้เอง) ; ข้ามภาคใช้รหัสเดิมได้ (เตรียมวิชาภาคหน้าได้โดยไม่ต้องปิดภาคเก่า) |
 
-> รายวิชาเดียวกันที่เปิดคนละภาคการศึกษา = คนละระเบียน ; ปีการศึกษา/ภาคเรียนเก็บใน Course โดยตรง (ไม่มีตาราง Term)
+> รายวิชาเดียวกันที่เปิดคนละภาคการศึกษา = คนละระเบียน ; ปีการศึกษา/ภาคเรียนเป็นส่วนหนึ่งของ `course_id` (ไม่มีตาราง Term)
 > **สิทธิ์**: `Course.teacher` จัดการรายวิชาได้เต็ม ; ผู้ดูแลระบบจัดการรายวิชาและการลงทะเบียน**แทนผู้สอน**ได้ในกรณีสนับสนุนระบบ (บันทึก `AuditLog` โดย `actor` = ผู้ดูแลระบบ)
 > **กำหนดผู้สอน**: ผู้สอนสร้างวิชาเอง → `teacher` = ตัวเองอัตโนมัติ ; ผู้ดูแลระบบสร้างแทน → **ต้องเลือกผู้สอนจากบัญชีที่ `role=teacher` และ `is_active=True`** ; **เปลี่ยน `teacher` ได้เฉพาะผู้ดูแลระบบ** (เช่น ผู้สอนย้ายงาน) → `AuditLog(action=update)`
 > **ปิดรายวิชา** (`is_closed=True`): ผู้เรียนอ่านได้อย่างเดียว (ทำแบบทดสอบ/ส่งงานไม่ได้), เข้าร่วมด้วยรหัสไม่ได้ → บันทึก `AuditLog(action=close_course)` ; ระหว่างปิด ผู้สอนแก้ข้อมูลวิชา/รายชื่อ/การเผยแพร่ไม่ได้ ; **เปิดคืนได้เฉพาะผู้ดูแลระบบ** → `AuditLog(action=update)` (v2.5)
 > **ลบรายวิชา**: ได้เฉพาะ `is_published=False` และไม่เคยมี `Enrollment` (รวม `dropped`) → `AuditLog(action=delete)` ; อื่น ๆ ใช้ปิดรายวิชา (v2.5)
-> **constraint เพิ่ม** (v2.5): `semester` อยู่ใน 1–3, `academic_year` อยู่ใน 2500–2700, `join_code_enabled=True` ต้องมี `join_code` ; `join_code` = 8 ตัว A–Z/2–9 (ตัด 0 O 1 I L) เก็บตัวพิมพ์ใหญ่
+> **constraint เพิ่ม** (v2.5, ปรับ v2.17): `course_id` ตรงรูปแบบ `รหัส-ภาค-ปี` โดยภาคอยู่ใน 1–3 และปีอยู่ใน 2500–2700, `join_code_enabled=True` ต้องมี `join_code` ; `join_code` = 8 ตัว A–Z/2–9 (ตัด 0 O 1 I L) เก็บตัวพิมพ์ใหญ่
 
 ---
 
@@ -765,9 +766,20 @@ Course
 |---|---|---|
 | `Choice.image_alt` / `MatchingPair.left_image_alt` | **ไม่บังคับ** แม้ตัวเลือก / ฝั่งซ้ายมีแต่รูป — ลบ check constraint `assessments_choice_image_only_needs_alt` / `assessments_matchingpair_image_only_needs_alt` (migration `assessments/0004`) ; คอลัมน์ยังอยู่ ; ว่าง → หน้าเว็บใช้ "รูปที่ N" | ใช่ — ตาราง 4.9 / 4.10 (ถ้าเขียนว่าบังคับ) |
 
+### v2.17 (2026-12-20) — PK ของ `User` และ `Course` เป็นรหัสจริง (ก้อน PK — ยังไม่ลงโค้ด)
+
+ที่มา: อาจารย์ที่ปรึกษาแนะนำ 2026-12-19 ว่าเลขรันเหมาะกับตาราง transaction ส่วนตารางที่มีรหัสจริงให้ใช้รหัสนั้นเป็น PK ; เหตุผลเต็ม ข้อแลกเปลี่ยน กติกาตอนเขียนโค้ด และเรื่องที่รอยืนยันอยู่ใน [`decisions/primary-key.md`](./decisions/primary-key.md)
+
+| ประเด็น | ✅ สรุป | ต้องแก้รายงาน? |
+|---|---|---|
+| PK ของ `User` | `student_or_staff_id` แทน `id` ; ทุกคนต้องมีรหัส รวมผู้ดูแลระบบ (งฒ1) | ใช่ — ตาราง 4.3 + FK ทุกตารางที่อ้าง `User` |
+| PK ของ `Course` | `course_id` ช่องเดียว `รหัสวิชา-ภาค-ปี` ; ลบ `code`, `semester`, `academic_year` เพราะเก็บซ้ำแล้วค่าอาจขัดกัน (งณ1) | ใช่ — ตาราง 4.4 + FK ทุกตารางที่อ้าง `Course` |
+| ตารางอื่น 19 ตาราง | `id` รันเลขเหมือนเดิม — เป็น transaction หรือไม่มีรหัสจริง | ไม่ต้อง |
+| แก้รหัส | ผู้ใช้: จนกว่าเข้าสู่ระบบครั้งแรก (v2.15 เดิม) ; รายวิชา: เฉพาะที่ไม่เผยแพร่ ไม่ปิด ไม่เคยมีผู้เรียน — เพราะเปลี่ยน PK ต้องแก้ตารางลูกตาม | ใช่ — UC-07 |
+
 ### Index ที่ต้องเพิ่มตอน implement
 
-`Course(academic_year, semester, code)` (unique) · `Enrollment(student, status)` · `Enrollment(course, status)` · `Content(module, order)` · `Module(course, order)` · `QuizAttempt(quiz, student)` + unique `(quiz, student)` เมื่อ `in_progress` · `Question(quiz, order)` · `AuditLog(content_type, object_id)` · `Score(grade_item)`
+~~`Course(academic_year, semester, code)` (unique)~~ (v2.17 — PK `course_id` แทน) · `Enrollment(student, status)` · `Enrollment(course, status)` · `Content(module, order)` · `Module(course, order)` · `QuizAttempt(quiz, student)` + unique `(quiz, student)` เมื่อ `in_progress` · `Question(quiz, order)` · `AuditLog(content_type, object_id)` · `Score(grade_item)`
 
 ---
 
