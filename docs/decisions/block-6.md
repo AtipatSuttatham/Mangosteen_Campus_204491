@@ -62,3 +62,11 @@
 | แท็บงานของผู้เรียน | ไม่แสดงวันที่และสถานะซ้ำ — วันอยู่ในบล็อกวันที่ ส่วนเวลาอยู่ในบรรทัดรายละเอียด |
 | ไฟล์ที่รับไม่ได้ | ขึ้นในรายการพร้อมเหตุผลและวิธีแก้ ; ส่งเฉพาะไฟล์ที่ใช้ได้ และปุ่มบอกจำนวน ("ส่งงาน 2 ไฟล์") |
 | มือถือ | แถบไฟล์เลื่อนข้างได้ (ไม่ซ่อนไฟล์) ; ลิงก์ย้อนกลับสูง 44px |
+
+**ผู้ใช้อนุมัติ wireframe ก้อน 6 ครบ 19 board แล้ว (2026-12-20)** — ชื่อขึ้นต้น `C6` ใน canvas ; ใช้เป็นแบบตอนทำขั้น 6.4–6.6:
+
+| ขั้น | board |
+|---|---|
+| 6.4 แท็บงาน + สร้าง / แก้งาน (ผู้สอน) | `C6TeacherAssignments` (+`Mobile`), `C6AssignmentCreate` (+`Mobile`), `C6AssignmentEditLocked` |
+| 6.5 แท็บงาน + ส่งงาน (ผู้เรียน) | `C6StudentAssignments` (+`Mobile`), `C6SubmitMobile`, `C6SubmitRejected`, `C6SubmitSending`, `C6Submitted`, `C6LateConfirm`, `C6SubmitClosed`, `C6Graded`, `C6GradedMobile` |
+| 6.6 ตรวจให้คะแนน (ผู้สอน) | `C6Grading`, `C6GradingMobile`, `C6GradingListMobile`, `C6GradingNotSubmitted` |
