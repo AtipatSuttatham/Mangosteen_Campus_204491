@@ -241,7 +241,7 @@
 
 | งานย่อย | รายละเอียด | สถานะ | PR |
 |---|---|---|---|
-| 6.1 | บันทึกการตัดสินใจ (งด1 งต1 งถ2 งท1 งธ1 งน1) + เสนอ wireframe แถวก้อน 6 ใน canvas (board ขึ้นต้น `C6`) ให้ผู้ใช้อนุมัติ | 🔄 | [#118](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/118) |
+| 6.1 | บันทึกการตัดสินใจ (งด1 งต1 งถ2 งท1 งธ1 งน1) + เสนอ wireframe แถวก้อน 6 ใน canvas (board ขึ้นต้น `C6`) (ผู้ใช้อนุมัติ 19 board 2026-12-20) | ✅ | [#118](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/118), PR_LINK |
 | 6.1 ข | ขอบช่องกรอกเข้มขึ้นทั้งระบบให้ผ่านเกณฑ์การเข้าถึง 3:1 (งบ1) | ✅ | [#119](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/119) |
 | 6.2 | ตาราง `Assignment`, `AssignmentAttachment`, `Submission`, `SubmissionFile` + หน้า `/admin/` แบบดูอย่างเดียว | ⬜ | |
 | 6.3 | API ผู้สอน: สร้าง / แก้ / เผยแพร่ / ลบงาน + ไฟล์แนบโจทย์ | ⬜ | |
