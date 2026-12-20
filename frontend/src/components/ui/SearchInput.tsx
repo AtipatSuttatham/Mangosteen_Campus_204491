@@ -15,7 +15,7 @@ export function SearchInput({ className = '', ...props }: ComponentProps<'input'
     <input
       type="search"
       className={
-        'h-[46px] rounded-control border border-line-strong bg-surface px-3.5 text-[15px] text-ink ' +
+        'h-[46px] rounded-control border border-field bg-surface px-3.5 text-[15px] text-ink ' +
         'placeholder:text-ink-muted focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
         '[&::-webkit-search-cancel-button]:hidden ' +
         className

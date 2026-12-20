@@ -46,5 +46,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     // ล้างค่าจำลองต่าง ๆ (mock) ให้สะอาดระหว่าง test แต่ละข้อ
     restoreMocks: true,
+    // ปกติ Vitest อ่านไฟล์ CSS เป็นข้อความว่าง — เปิดเฉพาะไฟล์ธีมให้ theme.test.ts ตรวจค่าสีได้
+    css: { include: [/src\/index\.css/] },
   },
 })

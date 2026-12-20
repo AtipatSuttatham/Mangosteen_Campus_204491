@@ -281,7 +281,7 @@ export function MatchingPairs({
                   disabled={disabled}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? errorId : undefined}
-                  className={`${INPUT} grow ${error ? 'border-danger' : 'border-line-strong'}`}
+                  className={`${INPUT} grow ${error ? 'border-danger' : 'border-field'}`}
                   value={item.text}
                   onChange={(event) => patchDistractor(item.key, { text: event.target.value })}
                 />
@@ -423,7 +423,7 @@ function PairRow({
       aria-describedby={
         [leftError && ids.left, hasImage && ids.leftHint].filter(Boolean).join(' ') || undefined
       }
-      className={`${INPUT} ${hasImage ? 'h-10 text-sm' : ''} ${leftError ? 'border-danger' : 'border-line-strong'}`}
+      className={`${INPUT} ${hasImage ? 'h-10 text-sm' : ''} ${leftError ? 'border-danger' : 'border-field'}`}
       value={pair.leftText}
       onChange={(event) => onPatch({ leftText: event.target.value })}
     />
@@ -478,7 +478,7 @@ function PairRow({
               aria-describedby={
                 [altError && ids.altError, ids.altHint].filter(Boolean).join(' ') || undefined
               }
-              className={`${INPUT} h-10 text-sm ${altError ? 'border-danger' : 'border-line-strong'}`}
+              className={`${INPUT} h-10 text-sm ${altError ? 'border-danger' : 'border-field'}`}
               value={pair.imageAlt}
               onChange={(event) => onPatch({ imageAlt: event.target.value })}
             />
@@ -556,7 +556,7 @@ function PairRow({
         disabled={disabled}
         aria-invalid={rightError ? true : undefined}
         aria-describedby={rightError ? ids.right : undefined}
-        className={`${INPUT} col-span-2 row-start-3 lg:col-span-1 lg:col-start-4 lg:row-start-1 ${rightError ? 'border-danger' : 'border-line-strong'}`}
+        className={`${INPUT} col-span-2 row-start-3 lg:col-span-1 lg:col-start-4 lg:row-start-1 ${rightError ? 'border-danger' : 'border-field'}`}
         value={pair.rightText}
         onChange={(event) => onPatch({ rightText: event.target.value })}
       />

@@ -95,7 +95,7 @@ export function TextField({
               'focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
               // ล็อกอยู่: พื้นม่วงอ่อน ตัวอักษรรอง (ตาม .inp[disabled] ใน board แถวก้อน 3)
               'disabled:border-line disabled:bg-canvas disabled:text-ink-muted ' +
-              (showInvalid ? 'border-danger' : 'border-line-strong') +
+              (showInvalid ? 'border-danger' : 'border-field') +
               // เว้นที่ด้านขวาให้ปุ่มในช่อง (ตาม canvas: padding-right 72px)
               (trailing ? ' pr-[72px]' : '') +
               (inputClassName ? ` ${inputClassName}` : '')

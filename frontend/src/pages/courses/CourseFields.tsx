@@ -113,7 +113,7 @@ export function CourseFields({
             'w-full resize-y rounded-control border bg-surface px-3.5 py-3 text-[15px] leading-[1.6] text-ink ' +
             'placeholder:text-ink-muted/75 focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
             'disabled:border-line disabled:bg-canvas disabled:text-ink-muted ' +
-            (descriptionError ? 'border-danger' : 'border-line-strong')
+            (descriptionError ? 'border-danger' : 'border-field')
           }
           {...register('description')}
         />

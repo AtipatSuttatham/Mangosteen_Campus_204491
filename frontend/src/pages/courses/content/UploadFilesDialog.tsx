@@ -230,7 +230,7 @@ export function UploadFilesDialog({ module, number, onClose }: UploadFilesDialog
                   'flex flex-col items-center gap-2.5 rounded-[12px] border-[1.5px] border-dashed bg-surface p-4 text-center ' +
                   'lg:gap-3.5 lg:px-5 ' +
                   (items.length > 0 ? 'lg:flex-row lg:justify-center lg:py-4 ' : 'lg:py-[26px] ') +
-                  (dragging ? 'border-brand bg-canvas' : pickError ? 'border-bad' : 'border-line-strong')
+                  (dragging ? 'border-brand bg-canvas' : pickError ? 'border-bad' : 'border-field')
                 }
               >
                 <span className="flex text-brand max-lg:hidden">

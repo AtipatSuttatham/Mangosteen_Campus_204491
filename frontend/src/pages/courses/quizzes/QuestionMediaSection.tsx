@@ -524,7 +524,7 @@ export function QuestionMediaSection({
                 className={
                   'h-[46px] w-full min-w-0 rounded-control border bg-surface px-3.5 text-[15px] text-ink ' +
                   'focus:outline-2 focus:outline-offset-1 focus:outline-brand lg:grow ' +
-                  (youtubeError ? 'border-danger' : 'border-line-strong')
+                  (youtubeError ? 'border-danger' : 'border-field')
                 }
                 value={youtubeUrl}
                 onChange={(event) => {
@@ -762,7 +762,7 @@ function MediaRow({
                 className={
                   'mt-1.5 h-[38px] w-full min-w-0 rounded-control border bg-surface px-3 text-sm text-ink ' +
                   'focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
-                  (altError ? 'border-danger' : 'border-line-strong')
+                  (altError ? 'border-danger' : 'border-field')
                 }
                 value={altValue}
                 onChange={(event) => onAltChange(event.target.value)}

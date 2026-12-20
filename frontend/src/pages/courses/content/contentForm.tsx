@@ -17,7 +17,7 @@ import { contentKindName } from './contentNames'
 
 /** หน้าตาของช่องข้อความยาว (เหมือนช่องคำอธิบายในหน้าต่างหน่วย) */
 const TEXTAREA_CLASS =
-  'w-full resize-y rounded-control border border-line-strong bg-surface px-3.5 py-3 text-[15px] ' +
+  'w-full resize-y rounded-control border border-field bg-surface px-3.5 py-3 text-[15px] ' +
   'leading-[1.6] text-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
   'disabled:border-line disabled:bg-canvas disabled:text-ink-muted'
 
