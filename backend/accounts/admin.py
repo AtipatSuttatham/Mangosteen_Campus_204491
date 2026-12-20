@@ -40,11 +40,10 @@ class UserAdmin(DjangoUserAdmin):
     add_form = UserAddForm
     form = UserEditForm
 
-    # คอลัมน์ในตารางรายชื่อ — id ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
+    # คอลัมน์ในตารางรายชื่อ — PK ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
     list_display = (
-        "id",
-        "email",
         "student_or_staff_id",
+        "email",
         "first_name",
         "last_name",
         "role",
@@ -58,15 +57,24 @@ class UserAdmin(DjangoUserAdmin):
     )
     # โหลดผู้สร้างมาพร้อมรายชื่อในคำสั่ง SQL เดียว — ไม่อย่างนั้นทุกแถวจะถามฐานข้อมูลเพิ่ม 1 ครั้ง
     list_select_related = ("created_by",)
-    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — กดได้ทั้ง id และอีเมล (อีเมลคือคอลัมน์ที่กดได้เดิม)
-    list_display_links = ("id", "email")
+    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — กดได้ทั้งรหัสและอีเมล (อีเมลคือคอลัมน์ที่กดได้เดิม)
+    list_display_links = ("student_or_staff_id", "email")
     # ตัวกรองด้านขวา
     list_filter = ("role", "is_active", "is_staff")
     # ช่องค้นหา: อีเมล / รหัส / ชื่อ / นามสกุล
     search_fields = ("email", "student_or_staff_id", "first_name", "last_name")
-    ordering = ("id",)
+    ordering = ("student_or_staff_id",)
     # ช่องที่ดูได้อย่างเดียว (ระบบตั้งให้เอง)
     readonly_fields = ("last_login", "date_joined", "created_at", "updated_at")
+
+    def get_readonly_fields(self, request, obj=None):
+        """
+        แก้บัญชีที่มีอยู่: ช่องรหัสดูได้อย่างเดียว — รหัสเป็น PK แก้ในฟอร์มนี้แล้วบันทึกจะได้บัญชีที่ 2
+        (เปลี่ยนรหัสใช้หน้าจัดการผู้ใช้ของเว็บหลัก ซึ่งแก้ตารางอื่นที่อ้างถึงให้ด้วย)
+        """
+        fields = super().get_readonly_fields(request, obj)
+        return fields if obj is None else (*fields, "student_or_staff_id")
+
     # เลือก "สร้างโดย" ด้วยการพิมพ์รหัสผู้ใช้ แทนรายการยาว ๆ
     raw_id_fields = ("created_by",)
 

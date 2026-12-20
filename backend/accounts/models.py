@@ -27,15 +27,12 @@ def normalize_email(value: str) -> str:
     return value.strip().lower()
 
 
-def normalize_student_or_staff_id(value: str | None) -> str | None:
+def normalize_student_or_staff_id(value: str | None) -> str:
     """
     จัดรูปรหัสนักศึกษา/รหัสพนักงาน: ตัดช่องว่างหัว-ท้าย + แปลงเป็นตัวพิมพ์ใหญ่ (t00001 = T00001)
-    ว่าง → None — เหลือไว้สำหรับบัญชีเก่าที่สร้างก่อนขั้น PK.1 (ตอนนี้ทุกบัญชีใหม่ต้องมีรหัส) ; เลิกใช้ในขั้น PK.2
+    ไม่ได้ส่งมา (None) → "" ให้ผู้เรียกตรวจแบบเดียวกับค่าว่าง
     """
-    if value is None:
-        return None
-    value = value.strip().upper()
-    return value or None
+    return (value or "").strip().upper()
 
 
 def normalize_identifier(value: str) -> str:
@@ -48,7 +45,7 @@ def normalize_identifier(value: str) -> str:
     """
     if "@" in value:
         return normalize_email(value)
-    return normalize_student_or_staff_id(value) or ""
+    return normalize_student_or_staff_id(value)
 
 
 # รหัสที่ Excel ย่อเป็นเลขวิทยาศาสตร์ เช่น 6.9E+08 / 6.61E+08 (คอ1 — ขั้น 5.9 ค)
@@ -65,7 +62,8 @@ def is_excel_number(value: str | None) -> bool:
     return bool(value) and EXCEL_NUMBER.match(value) is not None
 
 
-# อักขระที่ใช้ในรหัสได้ (หลังจัดรูปแล้ว): A–Z และ 0–9 เท่านั้น — รหัสจะเป็น PK และอยู่ใน URL (ขั้น PK.2)
+# อักขระที่ใช้ในรหัสได้ (หลังจัดรูปแล้ว): A–Z และ 0–9 เท่านั้น — รหัสเป็น PK และอยู่ใน URL (ขั้น PK.2)
+# แก้ชุดอักขระนี้ต้องแก้ accounts/converters.py ด้วย
 # ใช้ [0-9] ไม่ใช่ \d เพราะ \d ของ Python รับเลขไทย (๐–๙) ด้วย
 STUDENT_OR_STAFF_ID = re.compile(r"^[A-Z0-9]+\Z")
 
@@ -77,7 +75,7 @@ def validate_student_or_staff_id(value: str) -> None:
     - มีอักขระอื่นนอกจาก A–Z, 0–9 → id_characters
     ใช้ร่วมกันทั้งฟอร์ม /admin/, createsuperuser (ผ่าน validators ของ field) และ API
     """
-    value = normalize_student_or_staff_id(value) or ""
+    value = normalize_student_or_staff_id(value)
     if is_excel_number(value):
         raise ValidationError("The ID looks like a number shortened by Excel.", code="excel_number")
     if not STUDENT_OR_STAFF_ID.match(value):
@@ -100,7 +98,7 @@ class UserManager(BaseUserManager["User"]):
             raise ValueError("email is required")
         if extra_fields.get("role") not in User.Role.values:
             raise ValueError("role must be one of: " + ", ".join(User.Role.values))
-        # ทุกคนต้องมีรหัส รวมผู้ดูแลระบบ (งฒ1 — รหัสจะเป็น PK ซึ่งว่างไม่ได้)
+        # ทุกคนต้องมีรหัส รวมผู้ดูแลระบบ (งฒ1 — รหัสเป็น PK ซึ่งว่างไม่ได้)
         if not normalize_student_or_staff_id(extra_fields.get("student_or_staff_id")):
             raise ValueError("student_or_staff_id is required")
         user = self.model(email=email, **extra_fields)
@@ -145,18 +143,17 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
         TEACHER = "teacher", "ผู้สอน"
         STUDENT = "student", "ผู้เรียน"
 
-    # อีเมล — ใช้เข้าสู่ระบบได้ ; เก็บเป็นตัวพิมพ์เล็กเสมอ (จัดรูปใน save())
-    email = models.EmailField("email", unique=True)
-    # รหัสนักศึกษา/รหัสพนักงาน — ใช้เข้าสู่ระบบได้ ; ทุกคนต้องมี (งฒ1) ; เก็บเป็นตัวพิมพ์ใหญ่ (จัดรูปใน save())
-    # null=True ยังอยู่เพื่อบัญชีเก่าในเครื่องที่ไม่มีรหัส — ช่องนี้จะเป็น PK ในขั้น PK.2 แล้วว่างไม่ได้เลย ;
-    # blank=False ทำให้ฟอร์ม /admin/ และ createsuperuser บังคับกรอก
-    student_or_staff_id = models.CharField(  # noqa: DJ001
+    # รหัสนักศึกษา/รหัสพนักงาน — **Primary Key** (งฒ1 — คำแนะนำอาจารย์ที่ปรึกษา: ตารางที่มีรหัสจริงใช้รหัสนั้น)
+    # ตาราง User จึงไม่มีช่อง id ; FK ของตารางอื่นเก็บรหัสนี้ ; ใช้เข้าสู่ระบบได้ ; เก็บเป็นตัวพิมพ์ใหญ่ (จัดรูปใน save())
+    # เปลี่ยนรหัสต้องผ่าน accounts/user_ids.py เท่านั้น — แก้ค่าแล้ว save() จะได้บัญชีที่ 2 แทนการแก้บัญชีเดิม
+    student_or_staff_id = models.CharField(
         "student_or_staff_id",
         max_length=20,
-        unique=True,
-        null=True,
+        primary_key=True,
         validators=[validate_student_or_staff_id],
     )
+    # อีเมล — ใช้เข้าสู่ระบบได้ ; เก็บเป็นตัวพิมพ์เล็กเสมอ (จัดรูปใน save())
+    email = models.EmailField("email", unique=True)
     # บทบาทระดับระบบ — จะใส่ไว้ใน token ตอนเข้าสู่ระบบด้วย (ขั้น 1.2)
     role = models.CharField("role", max_length=10, choices=Role.choices)
     # ชื่อ-นามสกุล (ภาษาใดก็ได้)
@@ -195,7 +192,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
         # (กติกา docs/database.md §1 — ตรวจโดย common/tests/test_admin_names.py)
         verbose_name = "User (accounts_user)"
         verbose_name_plural = "User (accounts_user)"
-        ordering = ["id"]
+        ordering = ["student_or_staff_id"]
         constraints = [
             # ชั้นป้องกันที่ 2: กันอีเมลซ้ำแบบไม่สนตัวพิมพ์ใหญ่/เล็กในระดับฐานข้อมูล
             # (เผื่อมีการเขียนข้อมูลที่ไม่ผ่าน save() เช่น bulk update)
@@ -206,7 +203,14 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
         return self.email
 
     def save(self, *args, **kwargs) -> None:
-        """จัดรูปอีเมลและรหัสก่อนบันทึกทุกครั้ง (ไม่ว่าจะสร้างจากที่ไหน)"""
+        """
+        จัดรูปอีเมลและรหัสก่อนบันทึกทุกครั้ง (ไม่ว่าจะสร้างจากที่ไหน)
+
+        บัญชีใหม่สั่ง INSERT เสมอ (force_insert) → รหัสซ้ำได้ IntegrityError ; ถ้าไม่สั่ง Django จะเห็นว่า
+        PK นี้มีแถวอยู่แล้วและ **เขียนทับบัญชีเดิมของคนอื่น** โดยไม่แจ้งอะไรเลย
+        """
+        if self._state.adding and not kwargs.get("force_update"):
+            kwargs["force_insert"] = True
         self.email = normalize_email(self.email or "")
         self.student_or_staff_id = normalize_student_or_staff_id(self.student_or_staff_id)
         super().save(*args, **kwargs)
