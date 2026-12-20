@@ -14,9 +14,10 @@ from academics.tests.conftest import make_course
 from accounts.models import User
 from accounts.tests.ids import id_for
 from accounts.tokens import issue_refresh_token
-from accounts.user_ids import change_user_id, user_foreign_keys
+from accounts.user_ids import change_user_id
 from assessments.models import Quiz, QuizAttempt
 from audit.models import AuditAction, AuditLog
+from common.primary_keys import foreign_keys_to
 from enrollment.models import Enrollment
 
 pytestmark = pytest.mark.django_db
@@ -68,7 +69,7 @@ def test_user_foreign_keys_cover_every_table() -> None:
         for field in model._meta.local_fields
         if field.remote_field and field.remote_field.model is User
     }
-    found = {(field.model._meta.db_table, field.column) for field in user_foreign_keys()}
+    found = {(field.model._meta.db_table, field.column) for field in foreign_keys_to(User)}
     assert found == expected
     assert ("assessments_quizattempt", "graded_by_id") in found
 
