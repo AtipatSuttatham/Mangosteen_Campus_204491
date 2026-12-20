@@ -32,7 +32,7 @@ export function Switch({
       className={
         'relative h-7 w-12 shrink-0 cursor-pointer rounded-full border-0 p-0 disabled:cursor-not-allowed disabled:opacity-50 ' +
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +
-        (checked ? 'bg-brand' : 'bg-line-strong')
+        (checked ? 'bg-brand' : 'bg-field')
       }
     >
       <span
