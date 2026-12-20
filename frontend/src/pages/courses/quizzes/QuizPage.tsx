@@ -33,6 +33,7 @@ import { errorMessage } from '../../../api/errors'
 import { fetchQuizResults } from '../../../api/quizResults'
 import { fetchQuiz, runQuizAction, type QuizDetail } from '../../../api/quizzes'
 import { Button, Card, StatusBadge } from '../../../components/ui'
+import { parseCourseId } from '../../../lib/courseId'
 import { CountPill, ManagingBanner, Notice, StateMessage, type NoticeValue } from '../courseBits'
 import { tabClass } from '../tabClass'
 import { courseKey, modulesKey, quizKey, quizResultsKey, refreshQuizzes } from '../courseCache'
@@ -47,9 +48,9 @@ export default function QuizPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
   const params = useParams()
-  const courseId = Number(params.courseId)
+  const courseId = parseCourseId(params.courseId) ?? ''
   const quizId = Number(params.quizId)
-  const validIds = [courseId, quizId].every((id) => Number.isInteger(id) && id > 0)
+  const validIds = courseId !== '' && Number.isInteger(quizId) && quizId > 0
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<NoticeValue | null>(null)
   const [running, setRunning] = useState(false)

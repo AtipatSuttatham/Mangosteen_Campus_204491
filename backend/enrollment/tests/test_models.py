@@ -40,9 +40,7 @@ def student() -> User:
 @pytest.fixture
 def course(teacher: User) -> Course:
     """รายวิชาสมมติ 204111 ภาค 1/2569"""
-    return Course.objects.create(
-        academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher
-    )
+    return Course.objects.create(course_id="204111-1-2569", name="Python พื้นฐาน", teacher=teacher)
 
 
 def assert_rejected(**fields) -> None:
@@ -77,9 +75,7 @@ def test_one_record_per_student_per_course(course: Course, student: User) -> Non
 
 def test_same_student_in_many_courses(course: Course, student: User, teacher: User) -> None:
     """ผู้เรียน 1 คนอยู่ได้หลายวิชา"""
-    other = Course.objects.create(
-        academic_year=2569, semester=1, code="204212", name="โครงสร้างข้อมูล", teacher=teacher
-    )
+    other = Course.objects.create(course_id="204212-1-2569", name="โครงสร้างข้อมูล", teacher=teacher)
     Enrollment.objects.create(course=course, student=student)
     Enrollment.objects.create(course=other, student=student)
 

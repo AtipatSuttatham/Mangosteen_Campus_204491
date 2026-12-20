@@ -58,7 +58,7 @@ function renderAt(path: string) {
 }
 
 const course = {
-  id: 5,
+  id: '204111-1-2569',
   academic_year: 2569,
   semester: 1 as const,
   code: '204111',
@@ -112,9 +112,12 @@ beforeEach(() => {
 
 describe('แท็บแบบทดสอบของผู้เรียน (ขภ2)', () => {
   it('มีแท็บ บทเรียน │ แบบทดสอบ + เลขจำนวนชุด', async () => {
-    renderAt('/courses/5/quizzes')
+    renderAt('/courses/204111-1-2569/quizzes')
     const tabs = await screen.findByRole('navigation', { name: 'ส่วนของรายวิชา' })
-    expect(within(tabs).getByRole('link', { name: 'บทเรียน' })).toHaveAttribute('href', '/courses/5')
+    expect(within(tabs).getByRole('link', { name: 'บทเรียน' })).toHaveAttribute(
+      'href',
+      '/courses/204111-1-2569',
+    )
     expect(await within(tabs).findByRole('link', { name: 'แบบทดสอบ4' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -122,7 +125,7 @@ describe('แท็บแบบทดสอบของผู้เรียน 
   })
 
   it('แบ่ง 3 กลุ่ม: กำลังทำขึ้นก่อนในกลุ่มทำได้ตอนนี้ ; ข้อมูลในแถวใช้เลขบทของผู้เรียน', async () => {
-    renderAt('/courses/5/quizzes')
+    renderAt('/courses/204111-1-2569/quizzes')
     const now = (await screen.findByRole('heading', { name: 'ทำได้ตอนนี้2' })).closest('section')!
     const rows = within(now).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('แบบฝึกหัด')
@@ -137,9 +140,9 @@ describe('แท็บแบบทดสอบของผู้เรียน 
   })
 
   it('ชุดที่ทำได้เป็นลิงก์ไปหน้าก่อนเริ่ม ; ชุดที่ยังไม่เปิดกดไม่ได้ (ยังไม่มีอะไรให้ดู)', async () => {
-    renderAt('/courses/5/quizzes')
+    renderAt('/courses/204111-1-2569/quizzes')
     const link = await screen.findByRole('link', { name: /แบบทดสอบเรื่องเงื่อนไข/ })
-    expect(link).toHaveAttribute('href', '/courses/5/quizzes/1')
+    expect(link).toHaveAttribute('href', '/courses/204111-1-2569/quizzes/1')
     const soon = screen.getByText('สอบย่อยครั้งที่ 2')
     expect(soon.closest('a')).toBeNull()
     expect(soon.closest('li')).toHaveTextContent('ยังไม่ถึงเวลาเปิด')
@@ -148,13 +151,13 @@ describe('แท็บแบบทดสอบของผู้เรียน 
 
   it('ยังไม่มีแบบทดสอบ → กล่องว่าง', async () => {
     fetchStudentQuizzes.mockResolvedValue([])
-    renderAt('/courses/5/quizzes')
+    renderAt('/courses/204111-1-2569/quizzes')
     expect(await screen.findByRole('heading', { name: 'ยังไม่มีแบบทดสอบ' })).toBeInTheDocument()
   })
 
   it('โหลดไม่สำเร็จ → บอกเหตุ + ปุ่มลองอีกครั้ง', async () => {
     fetchStudentQuizzes.mockRejectedValueOnce(new ApiError(500, 'server_error'))
-    const { user } = renderAt('/courses/5/quizzes')
+    const { user } = renderAt('/courses/204111-1-2569/quizzes')
     expect(await screen.findByText('โหลดแบบทดสอบไม่สำเร็จ')).toBeInTheDocument()
     fetchStudentQuizzes.mockResolvedValue(quizzes)
     await user.click(screen.getByRole('button', { name: 'ลองอีกครั้ง' }))
@@ -162,7 +165,7 @@ describe('แท็บแบบทดสอบของผู้เรียน 
   })
 
   it('ที่อยู่ของผู้สอน (/students) → ไม่พบรายวิชา', async () => {
-    renderAt('/courses/5/students')
+    renderAt('/courses/204111-1-2569/students')
     expect(await screen.findByText('ไม่พบรายวิชา')).toBeInTheDocument()
     expect(fetchStudentCourse).not.toHaveBeenCalled()
   })
@@ -170,7 +173,7 @@ describe('แท็บแบบทดสอบของผู้เรียน 
 
 describe('แบบทดสอบท้ายบท (ขย2)', () => {
   it('หัวบทบอกจำนวน ; เปิดบทแล้วเห็นแบบทดสอบใต้หัวข้อ "แบบทดสอบของบทนี้" (ไม่บอกเลขบทซ้ำ)', async () => {
-    const { user } = renderAt('/courses/5')
+    const { user } = renderAt('/courses/204111-1-2569')
     const toggle = await screen.findByRole('button', { name: /โครงสร้างควบคุม/ })
     expect(toggle).toHaveTextContent('2 รายการ และแบบทดสอบ 2 ชุด')
     expect(screen.getByRole('button', { name: /ก้าวแรกกับ Python/ })).toHaveTextContent('1 รายการ')
@@ -179,18 +182,21 @@ describe('แบบทดสอบท้ายบท (ขย2)', () => {
     const rows = within(section).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
     expect(rows[0]).not.toHaveTextContent('บทที่')
-    expect(within(rows[0]!).getByRole('link')).toHaveAttribute('href', '/courses/5/quizzes/1')
+    expect(within(rows[0]!).getByRole('link')).toHaveAttribute('href', '/courses/204111-1-2569/quizzes/1')
   })
 
   it('กดแบบทดสอบจากบทเรียน → ปุ่มกลับของหน้าก่อนเริ่มพากลับบทเรียน', async () => {
     fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1, { title: 'แบบทดสอบเรื่องเงื่อนไข' }))
-    const { user } = renderAt('/courses/5')
+    const { user } = renderAt('/courses/204111-1-2569')
     await user.click(await screen.findByRole('button', { name: /โครงสร้างควบคุม/ }))
     await user.click(screen.getByRole('link', { name: /แบบทดสอบเรื่องเงื่อนไข/ }))
     expect(
       await screen.findByRole('heading', { level: 1, name: 'แบบทดสอบเรื่องเงื่อนไข' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute('href', '/courses/5')
+    expect(screen.getByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute(
+      'href',
+      '/courses/204111-1-2569',
+    )
   })
 })
 
@@ -207,7 +213,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
         available_until: '2026-11-30T16:59:00Z',
       }),
     )
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     expect(
       await screen.findByRole('heading', { level: 1, name: 'แบบทดสอบเรื่องเงื่อนไข' }),
     ).toBeInTheDocument()
@@ -220,7 +226,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
     expect(facts).toHaveTextContent('เปิดให้ทำถึง30 พ.ย. 2569 23:59')
     expect(await screen.findByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute(
       'href',
-      '/courses/5/quizzes',
+      '/courses/204111-1-2569/quizzes',
     )
     // ยังไม่เคยทำ → ไม่มีส่วนการทำที่ผ่านมา ; เริ่มได้ → ปุ่มเริ่มทำครั้งถัดไป (ขั้น 5.6 ข) + กติกาเวลา
     expect(screen.queryByRole('heading', { name: 'การทำที่ผ่านมา' })).not.toBeInTheDocument()
@@ -232,7 +238,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
     fetchStudentQuiz.mockResolvedValue(
       makeQuizDetail(1, { time_limit_minutes: null, max_attempts: null, attempts_left: null }),
     )
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     const heading = await screen.findByRole('heading', { level: 1 })
     const facts = heading.closest('section')!.querySelector('dl')!
     expect(facts).toHaveTextContent('เวลาทำไม่จับเวลา')
@@ -249,7 +255,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
     [{ state: 'closed' }, 'แบบทดสอบนี้ปิดแล้ว ดูการทำที่ผ่านมาได้อย่างเดียว'],
   ] as const)('เริ่มทำไม่ได้ → บอกเหตุแทนปุ่มเริ่ม (%o)', async (overrides, message) => {
     fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1, overrides))
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     expect(await screen.findByText(message)).toBeInTheDocument()
   })
 
@@ -263,7 +269,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
         attempts: [makeAttempt(1, { score: null, graded_at: null })],
       }),
     )
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     const heading = await screen.findByRole('heading', { level: 1 })
     const facts = heading.closest('section')!.querySelector('dl')!
     expect(facts).toHaveTextContent('ทำได้1 ครั้ง')
@@ -275,7 +281,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
   it('วิชาปิดแล้ว → บอกว่ารายวิชาปิด', async () => {
     fetchStudentCourse.mockResolvedValue({ ...course, is_closed: true })
     fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1, { state: 'closed' }))
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     expect(await screen.findByText('รายวิชานี้ปิดแล้ว ดูการทำที่ผ่านมาได้อย่างเดียว')).toBeInTheDocument()
   })
 
@@ -290,7 +296,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
         ],
       }),
     )
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     const table = await screen.findByRole('table')
     const rows = within(table).getAllByRole('row').slice(1)
     expect(rows[0]).toHaveTextContent('3—กำลังทำ—')
@@ -301,18 +307,18 @@ describe('หน้าก่อนเริ่มทำ', () => {
     expect(within(rows[0]!).queryByRole('link')).not.toBeInTheDocument()
     expect(within(rows[1]!).getByRole('link', { name: 'ดูผลการทำครั้งที่ 2' })).toHaveAttribute(
       'href',
-      '/courses/5/quizzes/1/attempts/2',
+      '/courses/204111-1-2569/quizzes/1/attempts/2',
     )
   })
 
   it('ไม่พบแบบทดสอบ (404) → ข้อความไม่พบ', async () => {
     fetchStudentQuiz.mockRejectedValue(new ApiError(404, 'not_found'))
-    renderAt('/courses/5/quizzes/9')
+    renderAt('/courses/204111-1-2569/quizzes/9')
     expect(await screen.findByText('ไม่พบแบบทดสอบ')).toBeInTheDocument()
   })
 
   it('ที่อยู่ย่อยของผู้สอน (/questions) → ไม่พบ โดยไม่ถาม backend', async () => {
-    renderAt('/courses/5/quizzes/1/questions')
+    renderAt('/courses/204111-1-2569/quizzes/1/questions')
     expect(await screen.findByText('ไม่พบแบบทดสอบ')).toBeInTheDocument()
     expect(fetchStudentQuiz).not.toHaveBeenCalled()
   })
@@ -322,19 +328,19 @@ describe('ปุ่มเริ่มทำ / ทำต่อ (ขั้น 5.6 
   it('กดเริ่ม → ถามยืนยัน → backend สร้างการทำ → ไปหน้าทำของครั้งนั้น', async () => {
     fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1))
     startAttempt.mockResolvedValue({ attempt: makeFullAttempt(41), created: true })
-    const { user, router } = renderAt('/courses/5/quizzes/1')
+    const { user, router } = renderAt('/courses/204111-1-2569/quizzes/1')
     await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 1' }))
     expect(startAttempt).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'เริ่มทำ' }))
     expect(await screen.findByText('หน้าทำแบบทดสอบ')).toBeInTheDocument()
-    expect(startAttempt).toHaveBeenCalledWith(5, 1)
-    expect(router.state.location.pathname).toBe('/courses/5/quizzes/1/attempts/41')
+    expect(startAttempt).toHaveBeenCalledWith('204111-1-2569', 1)
+    expect(router.state.location.pathname).toBe('/courses/204111-1-2569/quizzes/1/attempts/41')
   })
 
   it('เริ่มไม่ได้ (409 — เช่นผู้สอนเพิ่งปิด) → บอกเหตุ + โหลดข้อมูลใหม่', async () => {
     fetchStudentQuiz.mockResolvedValue(makeQuizDetail(1))
     startAttempt.mockRejectedValue(new ApiError(409, 'quiz_closed'))
-    const { user } = renderAt('/courses/5/quizzes/1')
+    const { user } = renderAt('/courses/204111-1-2569/quizzes/1')
     await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 1' }))
     await user.click(screen.getByRole('button', { name: 'เริ่มทำ' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -345,7 +351,7 @@ describe('ปุ่มเริ่มทำ / ทำต่อ (ขั้น 5.6 
     fetchStudentQuiz.mockResolvedValue(
       makeQuizDetail(1, { time_limit_minutes: 20, max_attempts: 3, attempt_count: 1, attempts_left: 2 }),
     )
-    const { user } = renderAt('/courses/5/quizzes/1')
+    const { user } = renderAt('/courses/204111-1-2569/quizzes/1')
     await user.click(await screen.findByRole('button', { name: 'เริ่มทำครั้งที่ 2' }))
 
     const dialog = screen.getByRole('alertdialog', { name: 'เริ่มทำครั้งที่ 2?' })
@@ -362,10 +368,10 @@ describe('ปุ่มเริ่มทำ / ทำต่อ (ขั้น 5.6 
     fetchStudentQuiz.mockResolvedValue(
       makeQuizDetail(1, { state: 'in_progress', in_progress_attempt: 41, attempt_count: 1 }),
     )
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     expect(await screen.findByRole('link', { name: 'ทำต่อ' })).toHaveAttribute(
       'href',
-      '/courses/5/quizzes/1/attempts/41',
+      '/courses/204111-1-2569/quizzes/1/attempts/41',
     )
     expect(screen.queryByRole('button', { name: /เริ่มทำ/ })).not.toBeInTheDocument()
   })
@@ -374,7 +380,7 @@ describe('ปุ่มเริ่มทำ / ทำต่อ (ขั้น 5.6 
     fetchStudentQuiz.mockResolvedValue(
       makeQuizDetail(1, { state: 'done', attempts_left: 0, attempt_count: 3 }),
     )
-    renderAt('/courses/5/quizzes/1')
+    renderAt('/courses/204111-1-2569/quizzes/1')
     await screen.findByRole('heading', { level: 1 })
     expect(screen.queryByRole('button', { name: /เริ่มทำ/ })).not.toBeInTheDocument()
   })

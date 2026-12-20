@@ -32,7 +32,9 @@ beforeEach(() => {
 
 function setup(initial = {}) {
   const onClosed = vi.fn()
-  const hook = renderHook(() => useAnswerSaver({ courseId: 5, attemptId: 9, initial, onClosed }))
+  const hook = renderHook(() =>
+    useAnswerSaver({ courseId: '204111-1-2569', attemptId: 9, initial, onClosed }),
+  )
   return { ...hook, onClosed }
 }
 
@@ -52,7 +54,7 @@ describe('useAnswerSaver', () => {
 
     await act(async () => first.resolve())
     expect(saveAnswer).toHaveBeenCalledTimes(2)
-    expect(saveAnswer).toHaveBeenLastCalledWith(5, 9, 1, { choice: 13 })
+    expect(saveAnswer).toHaveBeenLastCalledWith('204111-1-2569', 9, 1, { choice: 13 })
     expect(result.current.states['1']).toBe('saving')
 
     await act(async () => second.resolve())
@@ -77,7 +79,7 @@ describe('useAnswerSaver', () => {
 
     act(() => result.current.retry(1))
     await waitFor(() => expect(result.current.states['1']).toBe('saved'))
-    expect(saveAnswer).toHaveBeenLastCalledWith(5, 9, 1, { choice: 12 })
+    expect(saveAnswer).toHaveBeenLastCalledWith('204111-1-2569', 9, 1, { choice: 12 })
   })
 
   it('409 หมดเวลา / ส่งไปแล้ว → แจ้งหน้า (onClosed)', async () => {
@@ -108,6 +110,6 @@ describe('useAnswerSaver', () => {
       await flushing
     })
     expect(flushed).toBe(true)
-    expect(saveAnswer).toHaveBeenLastCalledWith(5, 9, 1, null)
+    expect(saveAnswer).toHaveBeenLastCalledWith('204111-1-2569', 9, 1, null)
   })
 })

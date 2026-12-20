@@ -21,6 +21,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from django.db.models.fields.files import FieldFile
 
@@ -39,10 +40,14 @@ def field_values(instance: models.Model, fields: Iterable[str]) -> dict[str, Any
     อ่านค่าปัจจุบันของช่องที่ระบุจากระเบียน เป็นค่าที่เก็บลง JSON ได้
     - ช่อง FK → รหัสของระเบียนปลายทาง (เช่น created_by → 12)
     - ช่องไฟล์ → ตำแหน่งไฟล์ (เช่น "avatars/ab12.webp") หรือ None ถ้าไม่มีไฟล์
+    - ชื่อที่เป็น @property ไม่ใช่ช่องในตาราง (เช่น Course.code ที่แยกจาก course_id) → ค่าที่คำนวณได้
     """
     values: dict[str, Any] = {}
     for name in fields:
-        value = instance._meta.get_field(name).value_from_object(instance)
+        try:
+            value = instance._meta.get_field(name).value_from_object(instance)
+        except FieldDoesNotExist:
+            value = getattr(instance, name)
         if isinstance(value, FieldFile):
             value = value.name or None
         values[name] = value

@@ -12,6 +12,7 @@ import {
   afterCourseAction,
   afterCourseCreated,
   afterCourseDeleted,
+  afterCourseIdChanged,
   afterCourseSaved,
   afterTeacherChanged,
   candidatesKey,
@@ -29,10 +30,10 @@ function filledClient() {
     [...ADMIN_COURSES_KEY, { page: 1 }],
     ADMIN_TEACHERS_KEY,
     ADMIN_TERMS_KEY,
-    courseKey(5),
-    [...rosterKey(5), { status: 'active' }],
-    [...candidatesKey(5), 'กม'],
-    courseKey(6),
+    courseKey('204111-1-2569'),
+    [...rosterKey('204111-1-2569'), { status: 'active' }],
+    [...candidatesKey('204111-1-2569'), 'กม'],
+    courseKey('204212-1-2569'),
   ]) {
     queryClient.setQueryData(key, [])
   }
@@ -80,20 +81,30 @@ describe('courseCache — หลังแก้อะไร ล้างอะ�
 
   it('ลบรายวิชา → เหมือนสร้าง + ข้อมูลของวิชานั้นถูกทิ้ง (วิชาอื่นยังอยู่)', async () => {
     const queryClient = filledClient()
-    await afterCourseDeleted(queryClient, 5)
+    await afterCourseDeleted(queryClient, '204111-1-2569')
     expect(invalidatedKeys(queryClient)).toEqual([
       'my-courses',
       'admin-courses',
       'admin-teachers',
       'admin-terms',
     ])
-    expect(queryClient.getQueryData(courseKey(5))).toBeUndefined()
-    expect(queryClient.getQueryData(courseKey(6))).toEqual([])
+    expect(queryClient.getQueryData(courseKey('204111-1-2569'))).toBeUndefined()
+    expect(queryClient.getQueryData(courseKey('204212-1-2569'))).toEqual([])
+  })
+
+  it('เปลี่ยนรหัส / ปี / ภาค → ทิ้งแคชทุกชุดของ id เดิม ไม่แตะวิชาอื่น', async () => {
+    const queryClient = filledClient()
+    await afterCourseIdChanged(queryClient, '204111-1-2569')
+    expect(invalidatedKeys(queryClient)).toEqual(['my-courses', 'admin-courses', 'admin-terms'])
+    expect(
+      queryClient.getQueryCache().findAll({ predicate: (q) => q.queryKey[1] === '204111-1-2569' }),
+    ).toEqual([])
+    expect(queryClient.getQueryData(courseKey('204212-1-2569'))).toEqual([])
   })
 
   it('โหลดวิชาใหม่ทั้งหมด → ข้อมูลของวิชานั้นทุกชุด + รายการวิชา ; ไม่แตะวิชาอื่นและรายชื่อผู้สอน / ภาคเรียน', async () => {
     const queryClient = filledClient()
-    await refreshCourse(queryClient, 5)
+    await refreshCourse(queryClient, '204111-1-2569')
     expect(invalidatedKeys(queryClient)).toEqual([
       'my-courses',
       'admin-courses',
@@ -101,6 +112,6 @@ describe('courseCache — หลังแก้อะไร ล้างอะ�
       'roster',
       'enrollment-candidates',
     ])
-    expect(queryClient.getQueryState(courseKey(6))?.isInvalidated).toBe(false)
+    expect(queryClient.getQueryState(courseKey('204212-1-2569'))?.isInvalidated).toBe(false)
   })
 })

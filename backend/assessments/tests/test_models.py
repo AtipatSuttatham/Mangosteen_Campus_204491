@@ -50,9 +50,7 @@ def course() -> Course:
         password="x-strong-pass-1",
         role=User.Role.TEACHER,
     )
-    return Course.objects.create(
-        academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher
-    )
+    return Course.objects.create(course_id="204111-1-2569", name="Python พื้นฐาน", teacher=teacher)
 
 
 @pytest.fixture

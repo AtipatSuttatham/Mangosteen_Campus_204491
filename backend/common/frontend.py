@@ -4,7 +4,7 @@
 บนเว็บจริง Django ส่งหน้าเว็บเองที่โดเมนเดียวกับ API (cookie ของ refresh token จึงทำงานปกติ ไม่ต้องตั้ง CORS):
 - ไฟล์ที่ build แล้ว (`/assets/…`, `/favicon.svg`) → whitenoise ส่งให้ก่อนถึง Django
   (settings.WHITENOISE_ROOT)
-- ที่อยู่ของหน้าเว็บ (`/`, `/courses/5`, `/courses/5/quizzes/3` …) → ไฟล์นี้ตอบ `index.html`
+- ที่อยู่ของหน้าเว็บ (`/`, `/courses/204111-1-2569`, `/…/quizzes/3` …) → ไฟล์นี้ตอบ `index.html`
   แล้ว React เลือกหน้าเองจากที่อยู่ — เปิดลิงก์ลึกตรง ๆ หรือกดรีเฟรชจึงไม่ขึ้น 404
 
 ตอนพัฒนาในเครื่องไม่ได้ใช้ (หน้าเว็บรันผ่าน Vite พอร์ต 5180) ; ถ้ายังไม่เคย build (ไม่มี index.html) ตอบ 404
@@ -22,7 +22,7 @@ from django.views.decorators.http import require_safe
 # - assets: ไฟล์ที่ build แล้ว ถ้ามาถึงที่นี่แปลว่าไม่มีไฟล์นั้น (เช่น ไฟล์ของรุ่นก่อน deploy)
 # - ที่อยู่ที่มีจุด (เช่น /robots.txt, /x.js): เป็นชื่อไฟล์ ไม่ใช่หน้าเว็บ
 # ทั้งหมดนี้ต้องได้ 404 จริง — ถ้าตอบ index.html (ชนิด HTML) เบราว์เซอร์จะเอาไปใช้เป็น JS / CSS แล้วหน้าพัง
-#   ทั้งที่ควรรู้ว่าไฟล์หาย (ที่อยู่หน้าเว็บของระบบไม่มีจุดเลย เช่น /courses/5/quizzes/3/results)
+#   ทั้งที่ควรรู้ว่าไฟล์หาย (ที่อยู่หน้าเว็บของระบบไม่มีจุดเลย เช่น /courses/204111-1-2569/quizzes/3/results)
 FRONTEND_ROUTE = r"^(?!(?:api|admin|static|media|assets)(?:/|$))[^.]*$"
 
 

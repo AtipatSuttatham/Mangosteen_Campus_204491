@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ("academics", "0002_admin_labels_match_docs"),
+        ("academics", "0001_initial"),
         ("content", "0004_content_show_title"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

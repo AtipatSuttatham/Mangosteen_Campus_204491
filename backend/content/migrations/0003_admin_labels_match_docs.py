@@ -8,7 +8,7 @@ import content.uploads
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("academics", "0002_admin_labels_match_docs"),
+        ("academics", "0001_initial"),
         ("content", "0002_file_needs_mime_type"),
     ]
 

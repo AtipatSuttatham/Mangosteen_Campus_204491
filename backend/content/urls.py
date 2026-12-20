@@ -18,58 +18,64 @@ from content.views import (
 
 urlpatterns = [
     # ---------- หน่วยการเรียน ----------
-    path("<int:pk>/modules/", ModuleListView.as_view(), name="course-modules"),
-    path("<int:pk>/modules/<int:module_id>/", ModuleDetailView.as_view(), name="module-detail"),
+    path("<course_id:pk>/modules/", ModuleListView.as_view(), name="course-modules"),
     path(
-        "<int:pk>/modules/<int:module_id>/publish/",
+        "<course_id:pk>/modules/<int:module_id>/", ModuleDetailView.as_view(), name="module-detail"
+    ),
+    path(
+        "<course_id:pk>/modules/<int:module_id>/publish/",
         ModuleActionView.as_view(action="publish"),
         name="module-publish",
     ),
     path(
-        "<int:pk>/modules/<int:module_id>/unpublish/",
+        "<course_id:pk>/modules/<int:module_id>/unpublish/",
         ModuleActionView.as_view(action="unpublish"),
         name="module-unpublish",
     ),
     path(
-        "<int:pk>/modules/<int:module_id>/move/",
+        "<course_id:pk>/modules/<int:module_id>/move/",
         ModuleActionView.as_view(action="move"),
         name="module-move",
     ),
     # ---------- เพิ่มเนื้อหาในหน่วย ----------
     path(
-        "<int:pk>/modules/<int:module_id>/contents/text/",
+        "<course_id:pk>/modules/<int:module_id>/contents/text/",
         ContentCreateView.as_view(kind="text"),
         name="content-create-text",
     ),
     path(
-        "<int:pk>/modules/<int:module_id>/contents/link/",
+        "<course_id:pk>/modules/<int:module_id>/contents/link/",
         ContentCreateView.as_view(kind="link"),
         name="content-create-link",
     ),
     path(
-        "<int:pk>/modules/<int:module_id>/contents/file/",
+        "<course_id:pk>/modules/<int:module_id>/contents/file/",
         ContentFileUploadView.as_view(),
         name="content-create-file",
     ),
     # ---------- เนื้อหา 1 ชิ้น ----------
-    path("<int:pk>/contents/<int:content_id>/", ContentDetailView.as_view(), name="content-detail"),
     path(
-        "<int:pk>/contents/<int:content_id>/file/",
+        "<course_id:pk>/contents/<int:content_id>/",
+        ContentDetailView.as_view(),
+        name="content-detail",
+    ),
+    path(
+        "<course_id:pk>/contents/<int:content_id>/file/",
         ContentFileReplaceView.as_view(),
         name="content-replace-file",
     ),
     path(
-        "<int:pk>/contents/<int:content_id>/publish/",
+        "<course_id:pk>/contents/<int:content_id>/publish/",
         ContentActionView.as_view(action="publish"),
         name="content-publish",
     ),
     path(
-        "<int:pk>/contents/<int:content_id>/unpublish/",
+        "<course_id:pk>/contents/<int:content_id>/unpublish/",
         ContentActionView.as_view(action="unpublish"),
         name="content-unpublish",
     ),
     path(
-        "<int:pk>/contents/<int:content_id>/move/",
+        "<course_id:pk>/contents/<int:content_id>/move/",
         ContentActionView.as_view(action="move"),
         name="content-move",
     ),

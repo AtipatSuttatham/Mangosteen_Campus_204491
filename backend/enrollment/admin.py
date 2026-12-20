@@ -6,6 +6,7 @@
 from django.contrib import admin
 from django.http import HttpRequest
 
+from academics.admin_filters import RelatedCourseSemesterFilter, RelatedCourseYearFilter
 from enrollment.models import Enrollment
 
 
@@ -18,10 +19,10 @@ class EnrollmentAdmin(admin.ModelAdmin):
     # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — id และรายวิชา (คอลัมน์ที่กดได้เดิม)
     list_display_links = ("id", "course")
     # ตัวกรองด้านขวา
-    list_filter = ("status", "course__academic_year", "course__semester")
+    list_filter = ("status", RelatedCourseYearFilter, RelatedCourseSemesterFilter)
     # ช่องค้นหา
     search_fields = (
-        "course__code",
+        "course__course_id",
         "course__name",
         "student__email",
         "student__student_or_staff_id",

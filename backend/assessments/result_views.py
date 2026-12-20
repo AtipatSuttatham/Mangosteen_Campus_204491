@@ -58,7 +58,7 @@ class QuizResultsView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request, pk: int, quiz_id: int) -> Response:
+    def get(self, request: Request, pk: str, quiz_id: int) -> Response:
         filters = ResultFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
         params = filters.validated_data
@@ -91,7 +91,7 @@ class StudentResultView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request, pk: int, quiz_id: int, student_id: str) -> Response:
+    def get(self, request: Request, pk: str, quiz_id: int, student_id: str) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk)
             quiz = get_quiz(course, quiz_id)
@@ -112,7 +112,7 @@ class StudentResultView(APIView):
         )
 
 
-def teacher_attempt_detail(request: Request, pk: int, attempt_id: int) -> Response:
+def teacher_attempt_detail(request: Request, pk: str, attempt_id: int) -> Response:
     """
     GET …/attempts/{id}/ ฉบับผู้สอน / ผู้ดูแลระบบ — การทำ 1 ครั้งพร้อมเฉลย (คผ2)
     ยังกำลังทำ (หลังปิดการทำที่หมดเวลาแล้ว) → 409 attempt_in_progress (คฟ1: ดูได้หลังส่งเท่านั้น —

@@ -21,7 +21,7 @@ export type SaveState = 'saving' | 'saved' | 'error'
 export type ClosedCode = 'quiz_time_over' | 'quiz_attempt_submitted'
 
 type Options = {
-  courseId: number
+  courseId: string
   attemptId: number
   /** คำตอบที่บันทึกไว้แล้ว (จาก backend) — ใช้ค่าตอนเปิดหน้าครั้งแรกเท่านั้น */
   initial: Record<string, AnswerResponse>

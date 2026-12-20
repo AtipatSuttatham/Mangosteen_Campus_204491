@@ -1,25 +1,28 @@
 """
 ตาราง Course — รายวิชา 1 วิชาใน 1 ภาคการศึกษา (วิชาเดิมเปิดคนละภาค = คนละแถว)
-อ้างอิง: docs/database.md §4 (รายงานตาราง 4.4), §11 v2.5 และ CLAUDE.md "การตัดสินใจก้อน 3"
+อ้างอิง: docs/database.md §4 (รายงานตาราง 4.4), §11 v2.5 / v2.17, docs/decisions/block-3.md
+และ docs/decisions/primary-key.md (course_id เป็น PK)
 
 กฎที่ฐานข้อมูลบังคับเอง (ไม่ว่าข้อมูลจะเข้ามาทางไหน):
-- รหัสวิชาไม่ซ้ำภายในปีการศึกษา + ภาคเรียนเดียวกัน (ข้ามภาคใช้รหัสเดิมได้)
-- ภาคเรียน 1 / 2 / 3 และปีการศึกษา 2500–2700 (กันพิมพ์ ค.ศ. หรือพิมพ์ขาด)
+- PK course_id = "รหัสวิชา-ภาค-ปี" → รหัสวิชาไม่ซ้ำภายในภาคเดียวกันเอง (ข้ามภาคใช้รหัสเดิมได้)
+- รูปแบบของ course_id: รหัสวิชา A–Z / 0–9, ภาค 1–3, ปี 2500–2700 (กันพิมพ์ ค.ศ. หรือพิมพ์ขาด)
 - รหัสเข้าร่วมไม่ซ้ำทั้งระบบ, รูปแบบ 8 ตัวตาม join_codes.py, เปิดใช้ได้ต่อเมื่อมีรหัส
 
 กฎที่ตรวจในชั้น API (ขั้น 3.3): ผู้สอนต้องเป็นบัญชีผู้สอน, เปลี่ยนผู้สอนได้เฉพาะผู้ดูแลระบบ,
-ลบได้เฉพาะวิชาที่ยังไม่เผยแพร่และไม่เคยมีผู้เรียน, เปิดวิชาที่ปิดแล้วคืนได้เฉพาะผู้ดูแลระบบ
+ลบ / เปลี่ยนรหัส-ภาค-ปีได้เฉพาะวิชาที่ยังไม่ถูกใช้ (ไม่เผยแพร่ ไม่เคยมีผู้เรียน), เปิดวิชาที่ปิดแล้วคืนได้เฉพาะผู้ดูแลระบบ
 """
 
 from django.conf import settings
 from django.db import models
 
+from academics.course_ids import (
+    COURSE_ID_REGEX,
+    LATEST_TERM_FIRST,
+    MAX_COURSE_ID_LENGTH,
+    split_course_id,
+)
 from academics.join_codes import JOIN_CODE_LENGTH, JOIN_CODE_PATTERN
 from common.models import TimeStampedModel
-
-# ช่วงปีการศึกษา (พ.ศ.) ที่ยอมรับ — กว้างพอใช้งานจริง แต่กันค่าผิดอย่าง 2026 (ค.ศ.) หรือ 269
-MIN_ACADEMIC_YEAR = 2500
-MAX_ACADEMIC_YEAR = 2700
 
 
 class Course(TimeStampedModel):
@@ -32,10 +35,9 @@ class Course(TimeStampedModel):
         SECOND = 2, "ภาคเรียนที่ 2"
         SUMMER = 3, "ภาคฤดูร้อน"
 
-    # ปีการศึกษาที่เปิดสอน (พ.ศ.) เช่น 2569
-    academic_year = models.PositiveSmallIntegerField("academic_year")
-    # ภาคเรียน 1 / 2 / 3
-    semester = models.PositiveSmallIntegerField("semester", choices=Semester.choices)
+    # PK = "รหัสวิชา-ภาค-ปี" เช่น "204111-1-2569" (ประกอบด้วย build_course_id() — course_ids.py)
+    # อ่านทีละส่วนใช้ course.code / course.semester / course.academic_year ด้านล่าง
+    course_id = models.CharField("course_id", primary_key=True, max_length=MAX_COURSE_ID_LENGTH)
     # ผู้สอนที่รับผิดชอบ (1 วิชา 1 คน) — PROTECT: ลบบัญชีผู้สอนที่มีวิชาไม่ได้ (ระบบใช้การระงับแทน)
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -43,8 +45,6 @@ class Course(TimeStampedModel):
         on_delete=models.PROTECT,
         related_name="taught_courses",
     )
-    # รหัสวิชา เช่น "204111"
-    code = models.CharField("code", max_length=20)
     # ชื่อรายวิชา
     name = models.CharField("name", max_length=200)
     # คำอธิบายรายวิชา (Markdown) — ไม่บังคับ
@@ -76,22 +76,12 @@ class Course(TimeStampedModel):
         verbose_name = "Course (academics_course)"
         verbose_name_plural = "Course (academics_course)"
         # ภาคล่าสุดขึ้นก่อน แล้วเรียงตามรหัสวิชา (ตรงกับหน้า "รายวิชาของฉัน")
-        ordering = ("-academic_year", "-semester", "code")
+        ordering = LATEST_TERM_FIRST
         constraints = [
-            # รหัสวิชาไม่ซ้ำภายในภาคการศึกษาเดียวกัน (index นี้ใช้ค้นตามภาคได้เร็วด้วย — §11)
-            models.UniqueConstraint(
-                fields=["academic_year", "semester", "code"],
-                name="academics_course_code_per_term_unique",
-            ),
+            # รูปแบบถูกเสมอ → split_course_id() แยกได้ 3 ส่วนทุกแถว ไม่ว่าข้อมูลเข้ามาทางไหน
             models.CheckConstraint(
-                condition=models.Q(semester__in=[1, 2, 3]),
-                name="academics_course_semester_valid",
-            ),
-            models.CheckConstraint(
-                condition=models.Q(
-                    academic_year__gte=MIN_ACADEMIC_YEAR, academic_year__lte=MAX_ACADEMIC_YEAR
-                ),
-                name="academics_course_academic_year_range",
+                condition=models.Q(course_id__regex=f"^{COURSE_ID_REGEX}$"),
+                name="academics_course_course_id_format",
             ),
             # เปิดใช้รหัสเข้าร่วมได้ต่อเมื่อมีรหัสแล้ว
             models.CheckConstraint(
@@ -109,3 +99,29 @@ class Course(TimeStampedModel):
     def __str__(self) -> str:
         # เช่น "204111 Python พื้นฐาน (2569/1)" — ใช้ใน /admin/ และ AuditLog.object_repr
         return f"{self.code} {self.name} ({self.academic_year}/{self.semester})"
+
+    def save(self, *args, **kwargs) -> None:
+        """
+        วิชาใหม่สั่ง INSERT เสมอ (force_insert) → course_id ซ้ำได้ IntegrityError ; ถ้าไม่สั่ง Django จะเห็นว่า
+        PK นี้มีแถวอยู่แล้วและ **เขียนทับวิชาเดิม** โดยไม่แจ้งอะไรเลย (แบบเดียวกับ User.save())
+        """
+        if self._state.adding and not kwargs.get("force_update"):
+            kwargs["force_insert"] = True
+        super().save(*args, **kwargs)
+
+    # --- ส่วนของ course_id (คำนวณ ไม่ใช่ช่องในฐานข้อมูล — ใช้ใน filter() / order_by() ไม่ได้) ---
+
+    @property
+    def code(self) -> str:
+        """รหัสวิชา เช่น "204111" """
+        return split_course_id(self.course_id)[0]
+
+    @property
+    def semester(self) -> int:
+        """ภาคเรียน 1 / 2 / 3"""
+        return split_course_id(self.course_id)[1]
+
+    @property
+    def academic_year(self) -> int:
+        """ปีการศึกษา (พ.ศ.) เช่น 2569"""
+        return split_course_id(self.course_id)[2]

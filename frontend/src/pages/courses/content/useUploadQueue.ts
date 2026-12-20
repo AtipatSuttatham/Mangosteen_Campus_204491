@@ -101,7 +101,7 @@ function stopsQueue(caught: unknown, replacing: boolean): boolean {
  * @param getContents เนื้อหาล่าสุดของหน่วยนี้ (ตามลำดับในหน่วย) — ใช้ตรวจไฟล์ชื่อซ้ำ (ชซ1)
  */
 export function useUploadQueue(
-  courseId: number,
+  courseId: string,
   moduleId: number,
   onChanged: () => void,
   getContents: () => readonly Content[],

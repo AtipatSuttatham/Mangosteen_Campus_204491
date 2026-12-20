@@ -62,7 +62,7 @@ function setRole(role: 'teacher' | 'admin') {
 }
 
 // ค่าเริ่มต้นเปิดแท็บตั้งค่าตรง ๆ (test ส่วนใหญ่ในไฟล์นี้เป็นของแท็บตั้งค่า)
-function renderPage(path = '/courses/5/quizzes/3/settings') {
+function renderPage(path = '/courses/204111-1-2569/quizzes/3/settings') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
@@ -111,7 +111,7 @@ beforeEach(() => {
 
 describe('หัวหน้าแบบทดสอบ', () => {
   it('ชื่อ + สถานะร่าง + สรุป ; แท็บย่อย คำถาม (จำนวน) / ตั้งค่า / ผลการทำ (คนที่ส่งแล้ว) และเปิดแท็บคำถามเป็นหน้าเริ่มต้น ; ปุ่มกลับชื่อวิชา', async () => {
-    const { router } = renderPage('/courses/5/quizzes/3')
+    const { router } = renderPage('/courses/204111-1-2569/quizzes/3')
 
     expect(await screen.findByRole('heading', { name: 'แบบทดสอบท้ายบทที่ 2', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('ร่าง (ผู้เรียนยังไม่เห็น)')).toBeInTheDocument()
@@ -125,8 +125,11 @@ describe('หัวหน้าแบบทดสอบ', () => {
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['คำถาม6', 'ตั้งค่า', 'ผลการทำ38'])
-    expect(router.state.location.pathname).toBe('/courses/5/quizzes/3/questions')
-    expect(screen.getByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute('href', '/courses/5/quizzes')
+    expect(router.state.location.pathname).toBe('/courses/204111-1-2569/quizzes/3/questions')
+    expect(screen.getByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute(
+      'href',
+      '/courses/204111-1-2569/quizzes',
+    )
   })
 
   it('เผยแพร่ไม่สำเร็จ (ยังไม่มีคำถาม) → แถบแดงบอกเหตุผล', async () => {
@@ -135,7 +138,7 @@ describe('หัวหน้าแบบทดสอบ', () => {
 
     await user.click(await screen.findByRole('button', { name: 'เผยแพร่' }))
 
-    expect(api.runQuizAction).toHaveBeenCalledWith(5, 3, 'publish')
+    expect(api.runQuizAction).toHaveBeenCalledWith('204111-1-2569', 3, 'publish')
     expect(await screen.findByRole('alert')).toHaveTextContent('เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่')
   })
 
@@ -214,7 +217,7 @@ describe('แท็บตั้งค่า', () => {
     await user.click(screen.getByRole('switch', { name: 'สุ่มลำดับข้อ' }))
     await user.click(screen.getByRole('button', { name: 'บันทึกการตั้งค่า' }))
 
-    expect(api.updateQuiz).toHaveBeenCalledWith(5, 3, {
+    expect(api.updateQuiz).toHaveBeenCalledWith('204111-1-2569', 3, {
       time_limit_minutes: null,
       max_attempts: null,
       shuffle_questions: true,
@@ -255,7 +258,9 @@ describe('แท็บตั้งค่า', () => {
     await user.selectOptions(within(from).getByLabelText('นาที'), '00')
     await user.click(screen.getByRole('button', { name: 'บันทึกการตั้งค่า' }))
 
-    expect(api.updateQuiz).toHaveBeenCalledWith(5, 3, { available_from: '2026-11-23T02:00:00.000Z' })
+    expect(api.updateQuiz).toHaveBeenCalledWith('204111-1-2569', 3, {
+      available_from: '2026-11-23T02:00:00.000Z',
+    })
   })
 
   it('backend ตอบเวลาปิดก่อนเวลาเปิด → ข้อความใต้ "ปิดรับคำตอบ"', async () => {
@@ -297,6 +302,6 @@ describe('แท็บตั้งค่า', () => {
 
     const dialog = await screen.findByRole('alertdialog', { name: 'ออกโดยไม่บันทึก?' })
     await user.click(within(dialog).getByRole('button', { name: 'อยู่ต่อ' }))
-    expect(router.state.location.pathname).toBe('/courses/5/quizzes/3/settings')
+    expect(router.state.location.pathname).toBe('/courses/204111-1-2569/quizzes/3/settings')
   })
 })

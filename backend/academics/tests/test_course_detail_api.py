@@ -42,7 +42,7 @@ def test_other_teacher_gets_404(other_teacher: User, course: Course) -> None:
 
 
 def test_unknown_course_gets_404(teacher_client: APIClient) -> None:
-    assert teacher_client.get("/api/v1/courses/999999/").status_code == 404
+    assert teacher_client.get("/api/v1/courses/999999-1-2569/").status_code == 404
 
 
 def test_enrolled_student_sees_course_header(

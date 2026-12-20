@@ -86,7 +86,7 @@ export type AddStudentsResult = {
 }
 
 /** รายชื่อในแท็บผู้เรียน */
-export function fetchRoster(courseId: number, filters: RosterFilters): Promise<Roster> {
+export function fetchRoster(courseId: string, filters: RosterFilters): Promise<Roster> {
   const params = new URLSearchParams({ status: filters.status })
   const search = filters.search.trim()
   if (search) params.set('search', search)
@@ -95,13 +95,13 @@ export function fetchRoster(courseId: number, filters: RosterFilters): Promise<R
 }
 
 /** ค้นหาผู้เรียนเพื่อเพิ่ม (คำค้นอย่างน้อย 2 ตัวอักษร ; ได้ไม่เกิน 10 คน) */
-export function searchCandidates(courseId: number, search: string): Promise<Candidate[]> {
+export function searchCandidates(courseId: string, search: string): Promise<Candidate[]> {
   const params = new URLSearchParams({ search })
   return apiFetch<Candidate[]>(`/courses/${courseId}/enrollments/candidates/?${params}`)
 }
 
 /** ตรวจรายการก่อนเพิ่ม — อ่านอย่างเดียว ยังไม่เพิ่มใคร */
-export function previewStudents(courseId: number, identifiers: string[]): Promise<EnrollmentPreview> {
+export function previewStudents(courseId: string, identifiers: string[]): Promise<EnrollmentPreview> {
   return apiFetch<EnrollmentPreview>(`/courses/${courseId}/enrollments/preview/`, {
     method: 'POST',
     body: { identifiers },
@@ -109,7 +109,7 @@ export function previewStudents(courseId: number, identifiers: string[]): Promis
 }
 
 /** เพิ่มผู้เรียน 1–500 คนด้วยรหัสนักศึกษาหรืออีเมล */
-export function addStudents(courseId: number, identifiers: string[]): Promise<AddStudentsResult> {
+export function addStudents(courseId: string, identifiers: string[]): Promise<AddStudentsResult> {
   return apiFetch<AddStudentsResult>(`/courses/${courseId}/enrollments/`, {
     method: 'POST',
     body: { identifiers },
@@ -117,7 +117,7 @@ export function addStudents(courseId: number, identifiers: string[]): Promise<Ad
 }
 
 /** ถอนผู้เรียนออกจากวิชา (ไม่ลบระเบียน — คะแนนเดิมอยู่ครบ) */
-export function dropStudent(courseId: number, enrollmentId: number): Promise<Enrollment> {
+export function dropStudent(courseId: string, enrollmentId: number): Promise<Enrollment> {
   return apiFetch<Enrollment>(`/courses/${courseId}/enrollments/${enrollmentId}/drop/`, {
     method: 'POST',
   })

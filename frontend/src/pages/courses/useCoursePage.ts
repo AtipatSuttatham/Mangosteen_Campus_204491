@@ -22,7 +22,7 @@ export function useCoursePage(): CoursePageContext {
 }
 
 /** โหลดข้อมูลของวิชานี้ใหม่ทั้งหมด: หัวรายวิชา, รายชื่อ, ผลค้นหาผู้เรียน, หน้ารายวิชาของฉัน / จัดการรายวิชา */
-export function useRefreshCourse(courseId: number) {
+export function useRefreshCourse(courseId: string) {
   const queryClient = useQueryClient()
   return useCallback(() => refreshCourse(queryClient, courseId), [queryClient, courseId])
 }

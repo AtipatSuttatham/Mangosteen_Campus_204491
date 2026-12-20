@@ -7,6 +7,7 @@
 from django.contrib import admin
 from django.http import HttpRequest
 
+from academics.admin_filters import CourseSemesterFilter, CourseYearFilter
 from academics.models import Course
 
 
@@ -14,31 +15,27 @@ from academics.models import Course
 class CourseAdmin(admin.ModelAdmin):
     """รายการรายวิชา ภาคล่าสุดก่อน กรองตามภาค/สถานะ ค้นหาจากรหัส ชื่อ หรืออีเมลผู้สอน"""
 
-    # คอลัมน์ในตารางรายการ — id ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
+    # คอลัมน์ในตารางรายการ — PK ขึ้นก่อน (ทุกตารางในหน้า /admin/ — ใช้ดูว่าช่อง *_id ของตารางอื่นชี้มาที่แถวไหน)
+    # รหัสวิชา / ภาค / ปีอยู่ใน course_id แล้ว จึงไม่มีคอลัมน์แยก (docs/decisions/primary-key.md)
     list_display = (
-        "id",
-        "code",
+        "course_id",
         "name",
-        "academic_year",
-        "semester",
         "teacher",
         "is_published",
         "is_closed",
         "join_code_enabled",
     )
-    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้ — id และรหัสวิชา (คอลัมน์ที่กดได้เดิม)
-    list_display_links = ("id", "code")
+    # คอลัมน์ที่กดเปิดหน้ารายละเอียดได้
+    list_display_links = ("course_id", "name")
     # ตัวกรองด้านขวา
-    list_filter = ("academic_year", "semester", "is_published", "is_closed")
+    list_filter = (CourseYearFilter, CourseSemesterFilter, "is_published", "is_closed")
     # ช่องค้นหา
-    search_fields = ("code", "name", "teacher__email", "join_code")
+    search_fields = ("course_id", "name", "teacher__email", "join_code")
     # โหลดผู้สอนมาพร้อมกัน (ลดจำนวนคำสั่ง SQL)
     list_select_related = ("teacher",)
     # หน้ารายละเอียด: แสดงทุกช่องแบบอ่านอย่างเดียว
     fields = (
-        "academic_year",
-        "semester",
-        "code",
+        "course_id",
         "name",
         "description",
         "teacher",

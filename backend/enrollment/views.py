@@ -64,7 +64,7 @@ class CourseRosterView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request, pk: int) -> Response:
+    def get(self, request: Request, pk: str) -> Response:
         course = get_managed_course(request.user, pk)
         filters = RosterFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
@@ -87,7 +87,7 @@ class CourseRosterView(APIView):
         response.data["counts"] = counts
         return response
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         """
         POST /api/v1/courses/{id}/enrollments/  {"identifiers": ["670510118", "a@example.com", ...]}
         เพิ่มผู้เรียน 1–500 คน (ใช้ทั้งปุ่ม "เพิ่ม" ทีละคน และ "วางรายการรหัส")
@@ -131,7 +131,7 @@ class EnrollmentPreviewView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         course = get_managed_course(request.user, pk)
         ensure_not_closed(course)
         serializer = AddStudentsSerializer(data=request.data)
@@ -160,7 +160,7 @@ class CandidateSearchView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request, pk: int) -> Response:
+    def get(self, request: Request, pk: str) -> Response:
         course = get_managed_course(request.user, pk)
         filters = CandidateFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
@@ -188,7 +188,7 @@ class DropEnrollmentView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def post(self, request: Request, pk: int, enrollment_id: int) -> Response:
+    def post(self, request: Request, pk: str, enrollment_id: int) -> Response:
         with transaction.atomic():
             course = get_managed_course(request.user, pk, lock=True)
             ensure_not_closed(course)

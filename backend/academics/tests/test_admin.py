@@ -34,9 +34,7 @@ def course() -> Course:
         password="x-strong-pass-1",
         role=User.Role.TEACHER,
     )
-    return Course.objects.create(
-        academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher
-    )
+    return Course.objects.create(course_id="204111-1-2569", name="Python พื้นฐาน", teacher=teacher)
 
 
 def test_list_search_and_detail_pages_load(admin_client: Client, course: Course) -> None:
@@ -44,6 +42,11 @@ def test_list_search_and_detail_pages_load(admin_client: Client, course: Course)
     assert admin_client.get("/admin/academics/course/").status_code == 200
     assert admin_client.get("/admin/academics/course/?q=204111").status_code == 200
     assert admin_client.get("/admin/academics/course/?is_closed__exact=0").status_code == 200
+    # ปี / ภาคเป็นส่วนหนึ่งของ course_id → ใช้ตัวกรองที่เขียนเอง (academics/admin_filters.py)
+    matched = admin_client.get("/admin/academics/course/?academic_year=2569&semester=1")
+    assert course.course_id in matched.content.decode()
+    other_term = admin_client.get("/admin/academics/course/?academic_year=2569&semester=2")
+    assert course.course_id not in other_term.content.decode()
 
     response = admin_client.get(f"/admin/academics/course/{course.pk}/change/")
     assert response.status_code == 200

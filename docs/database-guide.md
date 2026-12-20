@@ -7,7 +7,6 @@
 > - [`database-erd.md`](./database-erd.md) — ERD (Mermaid)
 > - [`database-fields.md`](./database-fields.md) — คำอธิบายสั้นราย field
 >
-> ⚠️ PK ของ `Course` (`course_id`) ในไฟล์นี้เป็นแบบใหม่ที่**ยังไม่ลงโค้ด** (ของ `User` ลงแล้ว) — ดู [`database.md`](./database.md) §11 v2.17
 >
 > สำหรับ session/คนที่เพิ่งเข้ามา: **อ่าน `CLAUDE.md` ก่อน** (บริบทโปรเจกต์ + tech stack) แล้วค่อยอ่านไฟล์นี้
 

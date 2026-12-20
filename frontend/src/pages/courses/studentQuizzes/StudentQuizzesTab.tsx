@@ -31,7 +31,7 @@ const GROUP_TITLE = {
   finished: 'studentQuizzes.groupFinished',
 } as const satisfies Record<QuizGroup, string>
 
-export function StudentQuizzesTab({ courseId }: { courseId: number }) {
+export function StudentQuizzesTab({ courseId }: { courseId: string }) {
   const { t } = useTranslation()
   const { data, error, isPending, refetch } = useQuery({
     queryKey: studentQuizzesKey(courseId),

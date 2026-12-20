@@ -41,9 +41,7 @@ def enrollment() -> Enrollment:
         role=User.Role.STUDENT,
         student_or_staff_id="670510118",
     )
-    course = Course.objects.create(
-        academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher
-    )
+    course = Course.objects.create(course_id="204111-1-2569", name="Python พื้นฐาน", teacher=teacher)
     return Enrollment.objects.create(course=course, student=student)
 
 
@@ -69,3 +67,9 @@ def test_cannot_add_edit_or_delete(admin_client: Client, enrollment: Enrollment)
 
     enrollment.refresh_from_db()
     assert enrollment.status == Enrollment.Status.ACTIVE
+
+
+def test_filter_by_course_term(admin_client: Client) -> None:
+    """กรองตามปี / ภาคของรายวิชาได้ (ส่วนหนึ่งของ course_id — academics/admin_filters.py)"""
+    url = "/admin/enrollment/enrollment/?academic_year=2569&semester=1"
+    assert admin_client.get(url).status_code == 200

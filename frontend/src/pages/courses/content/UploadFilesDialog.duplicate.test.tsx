@@ -69,7 +69,7 @@ beforeEach(() => {
 })
 
 async function openUpload() {
-  const view = renderCoursePage('/courses/5', null, <ContentTab />)
+  const view = renderCoursePage('/courses/204111-1-2569', null, <ContentTab />)
   await view.user.click(await screen.findByRole('button', { name: /โครงสร้างควบคุมทิศทาง/, expanded: false }))
   await view.user.click(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในบทที่ 2' }))
   const dialog = await screen.findByRole('dialog', { name: 'อัปโหลดไฟล์' })
@@ -104,7 +104,7 @@ describe('พบไฟล์ชื่อซ้ำ', () => {
 
     // ไฟล์อื่นส่งไปแล้ว ไฟล์ซ้ำยังไม่ถูกส่ง
     await waitFor(() => expect(api.uploadContentFile).toHaveBeenCalledTimes(1))
-    expect(api.uploadContentFile).toHaveBeenCalledWith(5, 3, other, expect.anything())
+    expect(api.uploadContentFile).toHaveBeenCalledWith('204111-1-2569', 3, other, expect.anything())
     expect(await within(dialog).findByText('อัปโหลดแล้ว 1 จาก 2 ไฟล์ รอเลือก 1 ไฟล์')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'รอเลือก 1 ไฟล์' })).toBeDisabled()
     expect(within(dialog).queryByText(/^อัปโหลดแล้ว 1 ไฟล์$/)).not.toBeInTheDocument()
@@ -138,7 +138,7 @@ describe('4 ทางเลือก', () => {
     )
     expect(within(dialog).getByText('ไฟล์ที่เลือก 1 ไฟล์')).toHaveFocus()
     expect(await within(dialog).findByText('อัปโหลดแล้ว 1 ไฟล์')).toBeInTheDocument()
-    expect(api.uploadContentFile).toHaveBeenCalledWith(5, 3, file, expect.anything())
+    expect(api.uploadContentFile).toHaveBeenCalledWith('204111-1-2569', 3, file, expect.anything())
     expect(api.replaceContentFile).not.toHaveBeenCalled()
   })
 
@@ -150,7 +150,7 @@ describe('4 ทางเลือก', () => {
     expect(await within(dialog).findByText('อัปโหลดแล้ว 1 ไฟล์ (แทนที่ไฟล์เดิม 1 ไฟล์)')).toBeInTheDocument()
     expect(within(dialog).getByText('หัวข้อ ลำดับ และการเผยแพร่ของรายการเดิมคงเดิม')).toBeInTheDocument()
     expect(within(rowAt(dialog, 'บทที่3-ลูป.pdf')).getByText('แทนที่ไฟล์เดิมแล้ว')).toBeInTheDocument()
-    expect(api.replaceContentFile).toHaveBeenCalledWith(5, 30, file, expect.anything())
+    expect(api.replaceContentFile).toHaveBeenCalledWith('204111-1-2569', 30, file, expect.anything())
     expect(api.uploadContentFile).not.toHaveBeenCalled()
   })
 

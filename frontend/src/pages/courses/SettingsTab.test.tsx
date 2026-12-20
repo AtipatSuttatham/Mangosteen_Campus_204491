@@ -31,7 +31,7 @@ beforeEach(() => {
 describe('แท็บตั้งค่า', () => {
   it('แก้ข้อมูล → ส่งเฉพาะช่องที่เปลี่ยน ; ป้าย "บันทึกแล้ว" ขึ้นข้างปุ่ม และหายเมื่อแก้อีก', async () => {
     updateCourse.mockResolvedValue(makeCourse({ name: 'Python ขั้นสูง' }))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
     const name = await screen.findByLabelText('ชื่อรายวิชา')
 
     await user.clear(name)
@@ -42,7 +42,7 @@ describe('แท็บตั้งค่า', () => {
     // ขั้น 3.6 รอบ 3 แบบ ท1: ป้ายอยู่ในแถวเดียวกับปุ่มบันทึก (ไม่ใช่แถบด้านบนหน้า)
     const saved = await screen.findByText('บันทึกข้อมูลรายวิชาแล้ว')
     expect(save.parentElement).toContainElement(saved)
-    expect(updateCourse).toHaveBeenCalledWith(5, { name: 'Python ขั้นสูง' })
+    expect(updateCourse).toHaveBeenCalledWith('204111-1-2569', { name: 'Python ขั้นสูง' })
     expect(await screen.findByRole('heading', { name: 'Python ขั้นสูง' })).toBeInTheDocument()
 
     await user.type(name, 'x')
@@ -50,7 +50,7 @@ describe('แท็บตั้งค่า', () => {
   })
 
   it('ต่างแค่ช่องว่างท้ายชื่อ → ไม่เรียก API และปุ่มกลับเป็นกดไม่ได้', async () => {
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
     const name = await screen.findByLabelText('ชื่อรายวิชา')
 
     await user.type(name, '  ')
@@ -62,14 +62,67 @@ describe('แท็บตั้งค่า', () => {
   })
 
   it('ยังไม่แก้อะไร → ปุ่มบันทึกกดไม่ได้', async () => {
-    renderPage('/courses/5/settings')
+    renderPage('/courses/204111-1-2569/settings')
 
     expect(await screen.findByRole('button', { name: 'บันทึก' })).toBeDisabled()
   })
 
+  it('เผยแพร่แล้ว / เคยมีผู้เรียน → แก้รหัส ปี ภาคไม่ได้ พร้อมบอกเหตุผล แต่ชื่อยังแก้ได้ (PK.3)', async () => {
+    renderPage('/courses/204111-1-2569/settings')
+
+    expect(await screen.findByLabelText('รหัสวิชา')).toBeDisabled()
+    expect(screen.getByLabelText('ปีการศึกษา')).toBeDisabled()
+    expect(screen.getByLabelText('ภาคเรียน')).toBeDisabled()
+    expect(screen.getByLabelText('รหัสวิชา')).toHaveAccessibleDescription(/แก้ไม่ได้แล้ว เพราะเผยแพร่แล้ว/)
+    expect(screen.getByLabelText('ชื่อรายวิชา')).toBeEnabled()
+  })
+
+  it('แก้รหัสวิชา → id เปลี่ยน พาไปที่อยู่ใหม่ ป้าย "บันทึกแล้ว" ยังขึ้น ไม่ขึ้น "ไม่พบรายวิชา" (PK.3)', async () => {
+    const draft = { is_published: false, student_count: 0, can_delete: true }
+    const renamed = makeCourse({ ...draft, id: '204112-1-2569', code: '204112' })
+    fetchCourse.mockImplementation((id) =>
+      id === renamed.id || !updateCourse.mock.calls.length
+        ? Promise.resolve(id === renamed.id ? renamed : makeCourse(draft))
+        : Promise.reject(new ApiError(404, 'not_found')),
+    )
+    updateCourse.mockResolvedValue(renamed)
+    const { user, router } = renderPage('/courses/204111-1-2569/settings')
+    const code = await screen.findByLabelText('รหัสวิชา')
+
+    await user.clear(code)
+    await user.type(code, '204112')
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+
+    expect(await screen.findByText('บันทึกข้อมูลรายวิชาแล้ว')).toBeInTheDocument()
+    expect(updateCourse).toHaveBeenCalledWith('204111-1-2569', { code: '204112' })
+    expect(router.state.location.pathname).toBe('/courses/204112-1-2569/settings')
+    expect(screen.getByLabelText('รหัสวิชา')).toHaveValue('204112')
+    expect(screen.queryByText('ไม่พบรายวิชานี้')).not.toBeInTheDocument()
+  })
+
+  it('วิชาเพิ่งถูกใช้ระหว่างแก้ → คืนรหัสเดิม บอกเหตุผล ล็อกช่อง และชื่อที่พิมพ์ไว้ไม่หาย (PK.3)', async () => {
+    fetchCourse.mockResolvedValueOnce(makeCourse({ is_published: false, can_delete: true }))
+    updateCourse.mockRejectedValue(
+      new ApiError(400, 'validation_error', { code: ['course_identity_locked'] }),
+    )
+    const { user } = renderPage('/courses/204111-1-2569/settings')
+    const code = await screen.findByLabelText('รหัสวิชา')
+
+    await user.clear(code)
+    await user.type(code, '204112')
+    await user.type(screen.getByLabelText('ชื่อรายวิชา'), ' ขั้นสูง')
+    await user.click(screen.getByRole('button', { name: 'บันทึก' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('รหัสวิชา ปี และภาคเรียนแก้ไม่ได้แล้ว')
+    await waitFor(() => expect(code).toBeDisabled())
+    expect(code).toHaveValue('204111')
+    expect(screen.getByLabelText('ชื่อรายวิชา')).toHaveValue('Python พื้นฐาน ขั้นสูง')
+  })
+
   it('รหัสวิชาซ้ำ → ข้อความใต้ช่อง', async () => {
+    fetchCourse.mockResolvedValue(makeCourse({ is_published: false, can_delete: true }))
     updateCourse.mockRejectedValue(new ApiError(400, 'validation_error', { code: ['course_code_duplicate'] }))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
     const code = await screen.findByLabelText('รหัสวิชา')
 
     await user.clear(code)
@@ -82,11 +135,11 @@ describe('แท็บตั้งค่า', () => {
   it('เผยแพร่ทำทันที ไม่ถามยืนยัน', async () => {
     fetchCourse.mockResolvedValue(makeCourse({ is_published: false }))
     runCourseAction.mockResolvedValue(makeCourse())
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'เผยแพร่รายวิชา' }))
 
-    expect(runCourseAction).toHaveBeenCalledWith(5, 'publish')
+    expect(runCourseAction).toHaveBeenCalledWith('204111-1-2569', 'publish')
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     // ผลขึ้นในส่วน "การเผยแพร่" ที่เพิ่งกด
     const section = screen.getByRole('heading', { name: 'การเผยแพร่' }).closest('section') as HTMLElement
@@ -96,7 +149,7 @@ describe('แท็บตั้งค่า', () => {
   it('ทำรายการไม่สำเร็จ → ข้อความแดงในส่วนที่กด (ขั้น 3.6 รอบ 3)', async () => {
     fetchCourse.mockResolvedValue(makeCourse({ is_published: false }))
     runCourseAction.mockRejectedValue(new ApiError(409, 'course_closed'))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'เผยแพร่รายวิชา' }))
 
@@ -106,38 +159,38 @@ describe('แท็บตั้งค่า', () => {
 
   it('ยกเลิกเผยแพร่ต้องยืนยัน (ง1)', async () => {
     runCourseAction.mockResolvedValue(makeCourse({ is_published: false }))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'ยกเลิกการเผยแพร่' }))
     expect(runCourseAction).not.toHaveBeenCalled()
     const dialog = screen.getByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'ยกเลิกการเผยแพร่' }))
 
-    expect(runCourseAction).toHaveBeenCalledWith(5, 'unpublish')
+    expect(runCourseAction).toHaveBeenCalledWith('204111-1-2569', 'unpublish')
     expect(await screen.findByText('ยกเลิกการเผยแพร่แล้ว')).toBeInTheDocument()
   })
 
   it('สร้างรหัสใหม่ต้องยืนยัน (ค1) และบอกรหัสเดิม', async () => {
     runCourseAction.mockResolvedValue(makeCourse({ join_code: 'ABCD2345' }))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'สร้างรหัสใหม่' }))
     const dialog = screen.getByRole('alertdialog')
     expect(dialog).toHaveTextContent('รหัสเดิม K7Q2XM9A จะใช้ไม่ได้ทันที')
     await user.click(within(dialog).getByRole('button', { name: 'สร้างรหัสใหม่' }))
 
-    expect(runCourseAction).toHaveBeenCalledWith(5, 'join-code/regenerate')
+    expect(runCourseAction).toHaveBeenCalledWith('204111-1-2569', 'join-code/regenerate')
     expect(await screen.findByText('สร้างรหัสเข้าร่วมใหม่แล้ว')).toBeInTheDocument()
     expect(screen.getAllByText('ABCD2345').length).toBeGreaterThan(0)
   })
 
   it('สวิตช์รหัสเข้าร่วมทำทันที', async () => {
     runCourseAction.mockResolvedValue(makeCourse({ join_code_enabled: false }))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('switch', { name: 'เปิดให้ผู้เรียนเข้าร่วมด้วยรหัส' }))
 
-    expect(runCourseAction).toHaveBeenCalledWith(5, 'join-code/disable')
+    expect(runCourseAction).toHaveBeenCalledWith('204111-1-2569', 'join-code/disable')
     expect(await screen.findByText('เปิดแล้วระบบสร้างรหัส 8 ตัวให้ทันที')).toBeInTheDocument()
   })
 
@@ -152,7 +205,7 @@ describe('แท็บตั้งค่า', () => {
     )
     // ส่วนปิดรายวิชาหายไปหลังปิด → เลื่อนหน้าขึ้นไปให้เห็นแถบและกล่อง "ปิดรายวิชาแล้ว"
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'ปิดรายวิชา' }))
     const dialog = screen.getByRole('alertdialog', { name: 'ปิดรายวิชา Python พื้นฐาน?' })
@@ -172,20 +225,20 @@ describe('แท็บตั้งค่า', () => {
   it('ลบได้ → ยืนยันแล้วกลับหน้ารายวิชาของฉันพร้อมข้อความ', async () => {
     fetchCourse.mockResolvedValue(makeCourse({ is_published: false, can_delete: true }))
     deleteCourse.mockResolvedValue(undefined)
-    const { user, router } = renderPage('/courses/5/settings')
+    const { user, router } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'ลบรายวิชา' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ลบรายวิชา' }))
 
     expect(await screen.findByText('หน้ารายวิชาของฉัน')).toBeInTheDocument()
-    expect(deleteCourse).toHaveBeenCalledWith(5)
+    expect(deleteCourse).toHaveBeenCalledWith('204111-1-2569')
     expect(router.state.location.state).toEqual({ notice: 'ลบรายวิชา 204111 Python พื้นฐาน แล้ว' })
   })
 
   it('ลบไม่ได้แล้ว (มีผู้เรียนเข้าร่วมพอดี) → ข้อความในหน้าต่าง และโหลดข้อมูลใหม่', async () => {
     fetchCourse.mockResolvedValue(makeCourse({ is_published: false, can_delete: true }))
     deleteCourse.mockRejectedValue(new ApiError(409, 'course_not_deletable'))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'ลบรายวิชา' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ลบรายวิชา' }))
@@ -200,7 +253,7 @@ describe('แท็บตั้งค่า', () => {
     fetchCourse.mockResolvedValue(makeCourse({ is_published: false }))
     let finish: (course: coursesApi.Course) => void = () => {}
     runCourseAction.mockReturnValue(new Promise((resolve) => (finish = resolve)))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'เผยแพร่รายวิชา' }))
 
@@ -215,7 +268,7 @@ describe('แท็บตั้งค่า', () => {
   it('ผลมีได้ทีละป้าย: กดปุ่มส่วนอื่น → ป้ายของส่วนเดิมหาย', async () => {
     fetchCourse.mockResolvedValue(makeCourse({ is_published: false }))
     runCourseAction.mockResolvedValue(makeCourse())
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'เผยแพร่รายวิชา' }))
     expect(await screen.findByText('เผยแพร่รายวิชาแล้ว')).toBeInTheDocument()
@@ -231,7 +284,7 @@ describe('แท็บตั้งค่า', () => {
       .mockResolvedValueOnce(makeCourse({ is_published: false, can_delete: true }))
       .mockResolvedValue(makeCourse({ is_published: true, can_delete: false }))
     deleteCourse.mockRejectedValue(new ApiError(409, 'course_not_deletable'))
-    const { user } = renderPage('/courses/5/settings')
+    const { user } = renderPage('/courses/204111-1-2569/settings')
 
     await user.click(await screen.findByRole('button', { name: 'ลบรายวิชา' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ลบรายวิชา' }))
@@ -245,7 +298,7 @@ describe('แท็บตั้งค่า', () => {
 
   it('วิชายังไม่เผยแพร่และลบไม่ได้ → ไม่มีปุ่มลบและปุ่มปิด', async () => {
     fetchCourse.mockResolvedValue(makeCourse({ is_published: false, can_delete: false }))
-    renderPage('/courses/5/settings')
+    renderPage('/courses/204111-1-2569/settings')
 
     await screen.findByRole('button', { name: 'เผยแพร่รายวิชา' })
     expect(screen.queryByRole('button', { name: 'ลบรายวิชา' })).not.toBeInTheDocument()

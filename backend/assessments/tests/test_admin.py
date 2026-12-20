@@ -51,9 +51,7 @@ def rows() -> dict[str, object]:
         password="x-strong-pass-1",
         role=User.Role.STUDENT,
     )
-    course = Course.objects.create(
-        academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher
-    )
+    course = Course.objects.create(course_id="204111-1-2569", name="Python พื้นฐาน", teacher=teacher)
     quiz = Quiz.objects.create(course=course, title="แบบทดสอบท้ายบทที่ 3")
     question = Question.objects.create(quiz=quiz, question_type="mcq", text="โค้ดนี้พิมพ์อะไร")
     attempt = QuizAttempt.objects.create(

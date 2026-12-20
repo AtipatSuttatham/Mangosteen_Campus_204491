@@ -21,6 +21,17 @@ export type CourseFormValues = {
 /** ช่องที่ backend อาจตอบ error รายช่องกลับมา */
 const COURSE_FORM_FIELDS = ['academic_year', 'semester', 'code', 'name', 'description'] as const
 
+/** 3 ช่องที่ประกอบกันเป็น id ของวิชา — แก้ได้เฉพาะวิชาที่ยังไม่ถูกใช้ (ขั้น PK.3) */
+export const COURSE_IDENTITY_FIELDS = ['academic_year', 'semester', 'code'] as const
+
+/** backend ไม่ให้แก้ 3 ช่องนั้น เพราะวิชาเพิ่งถูกใช้ระหว่างที่เปิดฟอร์มค้างไว้ (เช่น มีผู้เรียนเข้ามา) */
+export function isIdentityLockedError(caught: unknown): boolean {
+  return (
+    caught instanceof ApiError &&
+    COURSE_IDENTITY_FIELDS.some((field) => caught.fields[field]?.includes('course_identity_locked'))
+  )
+}
+
 /** ฟอร์มเปล่าของ "สร้างรายวิชา": ปี / ภาคเริ่มที่ภาคเรียนปัจจุบัน (แก้ได้) */
 export function emptyCourseForm(now: Date = new Date()): CourseFormValues {
   const term = currentTerm(now)

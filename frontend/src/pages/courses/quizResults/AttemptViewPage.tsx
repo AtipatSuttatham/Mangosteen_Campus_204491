@@ -41,15 +41,16 @@ import { AnswerRow } from './AnswerRow'
 import { AttemptPicker } from './AttemptPicker'
 import { pickAttempt, studentName } from './resultsLabels'
 import { parseUserId } from '../../../lib/userId'
+import { parseCourseId } from '../../../lib/courseId'
 
 export default function AttemptViewPage() {
   const { t } = useTranslation()
   const params = useParams()
   const [searchParams] = useSearchParams()
-  const courseId = Number(params.courseId)
+  const courseId = parseCourseId(params.courseId) ?? ''
   const quizId = Number(params.quizId)
   const studentId = parseUserId(params.studentId) ?? ''
-  const validIds = studentId !== '' && [courseId, quizId].every((id) => Number.isInteger(id) && id > 0)
+  const validIds = studentId !== '' && courseId !== '' && Number.isInteger(quizId) && quizId > 0
   const requested = Number.parseInt(searchParams.get('attempt') ?? '', 10)
 
   const quizQuery = useQuery({

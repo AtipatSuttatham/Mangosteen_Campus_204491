@@ -28,7 +28,8 @@ export type CourseTeacher = StudentCourseTeacher & {
 
 /** ข้อมูลหัวรายวิชาที่ผู้เรียนเห็น (`student_course` ใน docs/api.md §8.2) */
 export type StudentCourse = {
-  id: number
+  /** = course_id "รหัสวิชา-ภาค-ปี" ซึ่งเป็น Primary Key (ขั้น PK.3) — เป็นข้อความ ห้ามแปลงด้วย Number() */
+  id: string
   academic_year: number
   semester: Semester
   code: string
@@ -48,7 +49,10 @@ export type Course = StudentCourse & {
   join_code: string | null
   /** จำนวนผู้เรียนที่กำลังเรียน */
   student_count: number
-  /** ลบวิชานี้ได้ไหม (ยังไม่เผยแพร่ + ไม่ปิด + ไม่เคยมีผู้เรียน) */
+  /**
+   * ลบวิชานี้ได้ไหม (ยังไม่เผยแพร่ + ไม่ปิด + ไม่เคยมีผู้เรียน)
+   * ใช้ตัดสินด้วยว่าแก้รหัสวิชา / ปี / ภาคได้ไหม — เงื่อนไขเดียวกัน (is_unused ใน backend/academics/access.py)
+   */
   can_delete: boolean
   /** เวลา / ผู้ปิดรายวิชาครั้งล่าสุด (เฉพาะตอนปิดอยู่) */
   closed_at: string | null
@@ -93,15 +97,16 @@ export function createCourse(data: CourseCreate): Promise<Course> {
 }
 
 /** ข้อมูลรายวิชา 1 วิชา (ไม่มีสิทธิ์ / ไม่มีวิชานี้ = 404) */
-export function fetchCourse(id: number): Promise<Course> {
+export function fetchCourse(id: string): Promise<Course> {
   return apiFetch<Course>(`/courses/${id}/`)
 }
 
 /**
  * แก้ข้อมูลรายวิชา (ส่งเฉพาะช่องที่เปลี่ยน)
- * @throws ApiError validation_error รายช่อง / course_closed
+ * เปลี่ยนรหัสวิชา / ปี / ภาค = **id ของวิชาเปลี่ยน** ต้องใช้ id ในคำตอบต่อ (ที่อยู่เดิมจะไม่พบแล้ว)
+ * @throws ApiError validation_error รายช่อง (เช่น course_identity_locked = วิชาถูกใช้แล้ว) / course_closed
  */
-export function updateCourse(id: number, data: Partial<CourseCreate>): Promise<Course> {
+export function updateCourse(id: string, data: Partial<CourseCreate>): Promise<Course> {
   return apiFetch<Course>(`/courses/${id}/`, { method: 'PATCH', body: data })
 }
 
@@ -117,7 +122,7 @@ export type CourseAction =
   | 'reopen'
 
 /** กดปุ่มจัดการสถานะ ; ได้ข้อมูลรายวิชาหลังเปลี่ยนกลับมา */
-export function runCourseAction(id: number, action: CourseAction): Promise<Course> {
+export function runCourseAction(id: string, action: CourseAction): Promise<Course> {
   return apiFetch<Course>(`/courses/${id}/${action}/`, { method: 'POST' })
 }
 
@@ -125,7 +130,7 @@ export function runCourseAction(id: number, action: CourseAction): Promise<Cours
  * ลบรายวิชา (ยังไม่เผยแพร่ + ไม่เคยมีผู้เรียน)
  * @throws ApiError course_not_deletable / course_closed
  */
-export function deleteCourse(id: number): Promise<void> {
+export function deleteCourse(id: string): Promise<void> {
   return apiFetch<void>(`/courses/${id}/`, { method: 'DELETE' })
 }
 
@@ -140,7 +145,7 @@ export function fetchMyStudentCourses(): Promise<StudentCourse[]> {
 }
 
 /** หัวรายวิชาที่ผู้เรียนเห็น (ไม่ได้เรียนวิชานี้ / ยังไม่เผยแพร่ = 404 not_found เหมือนไม่มีวิชา) */
-export function fetchStudentCourse(id: number): Promise<StudentCourse> {
+export function fetchStudentCourse(id: string): Promise<StudentCourse> {
   return apiFetch<StudentCourse>(`/courses/${id}/`)
 }
 

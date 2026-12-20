@@ -98,7 +98,7 @@ function RemoveIcon() {
 }
 
 export type QuestionEditorProps = {
-  courseId: number
+  courseId: string
   quizId: number
   /** ข้อที่บันทึกแล้ว ; null = ข้อใหม่ชนิด newKind */
   question: QuizQuestion | null

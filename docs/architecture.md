@@ -24,7 +24,7 @@ flowchart LR
 - ตอนพัฒนา: เปิด `http://localhost:5180` (Vite) → คำขอที่ขึ้นต้น `/api` และ `/media` ถูก **proxy ของ Vite** (`frontend/vite.config.ts`) ส่งต่อไป Django ที่พอร์ต 8008
 - ตอน deploy: Django ส่งหน้าเว็บที่ build แล้วเอง (service เดียวบน Render — ขั้น D.2 ข):
   - ไฟล์ที่ build แล้ว (`/assets/…`, `/favicon.svg`) → **whitenoise** ส่งก่อนถึง Django (`settings.WHITENOISE_ROOT`) ; ไฟล์ใน `/assets/` ชื่อมีรหัสเนื้อหา → ให้เบราว์เซอร์เก็บได้นาน
-  - ที่อยู่ของหน้าเว็บ (`/`, `/courses/5` …) → `common/frontend.py` ตอบ `index.html` (no-cache) แล้ว React เลือกหน้าเอง — เส้นทางนี้อยู่ท้ายสุดใน `config/urls.py` และไม่รับ `api/`, `admin/`, `static/`, `media/`, `assets/` หรือที่อยู่ที่มีจุด (ชื่อไฟล์ที่ไม่มีต้องได้ 404 จริง ไม่ใช่ HTML)
+  - ที่อยู่ของหน้าเว็บ (`/`, `/courses/204111-1-2569` …) → `common/frontend.py` ตอบ `index.html` (no-cache) แล้ว React เลือกหน้าเอง — เส้นทางนี้อยู่ท้ายสุดใน `config/urls.py` และไม่รับ `api/`, `admin/`, `static/`, `media/`, `assets/` หรือที่อยู่ที่มีจุด (ชื่อไฟล์ที่ไม่มีต้องได้ 404 จริง ไม่ใช่ HTML)
 - ผลคือ cookie ของ refresh token ทำงานปกติ และไม่ต้องตั้ง CORS
 
 **ที่เก็บไฟล์เลือกจากการตั้งค่าอย่างเดียว (ขั้น D.2 ค)** — `settings.py` ตั้ง `B2_BUCKET_NAME` = เก็บบน Backblaze B2 (bucket Private, ลิงก์ชั่วคราวมีลายเซ็นอายุ 1 ชั่วโมง ผ่าน `django-storages` แบบ S3) ; ไม่ตั้ง = เก็บใน `backend/media/` ; โค้ดทุกจุดเก็บ / อ่าน / ลบไฟล์ผ่าน `FileField` + `storage` ของ Django จึงไม่ต้องแก้ ; เว็บจริงที่ลืมตั้ง B2 → `manage.py check --deploy` เตือน (`common/checks.py`)
@@ -66,11 +66,11 @@ flowchart TB
 |---|---|---|---|
 | `accounts` | `User` | login / token / ข้อมูลส่วนตัว / รูปประจำตัว / จัดการบัญชี / นำเข้า CSV / ลบบัญชีที่ยังไม่มีข้อมูลผูก (`user_deletion.py`) / เปลี่ยนรหัสซึ่งเป็น PK (`user_ids.py`) | 1–2, 5.9 ก |
 | `audit` | `AuditLog` | จดประวัติการเปลี่ยนแปลง (หน้าดูประวัติทำในก้อน 9) | 2 |
-| `academics` | `Course` | รายวิชา / สถานะ / รหัสเข้าร่วม / หน้าของผู้ดูแลระบบ + **ตัวตรวจสิทธิ์ต่อรายวิชา** | 3 |
+| `academics` | `Course` | รายวิชา / สถานะ / รหัสเข้าร่วม / หน้าของผู้ดูแลระบบ + **ตัวตรวจสิทธิ์ต่อรายวิชา** (`access.py`) + รูปแบบและการเปลี่ยน `course_id` ซึ่งเป็น PK (`course_ids.py`) | 3 |
 | `enrollment` | `Enrollment` | รายชื่อผู้เรียน / เพิ่ม / ถอน / เข้าร่วมด้วยรหัส | 3 |
 | `content` | `Module`, `Content` | หน่วยการเรียน (บท) / เนื้อหา 6 ชนิด / ตรวจและเก็บไฟล์ / ลิงก์ชั่วคราว | 4 |
 | `assessments` | `Quiz`, `Question`, `QuestionMedia`, `Choice`, `MatchingPair`, `QuizAttempt`, `Answer` | แบบทดสอบ 5 ชนิดคำถาม / สื่อในโจทย์ / การทำแบบจับเวลา / คำตอบ (ขั้น 5.2 = ตาราง ; 5.3 = API ผู้สอน `access` → `services` / `question_services` → `serializers` → `views` / `question_views` แบบเดียวกับ `content` ; 5.4 = API ผู้เรียน `student_views` → `access` → `attempt_services` (+ `grading` ตรวจคะแนนตอนส่ง / หมดเวลา) → `student_serializers` (ฉบับไม่มีเฉลย) — `GET quizzes/` สลับฉบับตามบทบาทแบบหน้าบทเรียน ; 5.5 = หน้าจอผู้สอน `pages/courses/quizzes/` ; 5.7 ข = ผลการทำของผู้สอน `result_views` → `access` → `result_services` → `result_serializers` (ฉบับมีเฉลย) — `GET attempts/{id}/` สลับฉบับตามบทบาท ; หน้าจอ `pages/courses/quizResults/`) — ใช้ตัวตรวจไฟล์และตัวตั้งชื่อไฟล์ของ `content` | 5 |
-| `common` | (ไม่มี model) — migration สร้างตาราง `django_cache` | ของที่ทุก app ใช้ร่วม ; ตาราง cache เก็บตัวนับจำกัดความถี่ (รหัสเข้าร่วม / รหัสผ่าน) ให้ไม่หายตอน Render restart (งช1 — ขั้น D.2 ก) | 0, D |
+| `common` | (ไม่มี model) — migration สร้างตาราง `django_cache` | ของที่ทุก app ใช้ร่วม ; เปลี่ยน PK ที่เป็นรหัสจริง (`primary_keys.py`) ; ตาราง cache เก็บตัวนับจำกัดความถี่ (รหัสเข้าร่วม / รหัสผ่าน) ให้ไม่หายตอน Render restart (งช1 — ขั้น D.2 ก) | 0, D |
 | `config` | (ไม่มี) | ตั้งค่า Django + รวมเส้นทาง ; ค่าเว็บจริง (บังคับ HTTPS เมื่อ `DJANGO_HTTPS` — ค่าเริ่มต้นเปิดเมื่อ DEBUG ปิด) | 0, D |
 
 **app ต่อกันอย่างไร:** `content` และ `enrollment` เรียก `academics.access` เพื่อหารายวิชาและตรวจสิทธิ์ ; ทุก app เรียก `audit.services.log_action()` และใช้ `common.exceptions.ApiError` ; ไม่มี app ไหนเรียก view ของ app อื่น
