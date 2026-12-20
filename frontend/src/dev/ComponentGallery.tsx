@@ -43,6 +43,7 @@ const COLOR_TOKENS = [
   'canvas-soft',
   'surface',
   'line',
+  'field',
   'line-strong',
   'line-soft',
   'track',
