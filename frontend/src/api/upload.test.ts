@@ -105,14 +105,18 @@ describe('uploadWithProgress', () => {
     const onProgress = vi.fn()
     const data = form()
 
-    const result = await uploadWithProgress<{ id: number }>('/courses/5/contents/12/file/', data, {
-      onProgress,
-    })
+    const result = await uploadWithProgress<{ id: number }>(
+      '/courses/204111-1-2569/contents/12/file/',
+      data,
+      {
+        onProgress,
+      },
+    )
 
     expect(result).toEqual({ id: 12 })
     const xhr = sent[0]!
     expect(xhr.method).toBe('POST')
-    expect(xhr.url).toBe('/api/v1/courses/5/contents/12/file/')
+    expect(xhr.url).toBe('/api/v1/courses/204111-1-2569/contents/12/file/')
     expect(xhr.withCredentials).toBe(true)
     expect(xhr.headers.Authorization).toBe('Bearer token-1')
     // ไม่ตั้ง Content-Type เอง (เบราว์เซอร์ใส่ multipart + เส้นคั่นให้)

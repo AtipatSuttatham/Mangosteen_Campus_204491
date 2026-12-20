@@ -39,6 +39,7 @@ import { fetchAttempt, fetchStudentQuiz, submitAttempt, type Attempt } from '../
 import { Button, ConfirmDialog, Dialog, Logo } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/datetime'
 import { useLeaveGuard } from '../../../lib/useLeaveGuard'
+import { parseCourseId } from '../../../lib/courseId'
 import { countedAttemptId } from './studentQuizLabels'
 import { QuizResultScreen, type FinishNotice } from './QuizResultScreen'
 import { refreshStudentQuiz, studentAttemptKey, studentCourseKey, studentQuizKey } from '../courseCache'
@@ -70,10 +71,10 @@ const DOCK_BUTTON =
 export default function QuizTakePage() {
   const { t } = useTranslation()
   const params = useParams()
-  const courseId = Number(params.courseId)
+  const courseId = parseCourseId(params.courseId) ?? ''
   const quizId = Number(params.quizId)
   const attemptId = Number(params.attemptId)
-  const valid = [courseId, quizId, attemptId].every((id) => Number.isInteger(id) && id > 0)
+  const valid = courseId !== '' && [quizId, attemptId].every((id) => Number.isInteger(id) && id > 0)
   const introPath = `/courses/${courseId}/quizzes/${quizId}`
   const queryClient = useQueryClient()
   // ข้อความบนหน้าผลเมื่อเพิ่งทำเสร็จในหน้านี้ (เปิดดูผลจากลิงก์ "ดูผล" = ไม่มีข้อความ)
@@ -180,7 +181,7 @@ export default function QuizTakePage() {
 }
 
 type TakeScreenProps = {
-  courseId: number
+  courseId: string
   introPath: string
   attempt: Attempt
   /** เวลาเครื่องตอนได้ข้อมูลการทำ (ใช้คู่กับ server_now) */

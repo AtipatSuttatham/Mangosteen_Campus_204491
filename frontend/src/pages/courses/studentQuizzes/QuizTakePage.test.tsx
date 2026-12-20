@@ -37,7 +37,7 @@ const saveAnswer = vi.mocked(studentQuizzesApi.saveAnswer)
 const submitAttempt = vi.mocked(studentQuizzesApi.submitAttempt)
 
 const course = {
-  id: 5,
+  id: '204111-1-2569',
   academic_year: 2569,
   semester: 1 as const,
   code: '204111',
@@ -58,7 +58,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function renderAt(path = '/courses/5/quizzes/1/attempts/41', options: { fakeTimers?: boolean } = {}) {
+function renderAt(
+  path = '/courses/204111-1-2569/quizzes/1/attempts/41',
+  options: { fakeTimers?: boolean } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(
     [
@@ -98,7 +101,7 @@ describe('หน้าทำแบบทดสอบ', () => {
     const { user } = renderAt()
     const first = (await screen.findByRole('heading', { name: 'ข้อ 1' })).closest('section')!
     await user.click(within(first).getByRole('radio', { name: 'ตัวเลือก 2' }))
-    expect(saveAnswer).toHaveBeenCalledWith(5, 41, 1, { choice: 12 })
+    expect(saveAnswer).toHaveBeenCalledWith('204111-1-2569', 41, 1, { choice: 12 })
     expect(await within(first).findByText('บันทึกแล้ว')).toBeInTheDocument()
     expect(screen.getByText('ตอบครบ 1 จาก 3 ข้อ')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'ข้อ 1 ตอบแล้ว' }).length).toBeGreaterThan(0)
@@ -109,12 +112,12 @@ describe('หน้าทำแบบทดสอบ', () => {
     const { user } = renderAt()
     const matching = (await screen.findByRole('heading', { name: 'ข้อ 3' })).closest('section')!
     await user.selectOptions(within(matching).getByRole('combobox', { name: 'คำตอบของ len("abc")' }), '3')
-    expect(saveAnswer).toHaveBeenLastCalledWith(5, 41, 3, { pairs: { '31': '3' } })
+    expect(saveAnswer).toHaveBeenLastCalledWith('204111-1-2569', 41, 3, { pairs: { '31': '3' } })
     expect(await within(matching).findByText('จับคู่แล้ว 1 จาก 2')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'ข้อ 3 ตอบยังไม่ครบ' }).length).toBeGreaterThan(0)
 
     await user.click(within(matching).getByRole('button', { name: 'ล้างคำตอบข้อ 3' }))
-    expect(saveAnswer).toHaveBeenLastCalledWith(5, 41, 3, null)
+    expect(saveAnswer).toHaveBeenLastCalledWith('204111-1-2569', 41, 3, null)
     expect(screen.getByRole('heading', { name: 'ข้อ 3' })).toHaveFocus()
   })
 
@@ -143,13 +146,13 @@ describe('หน้าทำแบบทดสอบ', () => {
     expect(within(dialog).getByRole('button', { name: 'กลับไปทำต่อ' })).toHaveFocus()
 
     await user.click(within(dialog).getByRole('button', { name: 'ส่งคำตอบ' }))
-    expect(submitAttempt).toHaveBeenCalledWith(5, 41)
+    expect(submitAttempt).toHaveBeenCalledWith('204111-1-2569', 41)
     // ผลมากับคำตอบของการส่ง → แสดงเลย ไม่ขอการทำซ้ำ ; ที่อยู่เดิม (กดย้อนกลับ = หน้าก่อนเริ่ม)
     const notice = await screen.findByText('ส่งคำตอบแล้ว')
     expect(notice).toHaveFocus()
     expect(screen.getByRole('heading', { name: 'คะแนนครั้งที่ 2' })).toBeInTheDocument()
     expect(fetchAttempt).toHaveBeenCalledTimes(1)
-    expect(router.state.location.pathname).toBe('/courses/5/quizzes/1/attempts/41')
+    expect(router.state.location.pathname).toBe('/courses/204111-1-2569/quizzes/1/attempts/41')
   })
 
   it('"ไปที่ข้อ N" ในหน้าต่างยืนยัน → ปิดหน้าต่าง + โฟกัสหัวข้อของข้อนั้น', async () => {
@@ -173,7 +176,7 @@ describe('หน้าทำแบบทดสอบ', () => {
       vi.advanceTimersByTime(4000)
     })
     const dialog = await screen.findByRole('alertdialog', { name: 'หมดเวลาแล้ว' })
-    await vi.waitFor(() => expect(submitAttempt).toHaveBeenCalledWith(5, 41))
+    await vi.waitFor(() => expect(submitAttempt).toHaveBeenCalledWith('204111-1-2569', 41))
     expect(dialog).toHaveTextContent('ตอบไว้ 0 จาก 3 ข้อ')
 
     await user.click(within(dialog).getByRole('button', { name: 'ดูผลการทำแบบทดสอบ' }))
@@ -281,6 +284,6 @@ describe('หน้าผลการทำ (ขั้น 5.7 ก)', () => {
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(screen.queryByText(/หน้านี้ไม่แสดงคำตอบที่ถูก/)).not.toBeInTheDocument()
     const backLinks = screen.getAllByRole('link', { name: 'กลับไปหน้าแบบทดสอบ' })
-    expect(backLinks.at(-1)).toHaveAttribute('href', '/courses/5/quizzes/1')
+    expect(backLinks.at(-1)).toHaveAttribute('href', '/courses/204111-1-2569/quizzes/1')
   })
 })

@@ -61,7 +61,7 @@ export type QuizResults = Paginated<ResultRow> & {
 export type ResultFilters = { filter: ResultFilter; search: string; page: number }
 
 export function fetchQuizResults(
-  courseId: number,
+  courseId: string,
   quizId: number,
   filters: ResultFilters,
 ): Promise<QuizResults> {
@@ -82,7 +82,7 @@ export type StudentResult = {
 }
 
 export function fetchStudentResult(
-  courseId: number,
+  courseId: string,
   quizId: number,
   studentId: string,
 ): Promise<StudentResult> {
@@ -102,6 +102,6 @@ export type TeacherAttempt = Attempt & {
 }
 
 /** ยังกำลังทำอยู่ → ApiError 409 attempt_in_progress (คฟ1 — ดูได้หลังส่งเท่านั้น) */
-export function fetchTeacherAttempt(courseId: number, attemptId: number): Promise<TeacherAttempt> {
+export function fetchTeacherAttempt(courseId: string, attemptId: number): Promise<TeacherAttempt> {
   return apiFetch<TeacherAttempt>(`/courses/${courseId}/attempts/${attemptId}/`)
 }

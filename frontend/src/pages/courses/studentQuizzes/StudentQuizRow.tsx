@@ -24,7 +24,7 @@ import { quizFlag, studentModuleLabel, usedLabel, windowLabel } from './studentQ
 export type QuizIntroFrom = 'lessons' | 'quizzes'
 
 type StudentQuizRowProps = {
-  courseId: number
+  courseId: string
   quiz: StudentQuiz
   /** บทที่ผู้เรียนเห็น (แปลงเป็น "บทที่ n") — ยังโหลดไม่เสร็จ / ไม่แสดงบท = ไม่ต้องส่ง */
   modules?: { id: number }[]

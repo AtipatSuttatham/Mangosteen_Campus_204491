@@ -80,7 +80,7 @@ function renderTab(role: 'teacher' | 'admin' = 'teacher') {
       },
       { path: '/elsewhere', element: <p>หน้าอื่น</p> },
     ],
-    { initialEntries: ['/courses/5/quizzes/3/questions'] },
+    { initialEntries: ['/courses/204111-1-2569/quizzes/3/questions'] },
   )
   render(
     <QueryClientProvider client={queryClient}>
@@ -124,7 +124,7 @@ describe('รายการคำถาม', () => {
     expect(screen.getByRole('button', { name: 'เลื่อนข้อ 1 ขึ้น' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'เลื่อนข้อ 1 ลง' }))
-    expect(api.moveQuestion).toHaveBeenCalledWith(5, 31, 'down')
+    expect(api.moveQuestion).toHaveBeenCalledWith('204111-1-2569', 31, 'down')
   })
 })
 
@@ -146,7 +146,7 @@ describe('แก้ข้อปรนัย', () => {
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
 
     expect(api.updateQuestion).toHaveBeenCalledWith(
-      5,
+      '204111-1-2569',
       31,
       {
         text: 'โจทย์ใหม่',
@@ -232,7 +232,7 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
 
     expect(api.createQuestion).toHaveBeenCalledWith(
-      5,
+      '204111-1-2569',
       3,
       { question_type: 'true_false', text: 'ข้อความจริง', points: '1', answer: true },
       new Map(),
@@ -268,7 +268,7 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
     const dialog = screen.getByRole('alertdialog', { name: 'ลบข้อ 1?' })
     await user.click(within(dialog).getByRole('button', { name: 'ลบข้อนี้' }))
 
-    expect(api.deleteQuestion).toHaveBeenCalledWith(5, 31)
+    expect(api.deleteQuestion).toHaveBeenCalledWith('204111-1-2569', 31)
     expect(await screen.findByText('ลบข้อ 1 แล้ว')).toBeInTheDocument()
     expect(within(await editor('ข้อ 1')).getByLabelText('โจทย์')).toHaveValue(TF.text)
     // ปุ่ม "ลบข้อนี้" หายไป → โฟกัสต้องไปที่หัวรายการ (มือถือ = ช่องเลือกข้อ) ไม่ตกไปที่ body
@@ -477,7 +477,12 @@ describe('ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 �
     await user.upload(mediaInput(), png())
 
     expect(api.createQuestion).toHaveBeenCalledTimes(1)
-    expect(api.uploadQuestionMedia).toHaveBeenCalledWith(5, 33, expect.any(File), expect.any(Object))
+    expect(api.uploadQuestionMedia).toHaveBeenCalledWith(
+      '204111-1-2569',
+      33,
+      expect.any(File),
+      expect.any(Object),
+    )
     const saved = await editor('ข้อ 3')
     expect(within(saved).getByText('บันทึกข้อนี้ให้แล้ว เป็นข้อ 3')).toBeInTheDocument()
     expect(await within(saved).findByText('while-loop.png')).toBeInTheDocument()
@@ -517,7 +522,7 @@ describe('ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 �
     await user.tab()
 
     expect(api.updateQuestionMedia).toHaveBeenCalledTimes(1)
-    expect(api.updateQuestionMedia).toHaveBeenCalledWith(5, 905, 'โค้ดวนรอบ')
+    expect(api.updateQuestionMedia).toHaveBeenCalledWith('204111-1-2569', 905, 'โค้ดวนรอบ')
   })
 
   it('ถูกล็อก: เห็นไฟล์ + คำอธิบายรูปเป็นข้อความ ; ไม่มีปุ่มแนบ / เลื่อน / เอาออก', async () => {
@@ -596,7 +601,7 @@ describe('ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 �
     await user.type(field, 'https://youtu.be/8DvywoWv6fI')
     await user.click(within(form).getByRole('button', { name: 'เพิ่ม' }))
 
-    expect(api.addQuestionYoutube).toHaveBeenCalledWith(5, 31, 'https://youtu.be/8DvywoWv6fI')
+    expect(api.addQuestionYoutube).toHaveBeenCalledWith('204111-1-2569', 31, 'https://youtu.be/8DvywoWv6fI')
     expect(await within(form).findByText('วิดีโอจาก YouTube')).toBeInTheDocument()
     // ช่องลิงก์ปิด → โฟกัสกลับปุ่มเดิม
     expect(within(form).getByRole('button', { name: 'วางลิงก์ YouTube' })).toHaveFocus()
@@ -629,7 +634,12 @@ describe('รูปของตัวเลือก (ขั้น 5.5 ก3 — 
     expect(api.updateQuestion).not.toHaveBeenCalled()
 
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
-    expect(api.updateQuestion).toHaveBeenCalledWith(5, 31, expect.any(Object), new Map([[0, file]]))
+    expect(api.updateQuestion).toHaveBeenCalledWith(
+      '204111-1-2569',
+      31,
+      expect.any(Object),
+      new Map([[0, file]]),
+    )
   })
 })
 
@@ -677,7 +687,7 @@ describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
     expect(within(form).getByLabelText('ตัวเลือกหลอกที่ 1')).toHaveFocus()
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
     expect(api.updateQuestion).toHaveBeenCalledWith(
-      5,
+      '204111-1-2569',
       50,
       {
         text: MATCH.text,
@@ -745,7 +755,7 @@ describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
     }
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
     expect(api.createQuestion).toHaveBeenCalledWith(
-      5,
+      '204111-1-2569',
       3,
       expect.objectContaining({ question_type: 'matching', text: 'จับคู่' }),
       new Map(),
@@ -773,7 +783,12 @@ describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
     await user.clear(within(form).getByLabelText('ฝั่งซ้าย คู่ที่ 2'))
     expect(within(form).getByLabelText('คำอธิบายรูปฝั่งซ้าย คู่ที่ 2')).toHaveValue('')
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
-    expect(api.updateQuestion).toHaveBeenCalledWith(5, 50, expect.any(Object), new Map([[1, file]]))
+    expect(api.updateQuestion).toHaveBeenCalledWith(
+      '204111-1-2569',
+      50,
+      expect.any(Object),
+      new Map([[1, file]]),
+    )
   })
 
   it('backend ตอบตัวหลอกซ้ำคำตอบ (pairs.3.right_text) → ข้อความที่ตัวหลอกที่ 1', async () => {

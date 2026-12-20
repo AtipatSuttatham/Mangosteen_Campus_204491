@@ -93,7 +93,7 @@ type FailedUpload = {
 }
 
 export type QuestionMediaSectionProps = {
-  courseId: number
+  courseId: string
   /** ข้อที่บันทึกแล้ว ; null = ข้อใหม่ (แนบแล้วระบบบันทึกข้อให้ก่อน — คท3) */
   question: QuizQuestion | null
   locked: boolean

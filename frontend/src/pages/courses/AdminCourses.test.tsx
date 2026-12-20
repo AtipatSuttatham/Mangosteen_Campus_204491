@@ -107,14 +107,14 @@ describe('หน้าจัดการรายวิชา', () => {
     fetchAdminCourses.mockResolvedValue(
       page(
         [
-          makeCourse({ id: 5, student_count: 42 }),
+          makeCourse({ student_count: 42 }),
           makeCourse({
-            id: 6,
+            id: '204252-1-2569',
             code: '204252',
             name: 'การวิเคราะห์อัลกอริทึม',
             teacher: { id: 'T11', first_name: 'ปรียา', last_name: 'ทดลอง', is_active: false },
           }),
-          makeCourse({ id: 8, academic_year: 2568, semester: 2, is_closed: true }),
+          makeCourse({ id: '204111-2-2568', academic_year: 2568, semester: 2, is_closed: true }),
         ],
         36,
       ),
@@ -136,7 +136,7 @@ describe('หน้าจัดการรายวิชา', () => {
     // ลิงก์มีชื่อเต็มให้โปรแกรมอ่านหน้าจอ
     expect(
       within(first).getByRole('link', { name: 'จัดการรายวิชา 204111 Python พื้นฐาน (2569 ภาค 1)' }),
-    ).toHaveAttribute('href', '/courses/5')
+    ).toHaveAttribute('href', '/courses/204111-1-2569')
     expect(fetchAdminCourses).toHaveBeenCalledWith({ search: '', page: 1 })
   })
 
@@ -190,7 +190,7 @@ describe('หน้าจัดการรายวิชา', () => {
     const { router } = renderAt('/courses')
     await screen.findByRole('option', { name: 'กมล ทดลอง (T7)' })
     // ไปหน้าตั้งค่าของวิชา (ใช้รายชื่อผู้สอนเหมือนกัน) แล้วกลับมา
-    await router.navigate('/courses/5/settings')
+    await router.navigate('/courses/204111-1-2569/settings')
     await within(await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')).findByRole('option', {
       name: 'วรวุฒิ ทดลอง (T9)',
     })
@@ -247,11 +247,11 @@ describe('สร้างรายวิชาแทนผู้สอน', () =
   it('ต้องเลือกผู้สอน ; ตัวเลือกเฉพาะบัญชีที่ใช้งานได้ ; สร้างแล้วพาไปหน้ารายวิชา', async () => {
     createCourse.mockResolvedValue(
       makeCourse({
-        id: 21,
+        id: '204212-1-2569',
         teacher: { id: 'T9', first_name: 'วรวุฒิ', last_name: 'ทดลอง', is_active: true },
       }),
     )
-    fetchCourse.mockResolvedValue(makeCourse({ id: 21 }))
+    fetchCourse.mockResolvedValue(makeCourse({ id: '204212-1-2569' }))
     const { user, router } = renderAt('/courses')
 
     await user.click(await screen.findByRole('button', { name: 'สร้างรายวิชา' }))
@@ -275,7 +275,7 @@ describe('สร้างรายวิชาแทนผู้สอน', () =
     await user.selectOptions(picker, 'T9')
     await user.click(within(dialog).getByRole('button', { name: 'สร้างรายวิชา' }))
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/courses/21'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/courses/204212-1-2569'))
     expect(createCourse).toHaveBeenCalledWith(
       expect.objectContaining({ code: '204212', name: 'โครงสร้างข้อมูล', teacher: 'T9' }),
     )
@@ -304,7 +304,7 @@ describe('สร้างรายวิชาแทนผู้สอน', () =
 describe('หน้ารายวิชาของผู้ดูแลระบบ', () => {
   it('มีแถบส้ม "กำลังจัดการแทน" + ปุ่มกลับ "จัดการรายวิชา" ; ผู้สอนไม่เห็นแถบ', async () => {
     fetchCourse.mockResolvedValue(makeCourse())
-    renderAt('/courses/5')
+    renderAt('/courses/204111-1-2569')
 
     expect(await screen.findByText(/คุณกำลังจัดการรายวิชานี้แทนผู้สอน/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'จัดการรายวิชา' })).toHaveAttribute('href', '/courses')
@@ -313,7 +313,7 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
   it('ผู้สอนเปิดหน้าเดียวกัน → ไม่มีแถบส้ม ไม่มีส่วนผู้สอน และไม่เรียกรายชื่อผู้สอน', async () => {
     signInAs('teacher')
     fetchCourse.mockResolvedValue(makeCourse())
-    renderAt('/courses/5/settings')
+    renderAt('/courses/204111-1-2569/settings')
 
     expect(await screen.findByLabelText('ชื่อรายวิชา')).toBeInTheDocument()
     expect(screen.queryByText(/คุณกำลังจัดการรายวิชานี้แทนผู้สอน/)).not.toBeInTheDocument()
@@ -330,13 +330,13 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     })
     fetchCourse.mockResolvedValue(closed)
     runCourseAction.mockResolvedValue(makeCourse())
-    const { user } = renderAt('/courses/5/settings')
+    const { user } = renderAt('/courses/204111-1-2569/settings')
 
     expect(await screen.findByRole('heading', { name: 'สถานะรายวิชา' })).toBeInTheDocument()
     expect(screen.getByText('ปิดเมื่อ 28 เม.ย. 2569 16:05 โดย กมล ศรีวงศ์')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'เปิดรายวิชาคืน' }))
 
-    expect(runCourseAction).toHaveBeenCalledWith(5, 'reopen')
+    expect(runCourseAction).toHaveBeenCalledWith('204111-1-2569', 'reopen')
     expect(await screen.findByText('เปิดรายวิชาคืนแล้ว')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'สถานะรายวิชา' })).not.toBeInTheDocument()
     // เปิดคืนแล้วกลับมามีส่วนการเผยแพร่
@@ -348,7 +348,7 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     updateCourse.mockResolvedValue(
       makeCourse({ teacher: { id: 'T9', first_name: 'วรวุฒิ', last_name: 'ทดลอง', is_active: true } }),
     )
-    const { user } = renderAt('/courses/5/settings')
+    const { user } = renderAt('/courses/204111-1-2569/settings')
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
     await within(picker).findByRole('option', { name: 'วรวุฒิ ทดลอง (T9)' })
     const change = screen.getByRole('button', { name: 'เปลี่ยนผู้สอน' })
@@ -362,7 +362,7 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     expect(within(dialog).getByText('ผู้สอนเดิม กมล ศรีวงศ์ จะไม่เห็นรายวิชานี้อีก')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'เปลี่ยนผู้สอน' }))
 
-    expect(updateCourse).toHaveBeenCalledWith(5, { teacher: 'T9' })
+    expect(updateCourse).toHaveBeenCalledWith('204111-1-2569', { teacher: 'T9' })
     expect(await screen.findByText('เปลี่ยนผู้สอนเป็น วรวุฒิ ทดลอง แล้ว')).toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'เปลี่ยนผู้สอน' })).toBeDisabled()
@@ -372,13 +372,13 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     // ทั้ง 2 วิชาสอนโดยกมล (7) — ค่าที่ค้าง (วรวุฒิ) จึงต่างจากผู้สอนของวิชาใหม่ และปุ่มจะกดได้ถ้าค่าค้าง
     fetchCourse.mockImplementation((id) =>
       Promise.resolve(
-        id === 6 ? makeCourse({ id: 6, code: '204252', name: 'โครงสร้างข้อมูล' }) : makeCourse(),
+        id === '204252-1-2569' ? makeCourse({ id, code: '204252', name: 'โครงสร้างข้อมูล' }) : makeCourse(),
       ),
     )
-    // เคยเปิดวิชา 6 มาก่อน → ข้อมูลอยู่ในแคช กลับไปแล้วไม่มีช่วง "กำลังโหลด" ที่ถอดแท็บออก
-    const { user, router } = renderAt('/courses/6/settings')
+    // เคยเปิดวิชา 204252 มาก่อน → ข้อมูลอยู่ในแคช กลับไปแล้วไม่มีช่วง "กำลังโหลด" ที่ถอดแท็บออก
+    const { user, router } = renderAt('/courses/204252-1-2569/settings')
     await screen.findByRole('heading', { name: 'โครงสร้างข้อมูล', level: 1 })
-    await router.navigate('/courses/5/settings')
+    await router.navigate('/courses/204111-1-2569/settings')
     await screen.findByRole('heading', { name: 'Python พื้นฐาน', level: 1 })
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
     await within(picker).findByRole('option', { name: 'วรวุฒิ ทดลอง (T9)' })
@@ -396,7 +396,7 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     fetchCourse.mockResolvedValue(
       makeCourse({ teacher: { id: 'T11', first_name: 'ปรียา', last_name: 'ทดลอง', is_active: false } }),
     )
-    renderAt('/courses/5/settings')
+    renderAt('/courses/204111-1-2569/settings')
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
 
     const current = await within(picker).findByRole('option', { name: 'ปรียา ทดลอง (T11) (บัญชีถูกระงับ)' })
@@ -409,7 +409,7 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     updateCourse.mockRejectedValue(
       new ApiError(400, 'validation_error', { teacher: ['teacher_not_assignable'] }),
     )
-    const { user } = renderAt('/courses/5/settings')
+    const { user } = renderAt('/courses/204111-1-2569/settings')
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
     await within(picker).findByRole('option', { name: 'วรวุฒิ ทดลอง (T9)' })
 

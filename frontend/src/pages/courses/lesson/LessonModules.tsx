@@ -27,7 +27,7 @@ import { StudentQuizRow } from '../studentQuizzes/StudentQuizRow'
 import { ContentView } from './ContentView'
 
 type LessonModulesProps = {
-  courseId: number
+  courseId: string
   /** บทที่เผยแพร่ (มีอย่างน้อย 1 บท — ไม่มีเลยหน้าใช้กล่อง "ยังไม่มีเนื้อหา" เดิม) */
   modules: StudentModule[]
   /** แบบทดสอบทุกชุดที่ผู้เรียนเห็น — ที่นี่แสดงเฉพาะชุดที่ผูกกับบท (ยังโหลดไม่เสร็จ = []) */
@@ -71,7 +71,7 @@ export function LessonModules({ courseId, modules, quizzes }: LessonModulesProps
 }
 
 type LessonModuleProps = {
-  courseId: number
+  courseId: string
   module: StudentModule
   /** แบบทดสอบท้ายบทนี้ */
   quizzes: StudentQuiz[]

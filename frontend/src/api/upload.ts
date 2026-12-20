@@ -90,7 +90,7 @@ function sendOnce(
 
 /**
  * ส่งไฟล์ (FormData) ไปที่ backend แบบ POST พร้อมรายงานความคืบหน้า
- * @param path ที่อยู่หลัง /api/v1 เช่น '/courses/5/contents/12/file/'
+ * @param path ที่อยู่หลัง /api/v1 เช่น '/courses/204111-1-2569/contents/12/file/'
  * @returns ข้อมูล JSON ที่ backend ตอบ
  * @throws ApiError เมื่อไม่สำเร็จ ; UploadAbortedError เมื่อถูกยกเลิก
  */

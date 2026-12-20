@@ -7,6 +7,9 @@
  *                 รหัสวิชานี้มีอยู่แล้วในภาคเรียนนี้        ← error จาก backend
  *   ชื่อรายวิชา    [โครงสร้างข้อมูล                         ]
  *   คำอธิบายรายวิชา [                                      ]  (ไม่บังคับ — Markdown)
+ *
+ * ปี / ภาค / รหัสวิชาประกอบกันเป็น id ของวิชา (ขั้น PK.3) — วิชาที่ถูกใช้แล้วส่ง identityLocked มา
+ * 3 ช่องนี้แก้ไม่ได้ และข้อความใต้ช่องรหัสวิชาบอกเหตุผล
  */
 import { useId, type RefObject } from 'react'
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
@@ -21,6 +24,8 @@ type CourseFieldsProps = {
   firstFieldRef?: RefObject<HTMLInputElement | null>
   /** ล็อกทุกช่อง (เช่น ระหว่างบันทึก) */
   disabled?: boolean
+  /** ล็อกเฉพาะปี / ภาค / รหัสวิชา (วิชาที่เผยแพร่แล้วหรือเคยมีผู้เรียน) */
+  identityLocked?: boolean
   /**
    * ดูได้อย่างเดียว (วิชาที่ปิดแล้ว) — ไม่แสดงข้อความตัวอย่างในช่องคำอธิบายที่ว่าง
    * เพราะทำให้ดูเหมือนยังกรอกได้ (ขั้น 3.6 รอบ 3)
@@ -34,6 +39,7 @@ export function CourseFields({
   errors,
   firstFieldRef,
   disabled = false,
+  identityLocked = false,
   readOnlyView = false,
 }: CourseFieldsProps) {
   const { t } = useTranslation()
@@ -54,7 +60,7 @@ export function CourseFields({
           inputMode="numeric"
           autoComplete="off"
           maxLength={4}
-          disabled={disabled}
+          disabled={disabled || identityLocked}
           error={courseFieldMessage(errors, 'academic_year')}
           {...yearField}
           ref={(element) => {
@@ -66,7 +72,7 @@ export function CourseFields({
           <label htmlFor={semesterId} className="text-[15px] font-semibold">
             {t('courseForm.semester')}
           </label>
-          <Select id={semesterId} disabled={disabled} {...register('semester')}>
+          <Select id={semesterId} disabled={disabled || identityLocked} {...register('semester')}>
             <option value="1">{t('courses.semester1')}</option>
             <option value="2">{t('courses.semester2')}</option>
             <option value="3">{t('courses.semester3')}</option>
@@ -77,7 +83,10 @@ export function CourseFields({
         label={t('courseForm.code')}
         autoComplete="off"
         maxLength={20}
-        disabled={disabled}
+        disabled={disabled || identityLocked}
+        hint={
+          readOnlyView ? undefined : t(identityLocked ? 'courseForm.identityLocked' : 'courseForm.codeHint')
+        }
         error={courseFieldMessage(errors, 'code')}
         {...register('code', { required: true, validate: (value) => value.trim() !== '' })}
       />

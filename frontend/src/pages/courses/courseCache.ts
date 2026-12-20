@@ -21,43 +21,43 @@ export const ADMIN_TEACHERS_KEY = ['admin-teachers'] as const
 export const ADMIN_TERMS_KEY = ['admin-terms'] as const
 
 /** ข้อมูลวิชา 1 วิชาของหน้ารายวิชา (ผู้สอน / ผู้ดูแลระบบ) */
-export const courseKey = (courseId: number) => ['course', courseId] as const
+export const courseKey = (courseId: string) => ['course', courseId] as const
 /** หน้ารายวิชาของผู้เรียน */
-export const studentCourseKey = (courseId: number) => ['student-course', courseId] as const
+export const studentCourseKey = (courseId: string) => ['student-course', courseId] as const
 /** รายชื่อผู้เรียนในวิชา (คำต่อท้ายคือตัวกรอง) */
-export const rosterKey = (courseId: number) => ['roster', courseId] as const
+export const rosterKey = (courseId: string) => ['roster', courseId] as const
 /** ผลค้นหาผู้เรียนเพื่อเพิ่มเข้าวิชา (คำต่อท้ายคือคำค้น) */
-export const candidatesKey = (courseId: number) => ['enrollment-candidates', courseId] as const
+export const candidatesKey = (courseId: string) => ['enrollment-candidates', courseId] as const
 /** หน่วยการเรียน + เนื้อหาของวิชา (แท็บเนื้อหา — ขั้น 4.5) */
-export const modulesKey = (courseId: number) => ['modules', courseId] as const
+export const modulesKey = (courseId: string) => ['modules', courseId] as const
 /** หน่วย + เนื้อหาที่เผยแพร่ของวิชา ฉบับผู้เรียน (หน้าบทเรียน — ขั้น 4.7 ก) — แยกจาก modulesKey เพราะคำตอบคนละรูปแบบ */
-export const studentModulesKey = (courseId: number) => ['student-modules', courseId] as const
+export const studentModulesKey = (courseId: string) => ['student-modules', courseId] as const
 /** แบบทดสอบทุกชุดของวิชา ฉบับผู้สอน (แท็บแบบทดสอบ + เลขในแท็บ — ขั้น 5.5 ก1) */
-export const quizzesKey = (courseId: number) => ['quizzes', courseId] as const
+export const quizzesKey = (courseId: string) => ['quizzes', courseId] as const
 /** แบบทดสอบ 1 ชุด + คำถาม ฉบับผู้สอน (หน้าแบบทดสอบ — ขั้น 5.5 ก1) */
-export const quizKey = (courseId: number, quizId: number) => ['quiz', courseId, quizId] as const
+export const quizKey = (courseId: string, quizId: number) => ['quiz', courseId, quizId] as const
 /**
  * แบบทดสอบของวิชา ฉบับผู้เรียน (แท็บแบบทดสอบ + ท้ายบทเรียน + เลขในแท็บ — ขั้น 5.6 ก)
  * แยกจาก quizzesKey เพราะคำตอบคนละรูปแบบ (ที่อยู่เดียวกัน backend สลับตามบทบาท — แบบ studentModulesKey)
  */
-export const studentQuizzesKey = (courseId: number) => ['student-quizzes', courseId] as const
+export const studentQuizzesKey = (courseId: string) => ['student-quizzes', courseId] as const
 /** แบบทดสอบ 1 ชุด + การทำที่ผ่านมา ฉบับผู้เรียน (หน้าก่อนเริ่ม — ขั้น 5.6 ก) */
-export const studentQuizKey = (courseId: number, quizId: number) =>
+export const studentQuizKey = (courseId: string, quizId: number) =>
   ['student-quiz', courseId, quizId] as const
 /** การทำ 1 ครั้งของผู้เรียน (หน้าทำแบบทดสอบ — ขั้น 5.6 ข) */
-export const studentAttemptKey = (courseId: number, attemptId: number) =>
+export const studentAttemptKey = (courseId: string, attemptId: number) =>
   ['student-attempt', courseId, attemptId] as const
 /**
  * แท็บผลการทำของผู้สอน (ขั้น 5.7 ข) — ตัวกรอง / คำค้น / หน้า ต่อท้ายตอนใช้ ; ล้างด้วย
  * ['quiz-results', courseId, quizId] ได้ทุกหน้าพร้อมกัน
  */
-export const quizResultsKey = (courseId: number, quizId: number) =>
+export const quizResultsKey = (courseId: string, quizId: number) =>
   ['quiz-results', courseId, quizId] as const
 /** การทำทุกครั้งของผู้เรียน 1 คน (แถบเลือกครั้งในหน้า "ดู" — ขั้น 5.7 ข) */
-export const studentResultKey = (courseId: number, quizId: number, studentId: string) =>
+export const studentResultKey = (courseId: string, quizId: number, studentId: string) =>
   ['student-result', courseId, quizId, studentId] as const
 /** การทำ 1 ครั้งฉบับผู้สอน (มีเฉลย) — แยกจาก studentAttemptKey เพราะคำตอบคนละรูปแบบ (ที่อยู่เดียวกัน) */
-export const teacherAttemptKey = (courseId: number, attemptId: number) =>
+export const teacherAttemptKey = (courseId: string, attemptId: number) =>
   ['teacher-attempt', courseId, attemptId] as const
 
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
@@ -80,6 +80,16 @@ export function afterCourseSaved(queryClient: QueryClient): Promise<void> {
   return invalidate(queryClient, [...COURSE_LISTS, ADMIN_TERMS_KEY])
 }
 
+/**
+ * เปลี่ยนรหัสวิชา / ปี / ภาค = id ของวิชาเปลี่ยน : รายการเปลี่ยนเหมือนบันทึกปกติ + ทิ้งแคชทุกชุดของ id เดิม
+ * (ทุกชื่อแคชของวิชาในไฟล์นี้มี id ของวิชาอยู่ตำแหน่งที่ 2 ; id เดิมอาจถูกใช้กับวิชาใหม่ได้ภายหลัง)
+ * เรียกหลังพาไปที่อยู่ใหม่แล้ว — ไม่งั้นหน้าที่เปิดอยู่จะขอข้อมูลของ id เดิมซ้ำแล้วขึ้น "ไม่พบรายวิชา"
+ */
+export async function afterCourseIdChanged(queryClient: QueryClient, oldId: string): Promise<void> {
+  await afterCourseSaved(queryClient)
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[1] === oldId })
+}
+
 /** เปลี่ยนผู้สอน: จำนวนวิชาของผู้สอนเดิม / ใหม่เปลี่ยน (ตัวกรอง "ผู้สอน" แสดงเฉพาะคนที่มีวิชา) */
 export function afterTeacherChanged(queryClient: QueryClient): Promise<void> {
   return invalidate(queryClient, [...COURSE_LISTS, ADMIN_TEACHERS_KEY])
@@ -91,13 +101,13 @@ export function afterCourseCreated(queryClient: QueryClient): Promise<void> {
 }
 
 /** ลบรายวิชา: เหมือนสร้าง + ทิ้งข้อมูลของวิชานั้น (ไม่มีวิชานี้แล้ว ไม่ต้องโหลดใหม่) */
-export async function afterCourseDeleted(queryClient: QueryClient, courseId: number): Promise<void> {
+export async function afterCourseDeleted(queryClient: QueryClient, courseId: string): Promise<void> {
   await afterCourseCreated(queryClient)
   queryClient.removeQueries({ queryKey: courseKey(courseId) })
 }
 
 /** ข้อมูลของวิชานี้ทั้งหมด (หัวรายวิชา, รายชื่อ, ผลค้นหา) + รายการวิชา — ใช้เมื่อไม่แน่ใจว่าวิชาเปลี่ยนไปแค่ไหน */
-export function refreshCourse(queryClient: QueryClient, courseId: number): Promise<void> {
+export function refreshCourse(queryClient: QueryClient, courseId: string): Promise<void> {
   return invalidate(queryClient, [
     courseKey(courseId),
     rosterKey(courseId),
@@ -107,7 +117,7 @@ export function refreshCourse(queryClient: QueryClient, courseId: number): Promi
 }
 
 /** หลังแก้หน่วย / เนื้อหา (เพิ่ม แก้ ลบ เลื่อน เผยแพร่): โหลดรายการหน่วยของวิชานี้ใหม่ */
-export function refreshModules(queryClient: QueryClient, courseId: number): Promise<void> {
+export function refreshModules(queryClient: QueryClient, courseId: string): Promise<void> {
   return invalidate(queryClient, [modulesKey(courseId)])
 }
 
@@ -115,7 +125,7 @@ export function refreshModules(queryClient: QueryClient, courseId: number): Prom
  * หลังสร้าง / แก้ / เผยแพร่ / ลบแบบทดสอบ: รายการแบบทดสอบของวิชา (แท็บ + เลขในแท็บ) + แบบทดสอบชุดนั้น
  * quizId ไม่ส่ง = ทุกชุดของวิชานี้ (เช่น หลังลบ — ชุดที่ลบไม่มีแล้ว ล้างทิ้งให้หมด)
  */
-export function refreshQuizzes(queryClient: QueryClient, courseId: number, quizId?: number): Promise<void> {
+export function refreshQuizzes(queryClient: QueryClient, courseId: string, quizId?: number): Promise<void> {
   return invalidate(queryClient, [
     quizzesKey(courseId),
     quizId === undefined ? ['quiz', courseId] : quizKey(courseId, quizId),
@@ -128,7 +138,7 @@ export function refreshQuizzes(queryClient: QueryClient, courseId: number, quizI
  */
 export function refreshStudentQuiz(
   queryClient: QueryClient,
-  courseId: number,
+  courseId: string,
   quizId: number,
 ): Promise<void> {
   return invalidate(queryClient, [studentQuizzesKey(courseId), studentQuizKey(courseId, quizId)])

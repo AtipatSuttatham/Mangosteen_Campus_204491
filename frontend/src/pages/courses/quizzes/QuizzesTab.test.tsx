@@ -55,7 +55,7 @@ const DRAFT = makeQuiz(2, {
 })
 
 const renderTab = (isAdmin = false) =>
-  renderCoursePage('/courses/5/quizzes', null, null, isAdmin, {
+  renderCoursePage('/courses/204111-1-2569/quizzes', null, null, isAdmin, {
     prefillQuizzes: null,
     quizzes: <QuizzesTab />,
   })
@@ -114,7 +114,7 @@ describe('รายการแบบทดสอบ', () => {
     // "แก้ไข" พาไปหน้าแบบทดสอบ
     expect(within(draft).getByRole('link', { name: 'แก้ไข สอบย่อยครั้งที่ 2' })).toHaveAttribute(
       'href',
-      '/courses/5/quizzes/2',
+      '/courses/204111-1-2569/quizzes/2',
     )
   })
 
@@ -145,7 +145,7 @@ describe('เผยแพร่ / ลบ', () => {
       within(await row('สอบย่อยครั้งที่ 2')).getByRole('button', { name: 'เผยแพร่ สอบย่อยครั้งที่ 2' }),
     )
 
-    expect(api.runQuizAction).toHaveBeenCalledWith(5, 2, 'publish')
+    expect(api.runQuizAction).toHaveBeenCalledWith('204111-1-2569', 2, 'publish')
     expect(await screen.findByRole('alert')).toHaveTextContent('เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่')
   })
 
@@ -159,7 +159,7 @@ describe('เผยแพร่ / ลบ', () => {
       }),
     )
 
-    expect(api.runQuizAction).toHaveBeenCalledWith(5, 1, 'unpublish')
+    expect(api.runQuizAction).toHaveBeenCalledWith('204111-1-2569', 1, 'unpublish')
     await waitFor(() => expect(api.fetchQuizzes).toHaveBeenCalledTimes(2))
   })
 
@@ -175,7 +175,7 @@ describe('เผยแพร่ / ลบ', () => {
     api.fetchQuizzes.mockResolvedValue([PUBLISHED])
     await user.click(within(dialog).getByRole('button', { name: 'ลบแบบทดสอบ' }))
 
-    expect(api.deleteQuiz).toHaveBeenCalledWith(5, 2)
+    expect(api.deleteQuiz).toHaveBeenCalledWith('204111-1-2569', 2)
     expect(await screen.findByText('ลบ "สอบย่อยครั้งที่ 2" แล้ว')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'แบบทดสอบ', level: 2 })).toHaveFocus())
   })
@@ -212,8 +212,8 @@ describe('สร้างแบบทดสอบ (คด1)', () => {
     await user.selectOptions(within(dialog).getByLabelText('บท'), 'บทที่ 2 โครงสร้างควบคุม')
     await user.click(within(dialog).getByRole('button', { name: 'สร้างแบบทดสอบ' }))
 
-    expect(api.createQuiz).toHaveBeenCalledWith(5, { title: 'สอบย่อยครั้งที่ 3', module: 22 })
-    await waitFor(() => expect(router.state.location.pathname).toBe('/courses/5/quizzes/9'))
+    expect(api.createQuiz).toHaveBeenCalledWith('204111-1-2569', { title: 'สอบย่อยครั้งที่ 3', module: 22 })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/courses/204111-1-2569/quizzes/9'))
   })
 
   it('วิชายังไม่มีบท → ไม่มีสวิตช์แสดงท้ายบท ; สร้างแบบไม่ผูกบท', async () => {
@@ -226,6 +226,6 @@ describe('สร้างแบบทดสอบ (คด1)', () => {
     expect(within(dialog).queryByRole('switch')).not.toBeInTheDocument()
     await user.type(within(dialog).getByLabelText('ชื่อแบบทดสอบ'), 'แบบฝึกหัด')
     await user.click(within(dialog).getByRole('button', { name: 'สร้างแบบทดสอบ' }))
-    expect(api.createQuiz).toHaveBeenCalledWith(5, { title: 'แบบฝึกหัด', module: null })
+    expect(api.createQuiz).toHaveBeenCalledWith('204111-1-2569', { title: 'แบบฝึกหัด', module: null })
   })
 })

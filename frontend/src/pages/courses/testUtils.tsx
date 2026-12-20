@@ -16,7 +16,7 @@ import StudentsTab from './StudentsTab'
 
 export function makeCourse(overrides: Partial<Course> = {}): Course {
   return {
-    id: 5,
+    id: '204111-1-2569',
     academic_year: 2569,
     semester: 1,
     code: '204111',
@@ -78,7 +78,7 @@ export const emptyResult: AddStudentsResult = { added: [], reactivated: [], alre
  * ส่ง null + ปลอม api/quizzes เองเมื่อทดสอบแท็บแบบทดสอบ
  */
 export function renderCoursePage(
-  path = '/courses/5/students',
+  path = '/courses/204111-1-2569/students',
   settings: ReactNode = null,
   content: ReactNode = null,
   isAdmin = false,
@@ -89,7 +89,7 @@ export function renderCoursePage(
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (prefillQuizzes !== null) {
-    queryClient.setQueryData(quizzesKey(5), prefillQuizzes)
+    queryClient.setQueryData(quizzesKey('204111-1-2569'), prefillQuizzes)
     queryClient.setQueryDefaults(['quizzes'], { staleTime: Infinity })
   }
   const router = createMemoryRouter(

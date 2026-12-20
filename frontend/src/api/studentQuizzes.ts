@@ -70,15 +70,15 @@ export type AttemptSummary = {
 /** หน้าก่อนเริ่ม: แบบทดสอบ + การทำที่ผ่านมา (ครั้งล่าสุดก่อน) */
 export type StudentQuizDetail = StudentQuiz & { attempts: AttemptSummary[] }
 
-const quizzesPath = (courseId: number) => `/courses/${courseId}/quizzes/`
+const quizzesPath = (courseId: string) => `/courses/${courseId}/quizzes/`
 
 /** แบบทดสอบที่ผู้เรียนเห็นทั้งหมดของวิชา (เผยแพร่อยู่ หรือเคยทำแล้ว) เรียงตามที่สร้าง */
-export function fetchStudentQuizzes(courseId: number): Promise<StudentQuiz[]> {
+export function fetchStudentQuizzes(courseId: string): Promise<StudentQuiz[]> {
   return apiFetch<StudentQuiz[]>(quizzesPath(courseId))
 }
 
 /** แบบทดสอบ 1 ชุด + การทำที่ผ่านมาของฉัน (หน้าก่อนเริ่ม) — ไม่มีโจทย์ */
-export function fetchStudentQuiz(courseId: number, quizId: number): Promise<StudentQuizDetail> {
+export function fetchStudentQuiz(courseId: string, quizId: number): Promise<StudentQuizDetail> {
   return apiFetch<StudentQuizDetail>(`${quizzesPath(courseId)}${quizId}/`)
 }
 
@@ -144,14 +144,14 @@ export type Attempt = AttemptSummary & {
   results: Record<string, QuestionResult>
 }
 
-const attemptsPath = (courseId: number) => `/courses/${courseId}/attempts/`
+const attemptsPath = (courseId: string) => `/courses/${courseId}/attempts/`
 
 /**
  * เริ่มทำ → การทำครั้งใหม่ (created = true) หรือการทำที่ค้างอยู่ (false — กันเปิด 2 แท็บแล้วได้ 2 ครั้ง)
  * @throws ApiError 409 quiz_not_open / quiz_closed / quiz_no_attempts_left / quiz_empty
  */
 export async function startAttempt(
-  courseId: number,
+  courseId: string,
   quizId: number,
 ): Promise<{ attempt: Attempt; created: boolean }> {
   const { data, status } = await apiFetchWithStatus<Attempt>(`${quizzesPath(courseId)}${quizId}/attempts/`, {
@@ -161,7 +161,7 @@ export async function startAttempt(
 }
 
 /** การทำ 1 ครั้ง (โจทย์ + คำตอบที่บันทึกแล้ว / ผลหลังส่ง) — เลยเวลาแล้ว backend ปิดให้ก่อนตอบ */
-export function fetchAttempt(courseId: number, attemptId: number): Promise<Attempt> {
+export function fetchAttempt(courseId: string, attemptId: number): Promise<Attempt> {
   return apiFetch<Attempt>(`${attemptsPath(courseId)}${attemptId}/`)
 }
 
@@ -170,7 +170,7 @@ export function fetchAttempt(courseId: number, attemptId: number): Promise<Attem
  * @throws ApiError 409 quiz_time_over (หมดเวลา — backend ส่งให้แล้ว) / quiz_attempt_submitted (ส่งไปแล้ว)
  */
 export function saveAnswer(
-  courseId: number,
+  courseId: string,
   attemptId: number,
   questionId: number,
   response: AnswerResponse | null,
@@ -182,6 +182,6 @@ export function saveAnswer(
 }
 
 /** ส่งคำตอบ (ตรวจทันที — ขฝ1) ; เลยเวลาแล้ว = ส่งอัตโนมัติ ; ส่งซ้ำ = ผลเดิม */
-export function submitAttempt(courseId: number, attemptId: number): Promise<Attempt> {
+export function submitAttempt(courseId: string, attemptId: number): Promise<Attempt> {
   return apiFetch<Attempt>(`${attemptsPath(courseId)}${attemptId}/submit/`, { method: 'POST' })
 }

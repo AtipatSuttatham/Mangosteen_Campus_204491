@@ -69,7 +69,7 @@ beforeEach(() => {
 
 /** เปิดบทที่ 2 แล้วกด "อัปโหลดไฟล์" → คืนหน้าต่าง */
 async function openUpload() {
-  const view = renderCoursePage('/courses/5', null, <ContentTab />)
+  const view = renderCoursePage('/courses/204111-1-2569', null, <ContentTab />)
   await view.user.click(await screen.findByRole('button', { name: /โครงสร้างควบคุมทิศทาง/, expanded: false }))
   await view.user.click(screen.getByRole('button', { name: 'อัปโหลดไฟล์ในบทที่ 2' }))
   const dialog = await screen.findByRole('dialog', { name: 'อัปโหลดไฟล์' })
@@ -126,7 +126,7 @@ describe('เลือกไฟล์และส่ง', () => {
     expect(within(row(dialog, 'while-for-loop.pdf')).getByText('อัปโหลดแล้ว')).toBeInTheDocument()
     // ส่งเฉพาะไฟล์ที่ผ่าน เข้าบทที่กด
     expect(api.uploadContentFile).toHaveBeenCalledTimes(1)
-    expect(api.uploadContentFile).toHaveBeenCalledWith(5, 3, pdf, expect.anything())
+    expect(api.uploadContentFile).toHaveBeenCalledWith('204111-1-2569', 3, pdf, expect.anything())
     // รายการโหลดใหม่หลังส่งสำเร็จ
     await waitFor(() => expect(api.fetchModules).toHaveBeenCalledTimes(2))
 
@@ -155,7 +155,7 @@ describe('เลือกไฟล์และส่ง', () => {
       dataTransfer: { files: [file] },
     })
     expect(await within(dialog).findByText('อัปโหลดแล้ว 1 ไฟล์')).toBeInTheDocument()
-    expect(api.uploadContentFile).toHaveBeenCalledWith(5, 3, file, expect.anything())
+    expect(api.uploadContentFile).toHaveBeenCalledWith('204111-1-2569', 3, file, expect.anything())
   })
 
   it('ส่งทีละไฟล์: แถวที่รอคิวเอาออกได้ ; ความคืบหน้า → ส่งครบแล้วซ่อนปุ่มยกเลิก', async () => {
@@ -378,7 +378,7 @@ describe('แก้หลังตรวจขั้น 4.6 ข (กฮ1)', () =
     act(() => void router.navigate('/courses'))
     const ask = await screen.findByRole('alertdialog', { name: 'ออกจากหน้านี้ระหว่างอัปโหลด?' })
     await user.click(within(ask).getByRole('button', { name: 'อัปโหลดต่อ' }))
-    expect(router.state.location.pathname).toBe('/courses/5')
+    expect(router.state.location.pathname).toBe('/courses/204111-1-2569')
     expect(screen.getByRole('dialog', { name: 'อัปโหลดไฟล์' })).toBeInTheDocument()
 
     act(() => void router.navigate('/courses'))

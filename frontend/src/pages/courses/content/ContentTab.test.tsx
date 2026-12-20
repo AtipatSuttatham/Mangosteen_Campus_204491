@@ -61,7 +61,8 @@ const MODULES: Module[] = [
   makeModule(3, { title: 'ลิสต์และดิกชันนารี', is_published: false }),
 ]
 
-const renderTab = (isAdmin = false) => renderCoursePage('/courses/5', null, <ContentTab />, isAdmin)
+const renderTab = (isAdmin = false) =>
+  renderCoursePage('/courses/204111-1-2569', null, <ContentTab />, isAdmin)
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -84,8 +85,8 @@ describe('แท็บและรายการหน่วย', () => {
     // แท็บแบบทดสอบ (ขั้น 5.5 ก1) อยู่ถัดจากเนื้อหา — เลขคือจำนวนแบบทดสอบ (testUtils ใส่รายการว่างไว้)
     expect(links.map((link) => link.textContent)).toEqual(['เนื้อหา', 'แบบทดสอบ0', 'ผู้เรียน2', 'ตั้งค่า'])
     expect(links[0]).toHaveAttribute('aria-current', 'page')
-    expect(links[1]).toHaveAttribute('href', '/courses/5/quizzes')
-    expect(links[2]).toHaveAttribute('href', '/courses/5/students')
+    expect(links[1]).toHaveAttribute('href', '/courses/204111-1-2569/quizzes')
+    expect(links[2]).toHaveAttribute('href', '/courses/204111-1-2569/students')
   })
 
   it('แสดงหน่วยเรียงตามลำดับ + สถิติ + ป้ายสถานะ ; เริ่มต้นพับทุกหน่วย', async () => {
@@ -151,7 +152,7 @@ describe('จัดการหน่วย', () => {
     await user.type(within(dialog).getByLabelText('ชื่อบทเรียน'), '  ฟังก์ชัน ')
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกบทเรียน' }))
 
-    expect(api.createModule).toHaveBeenCalledWith(5, { title: 'ฟังก์ชัน', description: '' })
+    expect(api.createModule).toHaveBeenCalledWith('204111-1-2569', { title: 'ฟังก์ชัน', description: '' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     const { toggle } = await moduleCard('ฟังก์ชัน')
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -169,7 +170,9 @@ describe('จัดการหน่วย', () => {
     await user.type(title, 'ก้าวแรก')
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกบทเรียน' }))
 
-    await waitFor(() => expect(api.updateModule).toHaveBeenCalledWith(5, 1, { title: 'ก้าวแรก' }))
+    await waitFor(() =>
+      expect(api.updateModule).toHaveBeenCalledWith('204111-1-2569', 1, { title: 'ก้าวแรก' }),
+    )
   })
 
   it('ปุ่มเลื่อน: ตัวแรกกด ↑ ไม่ได้ ตัวสุดท้ายกด ↓ ไม่ได้ ; กด ↓ ส่งคำสั่งเลื่อน', async () => {
@@ -180,7 +183,7 @@ describe('จัดการหน่วย', () => {
     expect(screen.getByRole('button', { name: 'เลื่อน บทที่ 3 ลง' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'เลื่อน บทที่ 1 ลง' }))
 
-    expect(api.moveModule).toHaveBeenCalledWith(5, 1, 'down')
+    expect(api.moveModule).toHaveBeenCalledWith('204111-1-2569', 1, 'down')
     await waitFor(() => expect(api.fetchModules).toHaveBeenCalledTimes(2))
   })
 
@@ -216,7 +219,7 @@ describe('จัดการหน่วย', () => {
     api.fetchModules.mockResolvedValue([MODULES[1], MODULES[0], MODULES[2]] as Module[])
     await user.click(up)
 
-    expect(api.moveModule).toHaveBeenCalledWith(5, 2, 'up')
+    expect(api.moveModule).toHaveBeenCalledWith('204111-1-2569', 2, 'up')
     await waitFor(() => expect(up).toBeDisabled())
     await waitFor(() => expect(down).toHaveFocus())
     expect(down).toHaveAccessibleName('เลื่อน บทที่ 1 ลง')
@@ -227,9 +230,9 @@ describe('จัดการหน่วย', () => {
     const { user } = renderTab()
 
     await user.click(await screen.findByRole('button', { name: 'ยกเลิกเผยแพร่ บทที่ 1' }))
-    await waitFor(() => expect(api.runModuleAction).toHaveBeenCalledWith(5, 1, 'unpublish'))
+    await waitFor(() => expect(api.runModuleAction).toHaveBeenCalledWith('204111-1-2569', 1, 'unpublish'))
     await user.click(screen.getByRole('button', { name: 'เผยแพร่ บทที่ 3' }))
-    await waitFor(() => expect(api.runModuleAction).toHaveBeenCalledWith(5, 3, 'publish'))
+    await waitFor(() => expect(api.runModuleAction).toHaveBeenCalledWith('204111-1-2569', 3, 'publish'))
   })
 
   it('ทำไม่สำเร็จ → แถบแดงบอกเหตุผล', async () => {
@@ -254,7 +257,7 @@ describe('จัดการหน่วย', () => {
     expect(within(dialog).getByRole('button', { name: 'ยกเลิก' })).toHaveFocus()
     await user.click(within(dialog).getByRole('button', { name: 'ลบบทเรียน' }))
 
-    expect(api.deleteModule).toHaveBeenCalledWith(5, 2)
+    expect(api.deleteModule).toHaveBeenCalledWith('204111-1-2569', 2)
     expect(await screen.findByText('ลบบทเรียน "โครงสร้างควบคุมทิศทาง" แล้ว')).toHaveAttribute(
       'role',
       'status',
@@ -297,16 +300,16 @@ describe('จัดการแถวเนื้อหา', () => {
 
     expect(screen.getByRole('button', { name: 'เลื่อน สรุป ขึ้น' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'เลื่อน สไลด์: while และ for loop ขึ้น' }))
-    await waitFor(() => expect(api.moveContent).toHaveBeenCalledWith(5, 11, 'up'))
+    await waitFor(() => expect(api.moveContent).toHaveBeenCalledWith('204111-1-2569', 11, 'up'))
 
     await user.click(screen.getByRole('button', { name: 'เผยแพร่ วิดีโอ: if, elif, else' }))
-    await waitFor(() => expect(api.runContentAction).toHaveBeenCalledWith(5, 12, 'publish'))
+    await waitFor(() => expect(api.runContentAction).toHaveBeenCalledWith('204111-1-2569', 12, 'publish'))
 
     await user.click(screen.getByRole('button', { name: 'ลบ สไลด์: while และ for loop' }))
     const dialog = screen.getByRole('alertdialog', { name: 'ลบ "สไลด์: while และ for loop"?' })
     expect(within(dialog).getByText('ไฟล์ที่อัปโหลดไว้จะถูกลบไปด้วย')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'ลบเนื้อหา' }))
-    await waitFor(() => expect(api.deleteContent).toHaveBeenCalledWith(5, 11))
+    await waitFor(() => expect(api.deleteContent).toHaveBeenCalledWith('204111-1-2569', 11))
   })
 
   it('ทุกแถวมีปุ่มแก้ไข + ท้ายหน่วยมีปุ่มอัปโหลดไฟล์ / เขียนข้อความ / เพิ่มลิงก์', async () => {

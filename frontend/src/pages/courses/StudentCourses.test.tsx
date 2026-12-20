@@ -47,7 +47,7 @@ const fetchStudentQuizzes = vi.mocked(studentQuizzesApi.fetchStudentQuizzes)
 
 function makeStudentCourse(overrides: Partial<StudentCourse> = {}): StudentCourse {
   return {
-    id: 5,
+    id: '204111-1-2569',
     academic_year: 2569,
     semester: 1,
     code: '204111',
@@ -104,7 +104,7 @@ describe('รายวิชาของฉัน (ผู้เรียน)', (
     fetchMyStudentCourses.mockResolvedValue([
       makeStudentCourse(),
       makeStudentCourse({
-        id: 6,
+        id: '204100-2-2568',
         code: '204100',
         name: 'วิชาเก่า',
         academic_year: 2568,
@@ -115,7 +115,7 @@ describe('รายวิชาของฉัน (ผู้เรียน)', (
     const { user } = renderAt('/courses')
 
     const link = await screen.findByRole('link', { name: /Python พื้นฐาน/ })
-    expect(link).toHaveAttribute('href', '/courses/5')
+    expect(link).toHaveAttribute('href', '/courses/204111-1-2569')
     expect(link).toHaveTextContent('ผู้สอน กมล ศรีวงศ์')
     expect(joinButton()).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByLabelText('รหัสเข้าร่วม')).not.toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('รายวิชาของฉัน (ผู้เรียน)', (
   })
 
   it('เข้าร่วมสำเร็จ → แถบเขียว วิชาใหม่โผล่ในรายการ และพับส่วนเข้าร่วม (ฟ1)', async () => {
-    const course = makeStudentCourse({ id: 8, code: '204212', name: 'โครงสร้างข้อมูล' })
+    const course = makeStudentCourse({ id: '204212-1-2569', code: '204212', name: 'โครงสร้างข้อมูล' })
     fetchMyStudentCourses.mockResolvedValueOnce([]).mockResolvedValue([course])
     joinCourse.mockResolvedValue({ course, joined: true })
     const { user } = renderAt('/courses')
@@ -267,7 +267,7 @@ describe('หน้ารายวิชา (ผู้เรียน)', () => {
     fetchStudentCourse.mockResolvedValue(
       makeStudentCourse({ description: 'ปูพื้นฐาน **Python**\n\n- ตัวแปร\n- ฟังก์ชัน' }),
     )
-    renderAt('/courses/5')
+    renderAt('/courses/204111-1-2569')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Python พื้นฐาน' })).toBeInTheDocument()
     expect(screen.getByText('ผู้สอน กมล ศรีวงศ์')).toBeInTheDocument()
@@ -277,12 +277,12 @@ describe('หน้ารายวิชา (ผู้เรียน)', () => {
     expect(await screen.findByRole('heading', { name: 'ยังไม่มีเนื้อหาในรายวิชานี้' })).toBeInTheDocument()
     // ผู้เรียนไม่มีแท็บของผู้สอน
     expect(screen.queryByText('แท็บผู้เรียนของผู้สอน')).not.toBeInTheDocument()
-    expect(fetchStudentCourse).toHaveBeenCalledWith(5)
+    expect(fetchStudentCourse).toHaveBeenCalledWith('204111-1-2569')
   })
 
   it('ไม่มีคำอธิบาย → ไม่แสดงส่วนเกี่ยวกับรายวิชา ; วิชาที่ปิดแล้วมีป้ายและข้อความดูย้อนหลัง', async () => {
     fetchStudentCourse.mockResolvedValue(makeStudentCourse({ description: '  ', is_closed: true }))
-    renderAt('/courses/5')
+    renderAt('/courses/204111-1-2569')
 
     await screen.findByRole('heading', { level: 1, name: 'Python พื้นฐาน' })
     expect(screen.queryByRole('heading', { name: 'เกี่ยวกับรายวิชา' })).not.toBeInTheDocument()
@@ -294,7 +294,7 @@ describe('หน้ารายวิชา (ผู้เรียน)', () => {
     fetchStudentCourse
       .mockRejectedValueOnce(new ApiError(500, 'server_error'))
       .mockResolvedValue(makeStudentCourse())
-    const { user } = renderAt('/courses/5')
+    const { user } = renderAt('/courses/204111-1-2569')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('โหลดรายวิชาไม่สำเร็จ')
     await user.click(screen.getByRole('button', { name: 'ลองอีกครั้ง' }))
@@ -303,13 +303,13 @@ describe('หน้ารายวิชา (ผู้เรียน)', () => {
 
   it('ไม่ได้เรียนวิชานี้ (404) → ไม่พบรายวิชา', async () => {
     fetchStudentCourse.mockRejectedValue(new ApiError(404, 'not_found'))
-    renderAt('/courses/99')
+    renderAt('/courses/999999-1-2569')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('ไม่พบรายวิชา')
   })
 
   it('เปิดแท็บตั้งค่าของผู้สอน → ไม่พบรายวิชา และไม่เรียก API', async () => {
-    renderAt('/courses/5/settings')
+    renderAt('/courses/204111-1-2569/settings')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('ไม่พบรายวิชา')
     expect(screen.queryByText('แท็บตั้งค่าของผู้สอน')).not.toBeInTheDocument()

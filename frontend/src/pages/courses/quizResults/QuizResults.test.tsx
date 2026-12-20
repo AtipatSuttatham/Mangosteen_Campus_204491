@@ -236,7 +236,7 @@ beforeEach(() => {
 
 describe('แท็บผลการทำ', () => {
   it('ตัวเลขสรุป + ป้ายสถานะ ส่งแล้ว / กำลังทำ เหลือ 8 นาที / ยังไม่ทำ ; ไม่มี "รอตรวจ"', async () => {
-    renderAt('/courses/5/quizzes/3/results')
+    renderAt('/courses/204111-1-2569/quizzes/3/results')
 
     expect(await screen.findByText('ทำแล้ว')).toBeInTheDocument()
     expect(screen.getAllByText('จาก 42 คน').length).toBeGreaterThan(0)
@@ -249,22 +249,22 @@ describe('แท็บผลการทำ', () => {
   })
 
   it('"ดู" มีเฉพาะคนที่ส่งแล้ว และพาไปหน้าการทำของคนนั้น', async () => {
-    renderAt('/courses/5/quizzes/3/results')
+    renderAt('/courses/204111-1-2569/quizzes/3/results')
 
     const table = await screen.findByRole('table')
     const links = within(table).getAllByRole('link')
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAccessibleName('ดูการทำของ สมใจ รักเรียน')
-    expect(links[0]).toHaveAttribute('href', '/courses/5/quizzes/3/results/670510123')
+    expect(links[0]).toHaveAttribute('href', '/courses/204111-1-2569/quizzes/3/results/670510123')
   })
 
   it('ตัวกรอง "ยังไม่ทำ" เก็บในที่อยู่ของหน้า และส่งไปกับคำขอ', async () => {
-    const { user, router } = renderAt('/courses/5/quizzes/3/results')
+    const { user, router } = renderAt('/courses/204111-1-2569/quizzes/3/results')
 
     await user.click(await screen.findByRole('button', { name: /ยังไม่ทำ/ }))
 
     expect(router.state.location.search).toBe('?filter=not_started')
-    expect(api.fetchQuizResults).toHaveBeenLastCalledWith(5, 3, {
+    expect(api.fetchQuizResults).toHaveBeenLastCalledWith('204111-1-2569', 3, {
       filter: 'not_started',
       search: '',
       page: 1,
@@ -272,21 +272,25 @@ describe('แท็บผลการทำ', () => {
   })
 
   it('ค่าตัวกรองแปลก ๆ ในที่อยู่ (filter=pending) = ทั้งหมด', async () => {
-    renderAt('/courses/5/quizzes/3/results?filter=pending')
+    renderAt('/courses/204111-1-2569/quizzes/3/results?filter=pending')
 
     await screen.findByRole('table')
-    expect(api.fetchQuizResults).toHaveBeenCalledWith(5, 3, { filter: 'all', search: '', page: 1 })
+    expect(api.fetchQuizResults).toHaveBeenCalledWith('204111-1-2569', 3, {
+      filter: 'all',
+      search: '',
+      page: 1,
+    })
   })
 })
 
 describe('หน้า "ดู" การทำของผู้เรียน', () => {
   it('เปิดครั้งที่นับ (คะแนนสูงสุด) ก่อน ; หัวมีชื่อ รหัส ทำไปแล้วกี่ครั้ง คะแนนที่นับ', async () => {
-    renderAt('/courses/5/quizzes/3/results/670510123')
+    renderAt('/courses/204111-1-2569/quizzes/3/results/670510123')
 
     expect(await screen.findByRole('heading', { level: 1, name: /สมใจ รักเรียน/ })).toBeInTheDocument()
     expect(screen.getByText('ทำไปแล้ว 3 จาก 3 ครั้ง')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'ครั้งที่ 2' })).toBeInTheDocument()
-    expect(api.fetchTeacherAttempt).toHaveBeenCalledWith(5, 902)
+    expect(api.fetchTeacherAttempt).toHaveBeenCalledWith('204111-1-2569', 902)
     expect(screen.getByRole('link', { name: 'ครั้งที่ 2 ได้ 5 จาก 8 คะแนน' })).toHaveAttribute(
       'aria-current',
       'true',
@@ -294,7 +298,7 @@ describe('หน้า "ดู" การทำของผู้เรียน
   })
 
   it('ครั้งที่กำลังทำไม่ใช่ลิงก์ (ดูได้หลังส่ง — คฟ1)', async () => {
-    renderAt('/courses/5/quizzes/3/results/670510123')
+    renderAt('/courses/204111-1-2569/quizzes/3/results/670510123')
 
     const nav = await screen.findByRole('navigation', { name: 'การทำแต่ละครั้ง' })
     expect(within(nav).getAllByRole('link')).toHaveLength(2)
@@ -302,7 +306,7 @@ describe('หน้า "ดู" การทำของผู้เรียน
   })
 
   it('เลือกครั้งอื่น → ?attempt= ในที่อยู่ + โหลดครั้งนั้น', async () => {
-    const { user, router } = renderAt('/courses/5/quizzes/3/results/670510123')
+    const { user, router } = renderAt('/courses/204111-1-2569/quizzes/3/results/670510123')
 
     await user.click(await screen.findByRole('link', { name: 'ครั้งที่ 1 ได้ 3 จาก 8 คะแนน' }))
 
@@ -311,7 +315,7 @@ describe('หน้า "ดู" การทำของผู้เรียน
   })
 
   it('คำตอบ + ป้ายตัดสิน + เฉลย: ถูก/ผิดใส่เครื่องหมายคำพูด ; จับคู่ทีละคู่ ; ไม่ได้ตอบ', async () => {
-    renderAt('/courses/5/quizzes/3/results/670510123')
+    renderAt('/courses/204111-1-2569/quizzes/3/results/670510123')
 
     expect(await screen.findByText('"ถูก"')).toBeInTheDocument()
     expect(screen.getByText('"ผิด"')).toBeInTheDocument() // เฉลยข้อถูก/ผิด
@@ -325,7 +329,7 @@ describe('หน้า "ดู" การทำของผู้เรียน
 
   it('ผู้เรียนไม่มีการทำ (404) → "ไม่พบการทำของผู้เรียน"', async () => {
     api.fetchStudentResult.mockRejectedValue(new ApiError(404, 'not_found'))
-    renderAt('/courses/5/quizzes/3/results/99')
+    renderAt('/courses/204111-1-2569/quizzes/3/results/99')
 
     expect(await screen.findByText('ไม่พบการทำของผู้เรียน')).toBeInTheDocument()
   })

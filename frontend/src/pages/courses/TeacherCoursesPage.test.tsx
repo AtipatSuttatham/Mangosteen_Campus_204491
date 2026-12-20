@@ -22,7 +22,7 @@ const fetchMyCourses = vi.mocked(coursesApi.fetchMyCourses)
 const createCourse = vi.mocked(coursesApi.createCourse)
 
 /** สร้างรายวิชาสมมติ */
-function makeCourse(id: number, overrides: Partial<Course> = {}): Course {
+function makeCourse(id: string, overrides: Partial<Course> = {}): Course {
   return {
     id,
     academic_year: 2569,
@@ -46,9 +46,14 @@ function makeCourse(id: number, overrides: Partial<Course> = {}): Course {
 
 /** รายวิชาตัวอย่างตาม board: 2569/1 มี 3 วิชา, 2568/2 มี 1 วิชา (ปิดแล้ว) */
 const COURSES: Course[] = [
-  makeCourse(1),
-  makeCourse(2, { code: '204212', name: 'โครงสร้างข้อมูล', student_count: 31, join_code_enabled: false }),
-  makeCourse(3, {
+  makeCourse('204111-1-2569'),
+  makeCourse('204212-1-2569', {
+    code: '204212',
+    name: 'โครงสร้างข้อมูล',
+    student_count: 31,
+    join_code_enabled: false,
+  }),
+  makeCourse('204331-1-2569', {
     code: '204331',
     name: 'วิศวกรรมซอฟต์แวร์',
     is_published: false,
@@ -57,7 +62,7 @@ const COURSES: Course[] = [
     join_code: null,
     can_delete: true,
   }),
-  makeCourse(4, { academic_year: 2568, semester: 2, is_closed: true, student_count: 38 }),
+  makeCourse('204111-2-2568', { academic_year: 2568, semester: 2, is_closed: true, student_count: 38 }),
 ]
 
 function renderPage(entry: string | { pathname: string; state: unknown } = '/courses') {
@@ -166,7 +171,7 @@ describe('ลิงก์และข้อความจากหน้าร�
     renderPage()
 
     const link = (await screen.findByText('วิศวกรรมซอฟต์แวร์')).closest('a')
-    expect(link).toHaveAttribute('href', '/courses/3')
+    expect(link).toHaveAttribute('href', '/courses/204331-1-2569')
   })
 
   it('ลบรายวิชาแล้วกลับมา → แถบเขียวจากแท็บตั้งค่า', async () => {
@@ -196,7 +201,7 @@ describe('หน้าต่างสร้างรายวิชา', () => {
 
   it('สร้างสำเร็จ → ส่งข้อมูลที่ตัดช่องว่างแล้ว แล้วพาไปหน้ารายวิชาที่เพิ่งสร้าง', async () => {
     const { user, dialog } = await openDialog()
-    createCourse.mockResolvedValue(makeCourse(9, { code: '204999', name: 'ปัญญาประดิษฐ์' }))
+    createCourse.mockResolvedValue(makeCourse('204009-1-2569', { code: '204999', name: 'ปัญญาประดิษฐ์' }))
     await user.clear(within(dialog).getByLabelText('ปีการศึกษา'))
     await user.type(within(dialog).getByLabelText('ปีการศึกษา'), '2570')
     await user.selectOptions(within(dialog).getByLabelText('ภาคเรียน'), '2')

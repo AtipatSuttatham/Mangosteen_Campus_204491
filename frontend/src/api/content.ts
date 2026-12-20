@@ -97,11 +97,11 @@ export type MoveDirection = 'up' | 'down'
 /** ปุ่มจัดการของหน่วย / เนื้อหา — ส่วนต่อท้ายที่อยู่ */
 export type ContentAction = 'publish' | 'unpublish'
 
-const modulesPath = (courseId: number) => `/courses/${courseId}/modules/`
-const contentsPath = (courseId: number) => `/courses/${courseId}/contents/`
+const modulesPath = (courseId: string) => `/courses/${courseId}/modules/`
+const contentsPath = (courseId: string) => `/courses/${courseId}/contents/`
 
 /** หน่วยทั้งหมดของวิชา + เนื้อหาทุกสถานะ (ผู้สอนเจ้าของ / ผู้ดูแลระบบ) */
-export function fetchModules(courseId: number): Promise<Module[]> {
+export function fetchModules(courseId: string): Promise<Module[]> {
   return apiFetch<Module[]>(modulesPath(courseId))
 }
 
@@ -109,7 +109,7 @@ export function fetchModules(courseId: number): Promise<Module[]> {
  * หน่วย + เนื้อหาที่เผยแพร่ของวิชา สำหรับผู้เรียน (ขั้น 4.7 ก) — ที่อยู่เดียวกับ fetchModules
  * @throws ApiError not_found (ไม่ได้เรียนอยู่ / ถูกถอน / วิชายังไม่เผยแพร่)
  */
-export function fetchStudentModules(courseId: number): Promise<StudentModule[]> {
+export function fetchStudentModules(courseId: string): Promise<StudentModule[]> {
   return apiFetch<StudentModule[]>(modulesPath(courseId))
 }
 
@@ -117,13 +117,13 @@ export function fetchStudentModules(courseId: number): Promise<StudentModule[]> 
  * เพิ่มหน่วย (ต่อท้าย ยังไม่เผยแพร่)
  * @throws ApiError validation_error (title) / content_read_only / course_closed
  */
-export function createModule(courseId: number, data: ModuleInput): Promise<Module> {
+export function createModule(courseId: string, data: ModuleInput): Promise<Module> {
   return apiFetch<Module>(modulesPath(courseId), { method: 'POST', body: data })
 }
 
 /** แก้ชื่อ / คำอธิบายหน่วย (ส่งเฉพาะช่องที่แก้) */
 export function updateModule(
-  courseId: number,
+  courseId: string,
   moduleId: number,
   data: Partial<ModuleInput>,
 ): Promise<Module> {
@@ -131,17 +131,17 @@ export function updateModule(
 }
 
 /** ลบหน่วย (เนื้อหา + ไฟล์ในหน่วยหายตาม) */
-export function deleteModule(courseId: number, moduleId: number): Promise<void> {
+export function deleteModule(courseId: string, moduleId: number): Promise<void> {
   return apiFetch<void>(`${modulesPath(courseId)}${moduleId}/`, { method: 'DELETE' })
 }
 
 /** เผยแพร่ / ยกเลิกการเผยแพร่หน่วย */
-export function runModuleAction(courseId: number, moduleId: number, action: ContentAction): Promise<Module> {
+export function runModuleAction(courseId: string, moduleId: number, action: ContentAction): Promise<Module> {
   return apiFetch<Module>(`${modulesPath(courseId)}${moduleId}/${action}/`, { method: 'POST' })
 }
 
 /** เลื่อนหน่วยขึ้น / ลง 1 ตำแหน่ง */
-export function moveModule(courseId: number, moduleId: number, direction: MoveDirection): Promise<Module> {
+export function moveModule(courseId: string, moduleId: number, direction: MoveDirection): Promise<Module> {
   return apiFetch<Module>(`${modulesPath(courseId)}${moduleId}/move/`, {
     method: 'POST',
     body: { direction },
@@ -149,13 +149,13 @@ export function moveModule(courseId: number, moduleId: number, direction: MoveDi
 }
 
 /** ลบเนื้อหา (ไฟล์หายตาม) */
-export function deleteContent(courseId: number, contentId: number): Promise<void> {
+export function deleteContent(courseId: string, contentId: number): Promise<void> {
   return apiFetch<void>(`${contentsPath(courseId)}${contentId}/`, { method: 'DELETE' })
 }
 
 /** เผยแพร่ / ยกเลิกการเผยแพร่เนื้อหา */
 export function runContentAction(
-  courseId: number,
+  courseId: string,
   contentId: number,
   action: ContentAction,
 ): Promise<Content> {
@@ -163,7 +163,7 @@ export function runContentAction(
 }
 
 /** เลื่อนเนื้อหาขึ้น / ลง 1 ตำแหน่งในหน่วย */
-export function moveContent(courseId: number, contentId: number, direction: MoveDirection): Promise<Content> {
+export function moveContent(courseId: string, contentId: number, direction: MoveDirection): Promise<Content> {
   return apiFetch<Content>(`${contentsPath(courseId)}${contentId}/move/`, {
     method: 'POST',
     body: { direction },
@@ -190,7 +190,7 @@ export type ContentChanges = Partial<{
   show_title: boolean
 }>
 
-const moduleContentsPath = (courseId: number, moduleId: number) =>
+const moduleContentsPath = (courseId: string, moduleId: number) =>
   `${modulesPath(courseId)}${moduleId}/contents/`
 
 /**
@@ -198,7 +198,7 @@ const moduleContentsPath = (courseId: number, moduleId: number) =>
  * @throws ApiError validation_error (title) / content_read_only / course_closed
  */
 export function createTextContent(
-  courseId: number,
+  courseId: string,
   moduleId: number,
   data: TextContentInput,
 ): Promise<Content> {
@@ -210,7 +210,7 @@ export function createTextContent(
  * @throws ApiError validation_error (url: invalid / blank) / content_read_only / course_closed
  */
 export function createLinkContent(
-  courseId: number,
+  courseId: string,
   moduleId: number,
   data: LinkContentInput,
 ): Promise<Content> {
@@ -222,7 +222,7 @@ export function createLinkContent(
  * @throws ApiError validation_error / content_kind_mismatch (แก้ลิงก์แล้วชนิดเปลี่ยน) / course_closed
  */
 export function updateContent(
-  courseId: number,
+  courseId: string,
   contentId: number,
   changes: ContentChanges,
 ): Promise<Content> {
@@ -237,7 +237,7 @@ export function updateContent(
  *         UploadAbortedError เมื่อผู้ใช้กดยกเลิก
  */
 export function uploadContentFile(
-  courseId: number,
+  courseId: string,
   moduleId: number,
   file: File,
   options: UploadOptions = {},
@@ -253,7 +253,7 @@ export function uploadContentFile(
  *         UploadAbortedError เมื่อผู้ใช้กดหยุด
  */
 export function replaceContentFile(
-  courseId: number,
+  courseId: string,
   contentId: number,
   file: File,
   options: UploadOptions = {},

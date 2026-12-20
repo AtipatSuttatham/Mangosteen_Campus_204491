@@ -24,6 +24,7 @@ import { ApiError } from '../../api/client'
 import { fetchCourse } from '../../api/courses'
 import { errorMessage } from '../../api/errors'
 import { Button, Card } from '../../components/ui'
+import { parseCourseId } from '../../lib/courseId'
 import { ManagingBanner, Notice, StateMessage, type NoticeValue } from './courseBits'
 import { courseKey } from './courseCache'
 import { CourseHeader } from './CourseHeader'
@@ -33,9 +34,8 @@ import type { CoursePageContext } from './useCoursePage'
 /** isAdmin: ผู้ดูแลระบบจัดการแทนผู้สอน (CourseRoutes ส่งมาจากบทบาทของผู้ที่เข้าสู่ระบบ — ขั้น 3.8) */
 export default function CoursePage({ isAdmin = false }: { isAdmin?: boolean }) {
   const { t } = useTranslation()
-  const { courseId } = useParams()
-  const id = Number(courseId)
-  const validId = Number.isInteger(id) && id > 0
+  const id = parseCourseId(useParams().courseId) ?? ''
+  const validId = id !== ''
   const { pathname } = useLocation()
 
   // แถบข้อความใต้หัวรายวิชา — อยู่จนกว่าจะมีข้อความใหม่หรือเปลี่ยนแท็บ

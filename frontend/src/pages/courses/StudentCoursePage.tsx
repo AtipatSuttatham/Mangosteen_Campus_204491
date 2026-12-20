@@ -22,6 +22,7 @@ import { ApiError } from '../../api/client'
 import { fetchStudentCourse, type StudentCourse } from '../../api/courses'
 import { errorMessage } from '../../api/errors'
 import { Button, Card, Markdown } from '../../components/ui'
+import { parseCourseId } from '../../lib/courseId'
 import { fetchStudentModules, type StudentModule } from '../../api/content'
 import { fetchStudentQuizzes } from '../../api/studentQuizzes'
 import { CalyxPattern } from '../../components/brand/CalyxPattern'
@@ -38,12 +39,11 @@ type StudentTab = 'lessons' | 'quizzes'
 
 export default function StudentCoursePage() {
   const { t } = useTranslation()
-  const { courseId } = useParams()
-  const id = Number(courseId)
+  const id = parseCourseId(useParams().courseId) ?? ''
   // แท็บจากที่อยู่ย่อย — ที่อยู่ของผู้สอน (แท็บผู้เรียน / ตั้งค่า) ไม่มีสำหรับผู้เรียน → ไม่พบ
   const rest = (useMatch('/courses/:courseId/*')?.params['*'] ?? '').replace(/\/$/, '')
   const tab: StudentTab | undefined = rest === '' ? 'lessons' : rest === 'quizzes' ? 'quizzes' : undefined
-  const validId = Number.isInteger(id) && id > 0 && tab !== undefined
+  const validId = id !== '' && tab !== undefined
 
   const { data, error, isPending, refetch } = useQuery({
     queryKey: studentCourseKey(id),
@@ -142,7 +142,7 @@ const contentsOf = (modules: StudentModule[]) => modules.flatMap((module) => mod
  *   ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = แสดงบทเรียนไปก่อนโดยไม่มีแบบทดสอบ (บทเรียนไม่ต้องรอ —
  *   แท็บแบบทดสอบบอกปัญหาและมีปุ่มลองใหม่อยู่แล้ว)
  */
-function Lessons({ courseId }: { courseId: number }) {
+function Lessons({ courseId }: { courseId: string }) {
   const { t } = useTranslation()
   const { data, error, isPending, refetch, dataUpdatedAt } = useQuery({
     queryKey: studentModulesKey(courseId),

@@ -65,7 +65,7 @@ const MODULES: Module[] = [
   makeModule(3, { title: 'ฟังก์ชัน' }),
 ]
 
-const renderTab = () => renderCoursePage('/courses/5', null, <ContentTab />)
+const renderTab = () => renderCoursePage('/courses/204111-1-2569', null, <ContentTab />)
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -110,7 +110,7 @@ describe('เขียนข้อความ', () => {
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
     // ไม่ได้แตะสวิตช์ซ่อนหัวข้อ → ส่ง show_title: true (ค่าเริ่มต้น แสดงหัวข้อ)
-    expect(api.createTextContent).toHaveBeenCalledWith(5, 3, {
+    expect(api.createTextContent).toHaveBeenCalledWith('204111-1-2569', 3, {
       title: 'สรุปบท',
       body: 'เงื่อนไข **สำคัญ**',
       show_title: true,
@@ -137,7 +137,11 @@ describe('เขียนข้อความ', () => {
     api.createTextContent.mockResolvedValue(makeContent(20, { module: 3, title: 'โจทย์', show_title: false }))
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
-    expect(api.createTextContent).toHaveBeenCalledWith(5, 3, { title: 'โจทย์', body: '', show_title: false })
+    expect(api.createTextContent).toHaveBeenCalledWith('204111-1-2569', 3, {
+      title: 'โจทย์',
+      body: '',
+      show_title: false,
+    })
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
   })
 })
@@ -167,7 +171,7 @@ describe('เพิ่มลิงก์', () => {
     expect(await within(dialog).findByText('รูปแบบไม่ถูกต้อง')).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'เพิ่มลิงก์' }))
-    expect(api.createLinkContent).toHaveBeenLastCalledWith(5, 2, {
+    expect(api.createLinkContent).toHaveBeenLastCalledWith('204111-1-2569', 2, {
       url: 'https://youtu.be/Zp5MuPOtsSY',
       show_title: true,
     })
@@ -190,7 +194,7 @@ describe('แก้ไขเนื้อหา', () => {
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
-    expect(api.updateContent).toHaveBeenCalledWith(5, 15, { show_title: false })
+    expect(api.updateContent).toHaveBeenCalledWith('204111-1-2569', 15, { show_title: false })
   })
 
   it('ไม่ได้แก้อะไร → ปิดหน้าต่างโดยไม่ส่งคำขอ', async () => {
@@ -217,7 +221,7 @@ describe('แก้ไขเนื้อหา', () => {
     api.updateContent.mockResolvedValue({ ...TEXT, module: 3 })
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
-    expect(api.updateContent).toHaveBeenCalledWith(5, 10, { module: 3 })
+    expect(api.updateContent).toHaveBeenCalledWith('204111-1-2569', 10, { module: 3 })
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: /ฟังก์ชัน/, expanded: true })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'บทเรียน' })).toHaveFocus())
@@ -249,8 +253,8 @@ describe('แก้ไขเนื้อหา', () => {
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
-    expect(api.replaceContentFile).toHaveBeenCalledWith(5, 11, file, expect.anything())
-    expect(api.updateContent).toHaveBeenCalledWith(5, 11, { allow_download: true })
+    expect(api.replaceContentFile).toHaveBeenCalledWith('204111-1-2569', 11, file, expect.anything())
+    expect(api.updateContent).toHaveBeenCalledWith('204111-1-2569', 11, { allow_download: true })
     expect(api.replaceContentFile.mock.invocationCallOrder[0]).toBeLessThan(
       api.updateContent.mock.invocationCallOrder[0]!,
     )
@@ -359,7 +363,9 @@ describe('แก้ไขเนื้อหา', () => {
     api.updateContent.mockRejectedValue(new ApiError(409, 'content_kind_mismatch'))
     await user.click(within(dialog).getByRole('button', { name: 'บันทึกเนื้อหา' }))
 
-    expect(api.updateContent).toHaveBeenCalledWith(5, 15, { url: 'https://youtu.be/Zp5MuPOtsSY' })
+    expect(api.updateContent).toHaveBeenCalledWith('204111-1-2569', 15, {
+      url: 'https://youtu.be/Zp5MuPOtsSY',
+    })
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'เปลี่ยนชนิดเนื้อหาไม่ได้ ถ้าต้องการชนิดอื่นให้ลบแล้วเพิ่มใหม่',
     )

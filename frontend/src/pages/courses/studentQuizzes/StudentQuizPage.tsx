@@ -31,6 +31,7 @@ import { errorMessage } from '../../../api/errors'
 import { fetchStudentQuiz, startAttempt, type StudentQuizDetail } from '../../../api/studentQuizzes'
 import { Button, buttonClassName, Card, ConfirmDialog, Markdown } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/datetime'
+import { parseCourseId } from '../../../lib/courseId'
 import { StateMessage } from '../courseBits'
 import {
   refreshStudentQuiz,
@@ -49,12 +50,11 @@ import type { QuizIntroFrom } from './StudentQuizRow'
 export default function StudentQuizPage() {
   const { t } = useTranslation()
   const params = useParams()
-  const courseId = Number(params.courseId)
+  const courseId = parseCourseId(params.courseId) ?? ''
   const quizId = Number(params.quizId)
   // ที่อยู่ย่อยของผู้สอน (/questions, /settings) ไม่มีสำหรับผู้เรียน
   const rest = useMatch('/courses/:courseId/quizzes/:quizId/*')?.params['*'] ?? ''
-  const valid =
-    [courseId, quizId].every((id) => Number.isInteger(id) && id > 0) && rest.replace(/\/$/, '') === ''
+  const valid = courseId !== '' && Number.isInteger(quizId) && quizId > 0 && rest.replace(/\/$/, '') === ''
   const locationState = useLocation().state as { from?: QuizIntroFrom } | null
   const from = locationState?.from
 
@@ -152,7 +152,7 @@ function moduleNumber(quiz: StudentQuizDetail, modules: { id: number }[] | undef
 }
 
 type QuizIntroProps = {
-  courseId: number
+  courseId: string
   quiz: StudentQuizDetail
   courseClosed: boolean
   moduleNumber: number | null
@@ -241,7 +241,7 @@ function QuizIntro({ courseId, quiz, courseClosed, moduleNumber }: QuizIntroProp
  *   ข้อมูลการทำที่ได้ใส่แคชไว้เลย หน้าทำจึงไม่ต้องโหลดซ้ำ (และนาฬิกาเริ่มจากเวลาที่ได้คำตอบจริง)
  * - เริ่มไม่ได้ (409 — เช่นผู้สอนเพิ่งปิด) → บอกเหตุในกล่อง + โหลดข้อมูลแบบทดสอบใหม่ (กล่องจะเปลี่ยนเป็นเหตุที่เริ่มไม่ได้)
  */
-function StartPanel({ courseId, quiz }: { courseId: number; quiz: StudentQuizDetail }) {
+function StartPanel({ courseId, quiz }: { courseId: string; quiz: StudentQuizDetail }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()

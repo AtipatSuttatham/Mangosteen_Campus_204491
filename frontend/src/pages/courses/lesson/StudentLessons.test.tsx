@@ -60,7 +60,7 @@ function modules(link = 'old'): StudentModule[] {
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter([{ path: '/courses/:courseId', element: <StudentCoursePage /> }], {
-    initialEntries: ['/courses/5'],
+    initialEntries: ['/courses/204111-1-2569'],
   })
   render(
     <QueryClientProvider client={queryClient}>
@@ -76,7 +76,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   fetchStudentQuizzes.mockResolvedValue([])
   fetchStudentCourse.mockResolvedValue({
-    id: 5,
+    id: '204111-1-2569',
     academic_year: 2569,
     semester: 1,
     code: '204111',
@@ -104,7 +104,7 @@ describe('บทเรียนของผู้เรียน', () => {
     expect(first).toHaveTextContent('2 รายการ')
     expect(moduleButton(/ฟังก์ชัน/)).toHaveTextContent('ยังไม่มีเนื้อหา')
     expect(screen.queryByRole('heading', { level: 4 })).not.toBeInTheDocument()
-    expect(fetchStudentModules).toHaveBeenCalledWith(5)
+    expect(fetchStudentModules).toHaveBeenCalledWith('204111-1-2569')
   })
 
   it('เปิดหน่วย: คำอธิบาย + เนื้อหาเรียงต่อกัน ; เปิดได้หลายหน่วยพร้อมกัน ; กดซ้ำพับ', async () => {

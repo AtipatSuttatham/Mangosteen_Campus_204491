@@ -125,7 +125,11 @@ describe('แท็บผู้เรียน', () => {
     await user.click(screen.getByRole('button', { name: /ถูกถอน/ }))
 
     await waitFor(() =>
-      expect(fetchRoster).toHaveBeenLastCalledWith(5, { status: 'dropped', search: '', page: 1 }),
+      expect(fetchRoster).toHaveBeenLastCalledWith('204111-1-2569', {
+        status: 'dropped',
+        search: '',
+        page: 1,
+      }),
     )
     const table = await screen.findByRole('table')
     expect(await within(table).findAllByRole('button', { name: 'เพิ่มกลับ' })).toHaveLength(1)
@@ -140,7 +144,7 @@ describe('แท็บผู้เรียน', () => {
       ...emptyResult,
       failed: [{ identifier: '670513', reason: 'suspended' }],
     })
-    const { user } = renderPage('/courses/5/students?status=dropped')
+    const { user } = renderPage('/courses/204111-1-2569/students?status=dropped')
 
     await user.click(within(await screen.findByRole('table')).getByRole('button', { name: 'เพิ่มกลับ' }))
 
@@ -159,7 +163,7 @@ describe('แท็บผู้เรียน', () => {
     await user.click(within(dialog).getByRole('button', { name: 'ถอน' }))
 
     expect(await screen.findByText('ถอน ชื่อ1 สกุล1 ออกจากรายวิชาแล้ว')).toBeInTheDocument()
-    expect(dropStudent).toHaveBeenCalledWith(5, 1)
+    expect(dropStudent).toHaveBeenCalledWith('204111-1-2569', 1)
     expect(fetchCourse).toHaveBeenCalledTimes(2)
   })
 
@@ -226,7 +230,7 @@ describe('หน้าต่างเพิ่มผู้เรียน', () =
     await user.click(add)
 
     expect(await within(dialog).findByText('เพิ่มแล้ว')).toBeInTheDocument()
-    expect(addStudents).toHaveBeenCalledWith(5, ['6705111'])
+    expect(addStudents).toHaveBeenCalledWith('204111-1-2569', ['6705111'])
     await user.click(within(dialog).getByRole('button', { name: 'เสร็จ' }))
     // ขั้น 3.6 รอบ 3 แบบ ท1: หน้าต่างรายงานผลแล้ว จึงไม่ขึ้นแถบเขียวซ้ำที่หน้า
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -356,7 +360,7 @@ describe('หน้าต่างเพิ่มผู้เรียน', () =
     await user.click(within(dialog).getByRole('button', { name: 'ตรวจรายการ' }))
 
     const table = await within(dialog).findByRole('table')
-    expect(previewStudents).toHaveBeenCalledWith(5, ['670511', '670511', '670519'])
+    expect(previewStudents).toHaveBeenCalledWith('204111-1-2569', ['670511', '670511', '670519'])
     const results = within(table)
       .getAllByRole('row')
       .slice(1)
@@ -382,7 +386,7 @@ describe('หน้าต่างเพิ่มผู้เรียน', () =
     await user.click(within(table).getByRole('button', { name: 'เอา 6705111 ออก' }))
     await user.click(within(dialog).getByRole('button', { name: 'เพิ่มผู้เรียน 1 คน' }))
 
-    expect(addStudents).toHaveBeenCalledWith(5, ['670519', '670512', '670513'])
+    expect(addStudents).toHaveBeenCalledWith('204111-1-2569', ['670519', '670512', '670513'])
     // จำนวนรวมนับคนที่เพิ่มกลับด้วย ตรงกับตัวเลขบนปุ่ม (ขั้น 3.6 รอบ 3 แบบ ธ1)
     expect(await within(dialog).findByText('เพิ่มผู้เรียน 1 คนแล้ว')).toBeInTheDocument()
     expect(
@@ -426,7 +430,7 @@ describe('หน้าต่างเพิ่มผู้เรียน', () =
 
     expect(await within(dialog).findByText('ห้อง.csv')).toBeInTheDocument()
     expect(within(dialog).getByText('คอลัมน์ "รหัสนักศึกษา" พบ 1 รายการ')).toBeInTheDocument()
-    expect(previewStudents).toHaveBeenCalledWith(5, ['670511'])
+    expect(previewStudents).toHaveBeenCalledWith('204111-1-2569', ['670511'])
 
     await user.click(within(dialog).getByRole('button', { name: 'เอาไฟล์ออก' }))
     expect(within(dialog).getByLabelText('รหัสนักศึกษาหรืออีเมล บรรทัดละ 1 คน')).toHaveValue('')

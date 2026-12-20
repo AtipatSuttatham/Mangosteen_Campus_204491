@@ -122,15 +122,15 @@ export type QuizInput = Partial<{
 /** ปุ่มเผยแพร่ / ยกเลิกเผยแพร่ — ส่วนต่อท้ายที่อยู่ */
 export type QuizAction = 'publish' | 'unpublish'
 
-const quizzesPath = (courseId: number) => `/courses/${courseId}/quizzes/`
+const quizzesPath = (courseId: string) => `/courses/${courseId}/quizzes/`
 
 /** แบบทดสอบทุกสถานะของวิชา ตามลำดับที่สร้าง (ผู้สอนเจ้าของ / ผู้ดูแลระบบ) */
-export function fetchQuizzes(courseId: number): Promise<QuizSummary[]> {
+export function fetchQuizzes(courseId: string): Promise<QuizSummary[]> {
   return apiFetch<QuizSummary[]>(quizzesPath(courseId))
 }
 
 /** แบบทดสอบ 1 ชุด + คำถาม (มีคำตอบที่ถูก) */
-export function fetchQuiz(courseId: number, quizId: number): Promise<QuizDetail> {
+export function fetchQuiz(courseId: string, quizId: number): Promise<QuizDetail> {
   return apiFetch<QuizDetail>(`${quizzesPath(courseId)}${quizId}/`)
 }
 
@@ -138,7 +138,7 @@ export function fetchQuiz(courseId: number, quizId: number): Promise<QuizDetail>
  * สร้างแบบทดสอบ (ยังไม่เผยแพร่)
  * @throws ApiError validation_error (title / module) / quiz_read_only / course_closed
  */
-export function createQuiz(courseId: number, data: QuizInput & { title: string }): Promise<QuizDetail> {
+export function createQuiz(courseId: string, data: QuizInput & { title: string }): Promise<QuizDetail> {
   return apiFetch<QuizDetail>(quizzesPath(courseId), { method: 'POST', body: data })
 }
 
@@ -146,7 +146,7 @@ export function createQuiz(courseId: number, data: QuizInput & { title: string }
  * แก้ตั้งค่า (ส่งเฉพาะช่องที่เปลี่ยน)
  * @throws ApiError validation_error (เช่น available_until: quiz_range_invalid) / quiz_locked / course_closed
  */
-export function updateQuiz(courseId: number, quizId: number, data: QuizInput): Promise<QuizDetail> {
+export function updateQuiz(courseId: string, quizId: number, data: QuizInput): Promise<QuizDetail> {
   return apiFetch<QuizDetail>(`${quizzesPath(courseId)}${quizId}/`, { method: 'PATCH', body: data })
 }
 
@@ -154,7 +154,7 @@ export function updateQuiz(courseId: number, quizId: number, data: QuizInput): P
  * เผยแพร่ / ยกเลิกเผยแพร่
  * @throws ApiError quiz_has_no_questions / quiz_no_points (เผยแพร่) / quiz_read_only / course_closed
  */
-export function runQuizAction(courseId: number, quizId: number, action: QuizAction): Promise<QuizDetail> {
+export function runQuizAction(courseId: string, quizId: number, action: QuizAction): Promise<QuizDetail> {
   return apiFetch<QuizDetail>(`${quizzesPath(courseId)}${quizId}/${action}/`, { method: 'POST' })
 }
 
@@ -162,7 +162,7 @@ export function runQuizAction(courseId: number, quizId: number, action: QuizActi
  * ลบแบบทดสอบที่ไม่เคยเผยแพร่ (คำถาม / สื่อ / ไฟล์หายตาม)
  * @throws ApiError quiz_was_published / quiz_read_only / course_closed
  */
-export function deleteQuiz(courseId: number, quizId: number): Promise<void> {
+export function deleteQuiz(courseId: string, quizId: number): Promise<void> {
   return apiFetch<void>(`${quizzesPath(courseId)}${quizId}/`, { method: 'DELETE' })
 }
 
@@ -227,7 +227,7 @@ function questionBody(data: QuestionInput, images?: QuestionImages): QuestionInp
  *   quiz_locked / quiz_read_only / course_closed
  */
 export function createQuestion(
-  courseId: number,
+  courseId: string,
   quizId: number,
   data: QuestionInput,
   images?: QuestionImages,
@@ -243,7 +243,7 @@ export function createQuestion(
  * + รูป: quiz_image_type_not_allowed / content_file_*
  */
 export function updateQuestion(
-  courseId: number,
+  courseId: string,
   questionId: number,
   data: QuestionInput,
   images?: QuestionImages,
@@ -255,13 +255,13 @@ export function updateQuestion(
 }
 
 /** ลบคำถาม (ข้อที่เหลือเรียงเลขใหม่) @throws ApiError quiz_locked / quiz_read_only / course_closed */
-export function deleteQuestion(courseId: number, questionId: number): Promise<void> {
+export function deleteQuestion(courseId: string, questionId: number): Promise<void> {
   return apiFetch<void>(`/courses/${courseId}/questions/${questionId}/`, { method: 'DELETE' })
 }
 
 /** เลื่อนคำถามขึ้น / ลง 1 ตำแหน่ง @throws ApiError quiz_locked / quiz_read_only / course_closed */
 export function moveQuestion(
-  courseId: number,
+  courseId: string,
   questionId: number,
   direction: 'up' | 'down',
 ): Promise<QuizQuestion> {
@@ -279,7 +279,7 @@ export function moveQuestion(
  *   quiz_locked / quiz_read_only / course_closed / file_upload_failed (503) ; UploadAbortedError เมื่อกดหยุด
  */
 export function uploadQuestionMedia(
-  courseId: number,
+  courseId: string,
   questionId: number,
   file: File,
   options?: UploadOptions,
@@ -290,7 +290,7 @@ export function uploadQuestionMedia(
 }
 
 /** เพิ่มลิงก์ YouTube ต่อท้ายสื่อของข้อ @throws ApiError url: youtube_url_required / quiz_media_limit / … */
-export function addQuestionYoutube(courseId: number, questionId: number, url: string): Promise<QuizMedia> {
+export function addQuestionYoutube(courseId: string, questionId: number, url: string): Promise<QuizMedia> {
   return apiFetch<QuizMedia>(`/courses/${courseId}/questions/${questionId}/media/`, {
     method: 'POST',
     body: { url },
@@ -298,7 +298,7 @@ export function addQuestionYoutube(courseId: number, questionId: number, url: st
 }
 
 /** แก้คำอธิบายสื่อ (ไฟล์ / ลิงก์เปลี่ยนไม่ได้ — เอาออกแล้วเพิ่มใหม่) */
-export function updateQuestionMedia(courseId: number, mediaId: number, altText: string): Promise<QuizMedia> {
+export function updateQuestionMedia(courseId: string, mediaId: number, altText: string): Promise<QuizMedia> {
   return apiFetch<QuizMedia>(`/courses/${courseId}/media/${mediaId}/`, {
     method: 'PATCH',
     body: { alt_text: altText },
@@ -306,13 +306,13 @@ export function updateQuestionMedia(courseId: number, mediaId: number, altText: 
 }
 
 /** เอาสื่อออก (ไฟล์ถูกลบหลังบันทึกเสร็จ) */
-export function deleteQuestionMedia(courseId: number, mediaId: number): Promise<void> {
+export function deleteQuestionMedia(courseId: string, mediaId: number): Promise<void> {
   return apiFetch<void>(`/courses/${courseId}/media/${mediaId}/`, { method: 'DELETE' })
 }
 
 /** เลื่อนสื่อขึ้น / ลง 1 ตำแหน่ง */
 export function moveQuestionMedia(
-  courseId: number,
+  courseId: string,
   mediaId: number,
   direction: 'up' | 'down',
 ): Promise<QuizMedia> {

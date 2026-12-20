@@ -64,7 +64,7 @@ describe('apiFetch — กรณีสำเร็จ', () => {
   it('คำตอบที่ไม่มีเนื้อหา (204) → คืน undefined', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }))
 
-    await expect(apiFetch('/courses/5/', { method: 'DELETE' })).resolves.toBeUndefined()
+    await expect(apiFetch('/courses/204111-1-2569/', { method: 'DELETE' })).resolves.toBeUndefined()
   })
 })
 
