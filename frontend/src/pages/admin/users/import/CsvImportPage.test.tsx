@@ -41,7 +41,7 @@ const READY: CsvReport = {
   preview: [2, 3, 4, 5, 6].map((row) => ({
     row,
     email: `s${row}@example.com`,
-    student_or_staff_id: row === 6 ? null : `69000000${row}`,
+    student_or_staff_id: row === 6 ? 'T0006' : `69000000${row}`,
     first_name: `ชื่อ${row}`,
     last_name: `สกุล${row}`,
     role: row === 6 ? 'teacher' : 'student',
@@ -68,7 +68,7 @@ const RESULT: ImportResult = {
   users: [
     {
       row: 2,
-      id: 31,
+      id: '690000002',
       email: 's2@example.com',
       student_or_staff_id: '690000002',
       first_name: 'ก',
@@ -78,9 +78,9 @@ const RESULT: ImportResult = {
     },
     {
       row: 3,
-      id: 32,
+      id: 'T0003',
       email: 't3@example.com',
-      student_or_staff_id: null,
+      student_or_staff_id: 'T0003',
       first_name: 'ค',
       last_name: 'ง',
       role: 'teacher',

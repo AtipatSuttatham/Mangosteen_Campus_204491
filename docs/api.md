@@ -20,7 +20,8 @@
       path("auth/", include("accounts.urls")),
   ]
   ```
-- ⚠️ **กำลังจะเปลี่ยน (ก้อน PK — ยังไม่ลงโค้ด):** `id` ของผู้ใช้และรายวิชาจะเป็น**ข้อความ** เช่น `/api/v1/courses/204111-1-2569/`, `/api/v1/admin/users/T00001/` ; ชื่อช่อง `id` ใน JSON และช่อง `code`, `semester`, `academic_year` คงเดิม — ตารางในไฟล์นี้ยังเป็นของปัจจุบัน (ตัวเลข) และจะแก้ใน PR ของขั้นนั้น ; กติกาอยู่ใน [`decisions/primary-key.md`](./decisions/primary-key.md)
+- **`id` ของผู้ใช้เป็นข้อความ** = `student_or_staff_id` (ขั้น PK.2) เช่น `/api/v1/admin/users/T00001/` ; รับเฉพาะ A–Z และ 0–9 ไม่เกิน 20 ตัว รูปแบบอื่น (รวมตัวพิมพ์เล็ก) ได้ 404 ; **ห้ามแปลงเป็นตัวเลข** เพราะเลข 0 ข้างหน้าจะหาย
+- ⚠️ **กำลังจะเปลี่ยน (ขั้น PK.3 — ยังไม่ลงโค้ด):** `id` ของรายวิชาจะเป็นข้อความเช่นกัน เช่น `/api/v1/courses/204111-1-2569/` ; ช่อง `code`, `semester`, `academic_year` คงเดิม — กติกาอยู่ใน [`decisions/primary-key.md`](./decisions/primary-key.md)
 - ลงท้ายที่อยู่ด้วย `/` เสมอ (ตามธรรมเนียม Django) เช่น `/api/v1/courses/12/`
 - ฝั่ง frontend เรียกผ่าน `apiFetch('/courses/')` — ต่อ `/api/v1` ให้อัตโนมัติ
 
@@ -262,6 +263,8 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | `POST /api/v1/admin/users/import/` | multipart ช่อง `file` (ไฟล์เดิมที่ตรวจแล้ว — ส่งซ้ำ) | 201 `{created, by_role, users}` พร้อม**รหัสผ่านชั่วคราวครั้งเดียว** + `Cache-Control: no-store` (§7.4) | 400 `csv_invalid` + `report` / `csv_*` ระดับไฟล์ |
 | `POST /api/v1/admin/users/{id}/password/` | `{"new_password": "..."}` (ไม่ตัดช่องว่าง) | 204 (ไม่ส่งรหัสกลับ) — refresh token ทุกใบของผู้ใช้ขึ้นบัญชีดำ + บัตรเดิมใช้ไม่ได้ (`pwd`) → **ทุกอุปกรณ์ของผู้ใช้ออกทันที** ; บัญชีที่ถูกระงับรีเซ็ตได้ | 400 `validation_error` (`new_password` → รหัสกฎ §3.2 เทียบกับเจ้าของบัญชี) / 403 `cannot_modify_self` / 404 |
 
+เปลี่ยน `student_or_staff_id` = เปลี่ยน `id` → คำตอบมี `id` ใหม่ ที่อยู่เดิมได้ 404 ; ข้อมูลทุกตารางที่อ้างถึงย้ายตามให้
+
 `admin_user` = `{id, email, student_or_staff_id, role, first_name, last_name, is_active, avatar_url, date_joined, last_login, identity_locked, has_linked_data}` (`last_login` ยังไม่เคยเข้า = `null` ; `identity_locked` = เจ้าของบัญชีเคยเข้าสู่ระบบแล้ว อีเมล / รหัสแก้ไม่ได้ ; `has_linked_data` = มีข้อมูลผูก ลบถาวรไม่ได้ ; ไม่มีรหัสผ่านหรือข้อมูลภายในเช่น `is_staff`)
 
 ลบบัญชี (ขั้น 5.9 ก — `docs/database.md` §11 v2.15): **ได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก** — ตารางที่นับหาอัตโนมัติจาก FK ที่ชี้มาที่ `User` (`accounts/user_deletion.py`) ; บัญชีที่ใช้งานแล้วใช้การระงับแทน
@@ -323,7 +326,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
   "created": 120,
   "by_role": {"teacher": 2, "student": 118},
   "users": [
-    {"row": 2, "id": 15, "email": "a@example.com", "student_or_staff_id": "690000001",
+    {"row": 2, "id": "690000001", "email": "a@example.com", "student_or_staff_id": "690000001",
      "first_name": "สมชาย", "last_name": "ใจดี", "role": "student", "password": "<รหัสชั่วคราว>"}
   ]
 }
@@ -361,8 +364,8 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 ### 8.2 รูปแบบข้อมูล
 
-- `student_course` = `{id, academic_year, semester, code, name, description, teacher: {id, first_name, last_name, is_active}, is_closed}` — ผู้เรียนไม่เห็นรหัสเข้าร่วม / จำนวนผู้เรียน
-- `course` = `student_course` + `{is_published, join_code_enabled, join_code, student_count, can_delete, closed_at, closed_by, created_at}`
+- `student_course` = `{id, academic_year, semester, code, name, description, teacher: {first_name, last_name, is_active}, is_closed}` — ผู้เรียนไม่เห็น**รหัสผู้สอน** (ใช้เข้าสู่ระบบได้ — ขั้น PK.2) / รหัสเข้าร่วม / จำนวนผู้เรียน
+- `course` = `student_course` (แต่ `teacher` มี `id` ด้วย) + `{is_published, join_code_enabled, join_code, student_count, can_delete, closed_at, closed_by, created_at}`
   - `student_count` = ผู้เรียนที่กำลังเรียน ; `can_delete` = ยังไม่เผยแพร่ + ไม่ปิด + ไม่เคยมี `Enrollment` (หน้าจอแสดงปุ่ม "ลบ" ตามค่านี้ — backend ตรวจซ้ำตอนลบ)
   - `closed_at` / `closed_by` (ชื่อ–นามสกุล) = การปิดครั้งล่าสุด อ่านจาก AuditLog `close_course` (ไม่มี field ในตาราง — ข้อตกลงก้อน 3) ; ไม่ได้ปิดอยู่ = `null`
   - `semester`: 1 / 2 / 3 (ภาคฤดูร้อน) ; `join_code`: 8 ตัว A–Z / 2–9 ไม่มี 0 O 1 I L ; ยังไม่เคยเปิด = `null`

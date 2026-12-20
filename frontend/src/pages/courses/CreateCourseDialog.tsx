@@ -93,7 +93,7 @@ export function CreateCourseDialog({ onClose, onCreated, chooseTeacher = false }
     }
     try {
       const data = toCourseData(values)
-      const course = await createCourse(chooseTeacher ? { ...data, teacher: Number(teacher) } : data)
+      const course = await createCourse(chooseTeacher ? { ...data, teacher } : data)
       // รายการที่มีวิชานี้ต้องโหลดใหม่เมื่อกลับมา (ผู้สอน: รายวิชาของฉัน ; ผู้ดูแลระบบ: รายการทั้งระบบ + ตัวกรอง)
       await afterCourseCreated(queryClient)
       onCreated(course)

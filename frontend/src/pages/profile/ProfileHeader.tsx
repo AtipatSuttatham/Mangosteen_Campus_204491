@@ -135,11 +135,9 @@ export function ProfileHeader({ onAvatarError }: ProfileHeaderProps) {
     })
   }
 
-  const idLabel = user.student_or_staff_id
-    ? t(user.role === 'student' ? 'account.studentId' : 'account.staffId', {
-        id: user.student_or_staff_id,
-      })
-    : null
+  const idLabel = t(user.role === 'student' ? 'account.studentId' : 'account.staffId', {
+    id: user.student_or_staff_id,
+  })
 
   return (
     <div className="relative flex flex-col gap-3.5 rounded-t-card bg-brand px-5 pt-[22px] pb-5 lg:block lg:h-[136px] lg:p-0">

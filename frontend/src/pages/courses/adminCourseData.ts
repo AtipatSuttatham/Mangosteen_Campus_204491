@@ -37,14 +37,12 @@ export function teacherName(teacher: { first_name: string; last_name: string }):
 }
 
 /**
- * ข้อความของผู้สอน 1 คนในช่องเลือก / ตัวกรอง: "กมล ศรีวงศ์ (T1024)" ; ไม่มีรหัสพนักงาน = ชื่ออย่างเดียว
+ * ข้อความของผู้สอน 1 คนในช่องเลือก / ตัวกรอง: "กมล ศรีวงศ์ (T1024)"
  * ใส่รหัสเพราะชื่อซ้ำกันได้ (พบตอนทดสอบใน Chrome — ผู้สอน 2 คนชื่อเดียวกันแยกไม่ออก)
  */
 export function teacherOptionLabel(
-  teacher: { first_name: string; last_name: string; student_or_staff_id?: string | null },
+  teacher: { first_name: string; last_name: string; id: string },
   t: (key: 'courseForm.teacherOption', values: { name: string; id: string }) => string,
 ): string {
-  return teacher.student_or_staff_id
-    ? t('courseForm.teacherOption', { name: teacherName(teacher), id: teacher.student_or_staff_id })
-    : teacherName(teacher)
+  return t('courseForm.teacherOption', { name: teacherName(teacher), id: teacher.id })
 }

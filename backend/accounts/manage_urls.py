@@ -25,21 +25,21 @@ urlpatterns = [
         name="admin-users-import-validate",
     ),
     # ข้อมูลบัญชี 1 คน
-    path("users/<int:pk>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
+    path("users/<user_id:pk>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
     # ระงับ / เปิดใช้งานบัญชี (ตัวทำงานเดียวกัน ต่างกันที่สถานะปลายทาง)
     path(
-        "users/<int:pk>/suspend/",
+        "users/<user_id:pk>/suspend/",
         AdminUserStatusView.as_view(is_active_after=False),
         name="admin-user-suspend",
     ),
     path(
-        "users/<int:pk>/activate/",
+        "users/<user_id:pk>/activate/",
         AdminUserStatusView.as_view(is_active_after=True),
         name="admin-user-activate",
     ),
     # รีเซ็ตรหัสผ่าน (อุปกรณ์เดิมของผู้ใช้ออกจากระบบทันที)
     path(
-        "users/<int:pk>/password/",
+        "users/<user_id:pk>/password/",
         AdminPasswordResetView.as_view(),
         name="admin-user-password",
     ),

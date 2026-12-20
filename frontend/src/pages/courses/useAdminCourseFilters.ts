@@ -10,6 +10,7 @@
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 import type { CourseStatusFilter } from '../../api/courses'
+import { parseUserId } from '../../lib/userId'
 
 const STATUSES: CourseStatusFilter[] = ['draft', 'published', 'closed']
 /** ภาคเรียน "ปี-ภาค" แบบเดียวกับที่ backend รับ เช่น 2569-1 */
@@ -19,7 +20,7 @@ const TERM_PATTERN = /^\d{4}-[123]$/
 export type CourseFilters = {
   search: string
   term?: string
-  teacher?: number
+  teacher?: string
   status?: CourseStatusFilter
   page: number
 }
@@ -38,13 +39,12 @@ export function useAdminCourseFilters() {
 
   const filters = useMemo<CourseFilters>(() => {
     const term = params.get('term') ?? ''
-    const teacher = Number.parseInt(params.get('teacher') ?? '', 10)
     const status = params.get('status')
     const page = Number.parseInt(params.get('page') ?? '', 10)
     return {
       search: params.get('search') ?? '',
       term: TERM_PATTERN.test(term) ? term : undefined,
-      teacher: Number.isInteger(teacher) && teacher > 0 ? teacher : undefined,
+      teacher: parseUserId(params.get('teacher')),
       status: STATUSES.find((item) => item === status),
       page: Number.isInteger(page) && page > 1 ? page : 1,
     }

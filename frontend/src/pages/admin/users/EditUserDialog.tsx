@@ -64,7 +64,7 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
       first_name: user.first_name,
       last_name: user.last_name,
       email: user.email,
-      student_or_staff_id: user.student_or_staff_id ?? '',
+      student_or_staff_id: user.student_or_staff_id,
       role: user.role,
       password: '',
     },
@@ -77,7 +77,7 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
       first_name: user.first_name,
       last_name: user.last_name,
       email: user.email,
-      student_or_staff_id: user.student_or_staff_id ?? '',
+      student_or_staff_id: user.student_or_staff_id,
       role: user.role,
     }
     const changes: AdminUserUpdate = {}
@@ -123,9 +123,7 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
   const name = `${user.first_name} ${user.last_name}`
   const subtitle = isSelf
     ? t('userForm.selfAccount', { name })
-    : user.student_or_staff_id
-      ? t('userForm.nameWithId', { name, id: user.student_or_staff_id })
-      : name
+    : t('userForm.nameWithId', { name, id: user.student_or_staff_id })
 
   return (
     <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef}>

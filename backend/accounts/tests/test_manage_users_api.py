@@ -368,18 +368,6 @@ class TestUpdate:
         student.refresh_from_db()
         assert student.student_or_staff_id == "690000001"
 
-    def test_old_account_without_id_can_still_edit_other_fields(
-        self, admin_client: APIClient, student: User
-    ) -> None:
-        """บัญชีเก่าที่ไม่มีรหัส (ก่อนขั้น PK.1): แก้ชื่อได้โดยไม่ต้องส่งรหัส และเติมรหัสทีหลังได้"""
-        User.objects.filter(pk=student.pk).update(student_or_staff_id=None)
-        response = admin_client.patch(detail_url(student), {"first_name": "ใหม่"}, format="json")
-        assert response.status_code == 200
-        response = admin_client.patch(
-            detail_url(student), {"student_or_staff_id": "690000009"}, format="json"
-        )
-        assert response.json()["student_or_staff_id"] == "690000009"
-
     def test_ignores_status_staff_and_password_fields(
         self, admin_client: APIClient, student: User
     ) -> None:

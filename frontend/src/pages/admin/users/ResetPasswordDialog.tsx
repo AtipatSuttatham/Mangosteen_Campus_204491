@@ -127,11 +127,7 @@ export function ResetPasswordDialog({ user, onClose }: ResetPasswordDialogProps)
           <DialogHeader
             titleId={titleId}
             title={t('userForm.resetTitle')}
-            subtitle={
-              user.student_or_staff_id
-                ? t('userForm.nameWithId', { name, id: user.student_or_staff_id })
-                : name
-            }
+            subtitle={t('userForm.nameWithId', { name, id: user.student_or_staff_id })}
             eyebrow={t('adminUsers.title')}
             onClose={requestClose}
             closeDisabled={isSubmitting}

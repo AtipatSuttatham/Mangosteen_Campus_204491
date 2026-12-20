@@ -23,7 +23,7 @@ const fetchAdminUsers = vi.mocked(adminUsersApi.fetchAdminUsers)
 
 /** ผู้ดูแลระบบที่เข้าสู่ระบบอยู่ (ข้อมูลสมมติ) */
 const ADMIN: User = {
-  id: 1,
+  id: 'A0001',
   email: 'admin@example.com',
   student_or_staff_id: 'A0001',
   role: 'admin',
@@ -33,11 +33,13 @@ const ADMIN: User = {
 }
 
 /** สร้างบัญชีสมมติ */
-function makeUser(id: number, overrides: Partial<AdminUser> = {}): AdminUser {
+function makeUser(id: number | string, overrides: Partial<AdminUser> = {}): AdminUser {
+  // id = รหัส เสมอเหมือนข้อมูลจริง ; ใส่เลขลำดับ → สร้างรหัสให้ เช่น 2 → "69000002"
+  const code = overrides.student_or_staff_id ?? (typeof id === 'number' ? `6900000${id}` : id)
   return {
-    id,
+    id: code,
     email: `user${id}@example.com`,
-    student_or_staff_id: `6900000${id}`,
+    student_or_staff_id: code,
     role: 'student',
     first_name: `ชื่อ${id}`,
     last_name: `นามสกุล${id}`,
@@ -172,25 +174,16 @@ describe('UsersPage — รายชื่อ', () => {
     expect(within(must(rows[2])).queryByText('คุณ')).toBeNull()
     expect(rows[2]).toHaveTextContent('ระงับการใช้งาน')
   })
-
-  it('บัญชีที่ไม่มีรหัส → ขีด และข้อความ "ไม่มีรหัส" สำหรับโปรแกรมอ่านหน้าจอ', async () => {
-    fetchAdminUsers.mockResolvedValue(page([makeUser(2, { student_or_staff_id: null })]))
-    renderPage()
-
-    const row = within(await screen.findByRole('table')).getAllByRole('row')[1]
-    expect(within(must(row)).getByText('ไม่มีรหัส')).toBeInTheDocument()
-  })
 })
 
 describe('UsersPage — การ์ดบนมือถือ', () => {
-  it('1 คน = 1 การ์ด: ชื่อ + ป้าย "คุณ", อีเมล, สถานะ, บทบาท และ "รหัส …" (ไม่มีรหัส = ไม่แสดง)', async () => {
+  it('1 คน = 1 การ์ด: ชื่อ + ป้าย "คุณ", อีเมล, สถานะ, บทบาท และ "รหัส …"', async () => {
     fetchAdminUsers.mockResolvedValue(
       page([
         makeUser(ADMIN.id, { first_name: 'สุดา', last_name: 'แก้วมณี', role: 'admin' }),
         makeUser(5, {
           first_name: 'วิชัย',
           last_name: 'ทองมา',
-          student_or_staff_id: null,
           is_active: false,
         }),
       ]),
@@ -201,11 +194,10 @@ describe('UsersPage — การ์ดบนมือถือ', () => {
     const [self, suspended] = within(list).getAllByRole('listitem')
     expect(within(must(self)).getByText('คุณ')).toBeInTheDocument()
     expect(self).toHaveTextContent('ผู้ดูแลระบบ')
-    expect(self).toHaveTextContent('รหัส 69000001')
-    expect(self).toHaveTextContent('user1@example.com')
+    expect(self).toHaveTextContent('รหัส A0001')
+    expect(self).toHaveTextContent('userA0001@example.com')
     expect(suspended).toHaveTextContent('ระงับการใช้งาน')
-    // ไม่มีบรรทัด "รหัส …" (ปุ่ม "รีเซ็ตรหัสผ่าน" ก็มีคำว่า "รหัส" จึงตรวจเฉพาะ "รหัส" ตามด้วยตัวเลข)
-    expect(suspended).not.toHaveTextContent(/รหัส \d/)
+    expect(suspended).toHaveTextContent('รหัส 69000005')
   })
 })
 

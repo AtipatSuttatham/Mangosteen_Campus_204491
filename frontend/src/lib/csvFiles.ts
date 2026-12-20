@@ -73,14 +73,9 @@ export function passwordCsv(users: ImportedUser[]): string {
   const rows = [...users]
     .sort((a, b) => a.row - b.row)
     .map((user) =>
-      [
-        user.email,
-        user.student_or_staff_id ?? '',
-        user.first_name,
-        user.last_name,
-        user.role,
-        user.password,
-      ].map(guardFormula),
+      [user.email, user.student_or_staff_id, user.first_name, user.last_name, user.role, user.password].map(
+        guardFormula,
+      ),
     )
   return toCsv([[...CSV_COLUMNS, 'password'], ...rows])
 }

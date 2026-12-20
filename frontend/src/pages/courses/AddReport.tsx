@@ -19,7 +19,7 @@ type Row = AddStudentsResult['added'][number]
 /** ตัวแปรของข้อความกลุ่มที่มีคนเดียว */
 function person({ student }: Row) {
   return {
-    id: student.student_or_staff_id ?? student.email,
+    id: student.student_or_staff_id,
     name: `${student.first_name} ${student.last_name}`,
   }
 }

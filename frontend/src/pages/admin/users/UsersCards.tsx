@@ -22,7 +22,7 @@ import { UserName, UserStatusBadge } from './UserBits'
 type UsersCardsProps = {
   users: AdminUser[]
   /** รหัสบัญชีของผู้ที่เข้าสู่ระบบอยู่ (ใช้ติดป้าย "คุณ" และซ่อนปุ่มที่ทำกับตัวเองไม่ได้) */
-  currentUserId: number
+  currentUserId: string
   /** ตัวจัดการปุ่มของแต่ละการ์ด */
   actions: UserActionHandlers
 }
@@ -50,9 +50,7 @@ export function UsersCards({ users, currentUserId, actions }: UsersCardsProps) {
           {/* ข้อมูลประกอบวางเรียงกันโดยเว้นระยะ (ตาม .stats ใน canvas — ไม่คั่นด้วยจุด) */}
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted">
             <span>{t(`roles.${user.role}`)}</span>
-            {user.student_or_staff_id && (
-              <span>{t('adminUsers.idShort', { id: user.student_or_staff_id })}</span>
-            )}
+            <span>{t('adminUsers.idShort', { id: user.student_or_staff_id })}</span>
           </div>
           {/* แถวปุ่มท้ายการ์ด (ตาม board มือถือ: เส้นคั่นบาง ปุ่มชิดซ้าย) */}
           <UserActions

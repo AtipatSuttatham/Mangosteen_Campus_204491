@@ -2,7 +2,7 @@
 
 > Quick reference คู่กับ [`database.md`](./database.md) (สเปกเต็ม) และ [`database-erd.md`](./database-erd.md) (ERD) — ตรงกับรายงานตารางที่ 4.3–4.22
 > ทุกตารางมี `id` (PK, BigAutoField), `created_at`, `updated_at` — ไม่ลิสต์ซ้ำด้านล่าง (ยกเว้น `AuditLog` มีแค่ `created_at` ; **`User` และ `Course` ใช้รหัสจริงเป็น PK ไม่มี `id`**)
-> ⚠️ PK แบบใหม่ของ `User` / `Course` **ยังไม่ลงโค้ด** — ดู [`database.md`](./database.md) §11 v2.17
+> ⚠️ PK แบบใหม่ของ `Course` **ยังไม่ลงโค้ด** (ของ `User` ลงแล้ว) — ดู [`database.md`](./database.md) §11 v2.17
 > ชื่อ/หัวข้อทุกตาราง = field เดียว (ไม่แยก `_th/_en`)
 
 ---

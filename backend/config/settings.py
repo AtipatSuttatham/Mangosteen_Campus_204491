@@ -308,6 +308,8 @@ SIMPLE_JWT = {
     "SIGNING_KEY": SECRET_KEY,
     "ALGORITHM": "HS256",
     "AUTH_HEADER_TYPES": ("Bearer",),
+    # ตาราง User ใช้รหัสนักศึกษา/พนักงานเป็น PK ไม่มีช่อง id (ขั้น PK.2) ; ชื่อช่องในบัตรยังเป็น user_id
+    "USER_ID_FIELD": "student_or_staff_id",
 }
 
 # --- cookie ที่เก็บ refresh token ---

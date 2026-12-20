@@ -12,12 +12,18 @@ import { apiFetch, apiFetchWithStatus } from './client'
 /** ภาคเรียน: 1 / 2 / 3 (ภาคฤดูร้อน) */
 export type Semester = 1 | 2 | 3
 
-/** ผู้สอนของวิชา (is_active = false → บัญชีผู้สอนถูกระงับ) */
-export type CourseTeacher = {
-  id: number
+/** ผู้สอนที่ผู้เรียนเห็น — ไม่มีรหัส เพราะรหัสพนักงานใช้เข้าสู่ระบบได้ (ขั้น PK.2) */
+export type StudentCourseTeacher = {
   first_name: string
   last_name: string
+  /** false = บัญชีผู้สอนถูกระงับ */
   is_active: boolean
+}
+
+/** ผู้สอนของวิชาที่ผู้สอนเจ้าของ / ผู้ดูแลระบบเห็น */
+export type CourseTeacher = StudentCourseTeacher & {
+  /** = student_or_staff_id ซึ่งเป็น Primary Key (ขั้น PK.2) — เป็นข้อความ ห้ามแปลงด้วย Number() */
+  id: string
 }
 
 /** ข้อมูลหัวรายวิชาที่ผู้เรียนเห็น (`student_course` ใน docs/api.md §8.2) */
@@ -28,13 +34,14 @@ export type StudentCourse = {
   code: string
   name: string
   description: string
-  teacher: CourseTeacher
+  teacher: StudentCourseTeacher
   /** true = ปิดแล้ว ดูย้อนหลังได้อย่างเดียว */
   is_closed: boolean
 }
 
 /** ข้อมูลรายวิชาเต็มที่ผู้สอนเจ้าของ / ผู้ดูแลระบบเห็น (`course` ใน docs/api.md §8.2) */
 export type Course = StudentCourse & {
+  teacher: CourseTeacher
   is_published: boolean
   join_code_enabled: boolean
   /** รหัสเข้าร่วม 8 ตัว ; ยังไม่เคยเปิด = null */
@@ -74,7 +81,7 @@ export type CourseCreate = {
   name: string
   description: string
   /** รหัสผู้ใช้ของผู้สอน — ผู้ดูแลระบบต้องส่ง (สร้างแทน / เปลี่ยนผู้สอน) ; ผู้สอนห้ามส่ง */
-  teacher?: number
+  teacher?: string
 }
 
 /**
@@ -171,7 +178,7 @@ export type AdminCourseFilters = {
   /** ภาคเรียน "ปี-ภาค" เช่น "2569-1" */
   term?: string
   /** รหัสผู้ใช้ของผู้สอน */
-  teacher?: number
+  teacher?: string
   status?: CourseStatusFilter
   /** เลขหน้า (เริ่มที่ 1) */
   page?: number
@@ -183,7 +190,7 @@ export function adminCoursesQuery(filters: AdminCourseFilters): string {
   const search = filters.search?.trim()
   if (search) params.set('search', search)
   if (filters.term) params.set('term', filters.term)
-  if (filters.teacher) params.set('teacher', String(filters.teacher))
+  if (filters.teacher) params.set('teacher', filters.teacher)
   if (filters.status) params.set('status', filters.status)
   if (filters.page && filters.page > 1) params.set('page', String(filters.page))
   const query = params.toString()
@@ -205,11 +212,12 @@ export function fetchAdminTerms(): Promise<{ academic_year: number; semester: Se
 
 /** ผู้สอน 1 คนในรายการตัวเลือกของผู้ดูแลระบบ (GET /admin/courses/teachers/) */
 export type TeacherOption = {
-  id: number
+  /** = student_or_staff_id ซึ่งเป็น Primary Key (ขั้น PK.2) — เป็นข้อความ ห้ามแปลงด้วย Number() */
+  id: string
   first_name: string
   last_name: string
-  /** รหัสพนักงาน ; ไม่มี = null */
-  student_or_staff_id: string | null
+  /** รหัสพนักงาน */
+  student_or_staff_id: string
   is_active: boolean
   /** เลือกเป็นผู้สอนของวิชาได้ไหม (บัญชีผู้สอนที่ใช้งานได้) */
   assignable: boolean

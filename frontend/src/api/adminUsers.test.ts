@@ -85,10 +85,10 @@ describe('ฟังก์ชันจัดการบัญชี (ขั้�
   it('แก้ไข: PATCH /admin/users/{id}/ ส่งเฉพาะช่องที่เปลี่ยน', async () => {
     const fetchMock = mockFetch(200)
 
-    await updateAdminUser(7, { role: 'teacher' })
+    await updateAdminUser('690000007', { role: 'teacher' })
 
     expect(firstRequest(fetchMock)).toEqual({
-      url: '/api/v1/admin/users/7/',
+      url: '/api/v1/admin/users/690000007/',
       method: 'PATCH',
       body: { role: 'teacher' },
     })
@@ -97,12 +97,12 @@ describe('ฟังก์ชันจัดการบัญชี (ขั้�
   it('ระงับ / เปิดใช้งาน: POST ไม่มีข้อมูล', async () => {
     const fetchMock = mockFetch(200)
 
-    await suspendAdminUser(7)
-    await activateAdminUser(7)
+    await suspendAdminUser('690000007')
+    await activateAdminUser('690000007')
 
     const [suspend, activate] = fetchMock.mock.calls
-    expect(suspend?.[0]).toBe('/api/v1/admin/users/7/suspend/')
-    expect(activate?.[0]).toBe('/api/v1/admin/users/7/activate/')
+    expect(suspend?.[0]).toBe('/api/v1/admin/users/690000007/suspend/')
+    expect(activate?.[0]).toBe('/api/v1/admin/users/690000007/activate/')
     expect(suspend?.[1]?.method).toBe('POST')
     expect(suspend?.[1]?.body).toBeUndefined()
   })
@@ -110,10 +110,10 @@ describe('ฟังก์ชันจัดการบัญชี (ขั้�
   it('รีเซ็ตรหัส: POST {new_password} — backend ตอบ 204 (ไม่ส่งรหัสกลับ)', async () => {
     const fetchMock = mockFetch(204)
 
-    await expect(resetAdminUserPassword(7, 'Wm4rXc8tLp3a')).resolves.toBeUndefined()
+    await expect(resetAdminUserPassword('690000007', 'Wm4rXc8tLp3a')).resolves.toBeUndefined()
 
     expect(firstRequest(fetchMock)).toEqual({
-      url: '/api/v1/admin/users/7/password/',
+      url: '/api/v1/admin/users/690000007/password/',
       method: 'POST',
       body: { new_password: 'Wm4rXc8tLp3a' },
     })

@@ -63,7 +63,7 @@ export default function UsersPage() {
   // แถบข้อความใต้หัวหน้าหลังทำรายการ เช่น "ระงับบัญชี … แล้ว" (ตาม board) — อยู่จนกว่าจะมีข้อความใหม่
   const [notice, setNotice] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
   // บัญชีที่กำลังเปิดใช้งาน (ปุ่มของแถวนั้นกดไม่ได้ระหว่างรอ)
-  const [activatingId, setActivatingId] = useState<number | null>(null)
+  const [activatingId, setActivatingId] = useState<string | null>(null)
 
   const fullName = (user: AdminUser) => `${user.first_name} ${user.last_name}`
 
@@ -208,8 +208,8 @@ export default function UsersPage() {
             className={isFetching ? 'opacity-60 motion-safe:transition-opacity' : ''}
           >
             {/* จอใหญ่ = ตาราง ; จอเล็ก = การ์ด (สลับที่ 1024px — จุดเดียวกับ sidebar ↔ เมนูมือถือ) */}
-            <UsersTable users={data.results} currentUserId={currentUser?.id ?? 0} actions={rowActions} />
-            <UsersCards users={data.results} currentUserId={currentUser?.id ?? 0} actions={rowActions} />
+            <UsersTable users={data.results} currentUserId={currentUser?.id ?? ''} actions={rowActions} />
+            <UsersCards users={data.results} currentUserId={currentUser?.id ?? ''} actions={rowActions} />
           </div>
         )}
 

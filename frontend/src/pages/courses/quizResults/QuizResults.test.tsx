@@ -60,7 +60,12 @@ const QUIZ = makeQuiz(3, {
   total_points: '8.00',
 })
 const NOW = '2026-11-22T03:12:00Z'
-const STUDENT = { id: 71, first_name: 'สมใจ', last_name: 'รักเรียน', student_or_staff_id: '670510123' }
+const STUDENT = {
+  id: '670510123',
+  first_name: 'สมใจ',
+  last_name: 'รักเรียน',
+  student_or_staff_id: '670510123',
+}
 
 const RESULTS: QuizResults = {
   count: 3,
@@ -69,14 +74,24 @@ const RESULTS: QuizResults = {
   results: [
     { student: STUDENT, status: 'submitted', attempt_count: 3, best_score: '5.00', in_progress_due_at: null },
     {
-      student: { id: 72, first_name: 'กิตติ', last_name: 'ศรีสุข', student_or_staff_id: '670510140' },
+      student: {
+        id: '670510140',
+        first_name: 'กิตติ',
+        last_name: 'ศรีสุข',
+        student_or_staff_id: '670510140',
+      },
       status: 'in_progress',
       attempt_count: 1,
       best_score: null,
       in_progress_due_at: '2026-11-22T03:20:00Z',
     },
     {
-      student: { id: 73, first_name: 'ณัฐพล', last_name: 'วงศ์ใหญ่', student_or_staff_id: '670510166' },
+      student: {
+        id: '670510166',
+        first_name: 'ณัฐพล',
+        last_name: 'วงศ์ใหญ่',
+        student_or_staff_id: '670510166',
+      },
       status: 'not_started',
       attempt_count: 0,
       best_score: null,
@@ -240,7 +255,7 @@ describe('แท็บผลการทำ', () => {
     const links = within(table).getAllByRole('link')
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveAccessibleName('ดูการทำของ สมใจ รักเรียน')
-    expect(links[0]).toHaveAttribute('href', '/courses/5/quizzes/3/results/71')
+    expect(links[0]).toHaveAttribute('href', '/courses/5/quizzes/3/results/670510123')
   })
 
   it('ตัวกรอง "ยังไม่ทำ" เก็บในที่อยู่ของหน้า และส่งไปกับคำขอ', async () => {
@@ -266,7 +281,7 @@ describe('แท็บผลการทำ', () => {
 
 describe('หน้า "ดู" การทำของผู้เรียน', () => {
   it('เปิดครั้งที่นับ (คะแนนสูงสุด) ก่อน ; หัวมีชื่อ รหัส ทำไปแล้วกี่ครั้ง คะแนนที่นับ', async () => {
-    renderAt('/courses/5/quizzes/3/results/71')
+    renderAt('/courses/5/quizzes/3/results/670510123')
 
     expect(await screen.findByRole('heading', { level: 1, name: /สมใจ รักเรียน/ })).toBeInTheDocument()
     expect(screen.getByText('ทำไปแล้ว 3 จาก 3 ครั้ง')).toBeInTheDocument()
@@ -279,7 +294,7 @@ describe('หน้า "ดู" การทำของผู้เรียน
   })
 
   it('ครั้งที่กำลังทำไม่ใช่ลิงก์ (ดูได้หลังส่ง — คฟ1)', async () => {
-    renderAt('/courses/5/quizzes/3/results/71')
+    renderAt('/courses/5/quizzes/3/results/670510123')
 
     const nav = await screen.findByRole('navigation', { name: 'การทำแต่ละครั้ง' })
     expect(within(nav).getAllByRole('link')).toHaveLength(2)
@@ -287,7 +302,7 @@ describe('หน้า "ดู" การทำของผู้เรียน
   })
 
   it('เลือกครั้งอื่น → ?attempt= ในที่อยู่ + โหลดครั้งนั้น', async () => {
-    const { user, router } = renderAt('/courses/5/quizzes/3/results/71')
+    const { user, router } = renderAt('/courses/5/quizzes/3/results/670510123')
 
     await user.click(await screen.findByRole('link', { name: 'ครั้งที่ 1 ได้ 3 จาก 8 คะแนน' }))
 
@@ -296,7 +311,7 @@ describe('หน้า "ดู" การทำของผู้เรียน
   })
 
   it('คำตอบ + ป้ายตัดสิน + เฉลย: ถูก/ผิดใส่เครื่องหมายคำพูด ; จับคู่ทีละคู่ ; ไม่ได้ตอบ', async () => {
-    renderAt('/courses/5/quizzes/3/results/71')
+    renderAt('/courses/5/quizzes/3/results/670510123')
 
     expect(await screen.findByText('"ถูก"')).toBeInTheDocument()
     expect(screen.getByText('"ผิด"')).toBeInTheDocument() // เฉลยข้อถูก/ผิด

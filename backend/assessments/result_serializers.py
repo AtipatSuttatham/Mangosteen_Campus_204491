@@ -28,6 +28,9 @@ class ResultFilterSerializer(serializers.Serializer):
 
 
 class ResultStudentSerializer(serializers.ModelSerializer):
+    # JSON ยังใช้ชื่อ id (docs/api.md) ; ค่า = รหัสนักศึกษา/พนักงาน ซึ่งเป็น PK (ขั้น PK.2)
+    id = serializers.CharField(source="pk", read_only=True)
+
     class Meta:
         model = User
         fields = ["id", "first_name", "last_name", "student_or_staff_id"]

@@ -91,11 +91,9 @@ class TestIdentityLock:
         )
 
         assert response.status_code == 200
-        student.refresh_from_db()
-        assert (student.email, student.student_or_staff_id) == (
-            "somchai.j@example.com",
-            "690000009",
-        )
+        # รหัสเป็น PK → หาบัญชีด้วยรหัสใหม่ (รหัสเดิมไม่มีแล้ว)
+        assert User.objects.get(pk="690000009").email == "somchai.j@example.com"
+        assert not User.objects.filter(pk="690000001").exists()
 
     def test_real_login_locks_identity(self, admin_client: APIClient, student: User) -> None:
         """เข้าสู่ระบบผ่านหน้า login จริง → ล็อก (ใช้ last_login ที่ระบบตั้งตอนเข้าสู่ระบบ)"""

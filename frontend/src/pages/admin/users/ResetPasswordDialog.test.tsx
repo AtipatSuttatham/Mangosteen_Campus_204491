@@ -74,7 +74,7 @@ describe('หน้าต่างรีเซ็ตรหัสผ่าน', (
     await user.click(screen.getByRole('button', { name: 'รีเซ็ตรหัสผ่าน' }))
 
     const done = await screen.findByRole('dialog', { name: 'รีเซ็ตรหัสผ่านแล้ว' })
-    expect(resetAdminUserPassword).toHaveBeenCalledWith(7, password)
+    expect(resetAdminUserPassword).toHaveBeenCalledWith(STUDENT.id, password)
     expect(within(done).getByText('กันต์พงษ์ วิไลรัตน์ ออกจากระบบทุกอุปกรณ์แล้ว')).toBeInTheDocument()
     expect(within(done).getByText(password)).toBeInTheDocument()
     expect(within(done).getByRole('button', { name: 'คัดลอกรหัสผ่าน' })).toHaveFocus()

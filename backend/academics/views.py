@@ -365,6 +365,6 @@ class AdminTeacherListView(APIView):
         teachers = (
             User.objects.annotate(course_count=Count("taught_courses"))
             .filter(Q(role=User.Role.TEACHER) | Q(course_count__gt=0))
-            .order_by("first_name", "last_name", "id")
+            .order_by("first_name", "last_name", "pk")
         )
         return Response(AdminTeacherOptionSerializer(teachers, many=True).data)

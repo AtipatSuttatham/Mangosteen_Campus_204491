@@ -82,7 +82,7 @@ def _resolve(course: Course, cleaned: list[str]) -> Iterator[tuple]:
             course=course, student__in=[user.pk for user in users.values()]
         )
     }
-    handled: set[int] = set()
+    handled: set[str] = set()
     for identifier in cleaned:
         user = users.get(identifier)
         if user is None:

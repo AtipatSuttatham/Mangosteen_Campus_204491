@@ -46,13 +46,8 @@ export function TeacherSelect({
   const hintId = useId()
   const { data, isPending, isError } = useAdminTeachers()
 
-  /** ข้อความของตัวเลือก: "กมล ศรีวงศ์ (T1024)" ; ไม่มีรหัสพนักงาน = ชื่ออย่างเดียว */
-  const optionLabel = (teacher: CourseTeacher & { student_or_staff_id?: string | null }) =>
-    teacherOptionLabel(teacher, t)
-
   const options = (data ?? []).filter((teacher) => teacher.assignable)
   const currentListed = current && options.some((teacher) => teacher.id === current.id)
-  const currentRow = current && data?.find((teacher) => teacher.id === current.id)
 
   // ข้อความใต้ช่อง: ผิด → สีแดง ; โหลดไม่ได้ / ไม่มีผู้สอน → บอกสาเหตุ ; ปกติ → คำแนะนำ
   const message =
@@ -87,15 +82,15 @@ export function TeacherSelect({
         )}
         {/* ผู้สอนปัจจุบันที่เลือกไม่ได้แล้ว: แสดงไว้ แต่กดไม่ได้ */}
         {current && !currentListed && (
-          <option value={String(current.id)} disabled>
+          <option value={current.id} disabled>
             {t('courseSettings.teacherCurrentSuspended', {
-              name: optionLabel({ ...current, student_or_staff_id: currentRow?.student_or_staff_id }),
+              name: teacherOptionLabel(current, t),
             })}
           </option>
         )}
         {options.map((teacher) => (
-          <option key={teacher.id} value={String(teacher.id)}>
-            {optionLabel(teacher)}
+          <option key={teacher.id} value={teacher.id}>
+            {teacherOptionLabel(teacher, t)}
           </option>
         ))}
       </Select>

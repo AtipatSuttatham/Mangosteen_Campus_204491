@@ -14,6 +14,7 @@ from accounts.models import (
     validate_student_or_staff_id,
 )
 from accounts.user_deletion import user_has_linked_data
+from accounts.user_ids import change_user_id
 
 
 def identity_locked(user: User) -> bool:
@@ -32,6 +33,8 @@ class AdminUserSerializer(serializers.ModelSerializer):
     ไม่มีข้อมูลภายใน เช่น รหัสผ่าน, is_staff, is_superuser
     """
 
+    # JSON ยังใช้ชื่อ id (docs/api.md) ; ค่า = รหัสนักศึกษา/พนักงาน ซึ่งเป็น PK (ขั้น PK.2)
+    id = serializers.CharField(source="pk", read_only=True)
     # ลิงก์รูปประจำตัว (ระบบสร้างจากตำแหน่งไฟล์) ; ไม่มีรูป = null — แบบเดียวกับ MeSerializer
     avatar_url = serializers.SerializerMethodField()
     # อีเมล / รหัส แก้ไม่ได้แล้ว (เจ้าของบัญชีเคยเข้าสู่ระบบ — คร2) — หน้าแก้ไขแสดงช่องแบบล็อก
@@ -115,8 +118,7 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             # ปิดตัวตรวจซ้ำอัตโนมัติ (เทียบก่อนจัดรูป) — ตรวจเองใน validate_* หลังจัดรูปแทน
             "email": {"validators": []},
-            # ช่องในฐานข้อมูลยังเป็น null ได้ (บัญชีเก่า) DRF จึงตั้ง "ไม่บังคับ" ให้เอง — ต้องสั่งบังคับตรงนี้
-            "student_or_staff_id": {"validators": [], "required": True, "allow_null": False},
+            "student_or_staff_id": {"validators": []},
         }
 
     def _others(self):
@@ -137,12 +139,7 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
             )
 
     def _ensure_id_format(self, value: str) -> None:
-        """
-        ตรวจรูปแบบด้วย validate_student_or_staff_id → ["excel_number"] / ["id_characters"]
-        ส่งค่าเดิมของบัญชีมาได้ (บัญชีเก่าที่รหัสไม่ตรงรูปแบบยังแก้ช่องอื่นได้)
-        """
-        if self.instance is not None and self.instance.student_or_staff_id == value:
-            return
+        """ตรวจรูปแบบด้วย validate_student_or_staff_id → ["excel_number"] / ["id_characters"]"""
         try:
             validate_student_or_staff_id(value)
         except DjangoValidationError as error:
@@ -156,13 +153,18 @@ class AdminUserWriteSerializer(serializers.ModelSerializer):
         return email
 
     def validate_student_or_staff_id(self, value: str) -> str:
-        # DRF ตัดช่องว่างและปฏิเสธค่าว่าง (blank) ก่อนมาถึงตรงนี้แล้ว → จัดรูปแล้วไม่มีทางเป็น None
-        value = normalize_student_or_staff_id(value) or ""
+        value = normalize_student_or_staff_id(value)
         self._ensure_id_format(value)
         self._ensure_identity_unlocked("student_or_staff_id", value)
         if self._others().filter(student_or_staff_id=value).exists():
             raise serializers.ValidationError("This ID is already in use.", code="unique")
         return value
+
+    def update(self, instance: User, validated_data: dict) -> User:
+        """รหัสเป็น PK จึงแยกไปเปลี่ยนด้วย change_user_id() — คืนบัญชีที่โหลดใหม่ถ้ารหัสเปลี่ยน"""
+        new_id = validated_data.pop("student_or_staff_id", instance.pk)
+        user = super().update(instance, validated_data)
+        return user if new_id == user.pk else change_user_id(user, new_id)
 
 
 class AdminUserCreateSerializer(AdminUserWriteSerializer):
@@ -272,7 +274,7 @@ class CsvRowSerializer(AdminUserWriteSerializer):
         return email
 
     def validate_student_or_staff_id(self, value: str) -> str:
-        value = normalize_student_or_staff_id(value) or ""
+        value = normalize_student_or_staff_id(value)
         self._ensure_id_format(value)
         self._check_duplicate(
             "student_or_staff_id", value, self.context["existing_ids"], self.context["seen_ids"]

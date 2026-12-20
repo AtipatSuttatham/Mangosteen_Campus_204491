@@ -104,13 +104,13 @@ export function AdminCourseFilterBar({ filters, onChange }: AdminCourseFilterBar
       </label>
       <Select
         id={`${id}-teacher`}
-        value={filters.teacher ? String(filters.teacher) : ''}
+        value={filters.teacher ?? ''}
         onChange={(event) => onChange({ teacher: event.target.value })}
         className={selectClass}
       >
         <option value="">{t('adminCourses.teacherAll')}</option>
         {teacherOptions.map((teacher) => (
-          <option key={teacher.id} value={String(teacher.id)}>
+          <option key={teacher.id} value={teacher.id}>
             {teacherOptionLabel(teacher, t)}
           </option>
         ))}
