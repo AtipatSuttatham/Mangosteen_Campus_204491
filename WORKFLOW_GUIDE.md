@@ -178,7 +178,7 @@ uv run python manage.py seed_dev_users
 
 #### ล้างฐานข้อมูลในเครื่องแล้วเริ่มใหม่ (เมื่อจำเป็นเท่านั้น)
 ⚠️ **ข้อมูลในเครื่องหายทั้งหมด** (บัญชีทดลอง ฯลฯ) — ใช้เมื่อฐานข้อมูลพังหรือ Claude แจ้งว่าต้องล้าง
-- **ฐานข้อมูลที่สร้างก่อนขั้น PK.2 (2026-12-20) ต้องล้าง 1 ครั้ง** เพราะตารางผู้ใช้เปลี่ยน Primary Key — `migrate` อย่างเดียวไม่ช่วย
+- **ฐานข้อมูลที่สร้างก่อนขั้น PK.3 (2026-12-20) ต้องล้าง 1 ครั้ง** เพราะตารางผู้ใช้ (PK.2) และรายวิชา (PK.3) เปลี่ยน Primary Key — `migrate` อย่างเดียวไม่ช่วย (ระบบเข้าใจว่าสร้างตารางไปแล้ว)
 ```
 docker compose down -v
 docker compose up -d
@@ -371,7 +371,7 @@ repo: https://github.com/AtipatSuttatham/Mangosteen_Campus_204491
 | เปิด backend แล้วได้หน้าของระบบอื่น หรือ 404 แปลก ๆ | พอร์ตชนกับโปรแกรมอื่น (เช่น 8000 = DocuSynth) | ใช้พอร์ต 8008 ตามหัวข้อ 3.2 |
 | Docker Desktop ค้าง / ขึ้นว่าต่อ engine ไม่ได้ | engine ของ Docker หยุดทำงาน | คลิกขวาไอคอนปลาวาฬ → Quit Docker Desktop → เปิดใหม่ → รอ "Engine running" (ข้อมูลใน volume ไม่หาย) |
 | backend / `/admin/` ขึ้น `relation "accounts_user" does not exist` (หรือตารางอื่น เช่น `audit_auditlog` ที่เพิ่มในขั้น 2.2) | ยังไม่ได้สร้างตารางในฐานข้อมูล | สั่ง `uv run python manage.py migrate` ในโฟลเดอร์ `backend` (หัวข้อ 3.2) |
-| backend ขึ้น `operator does not exist: bigint = character varying` | ฐานข้อมูลสร้างก่อนขั้น PK.2 (ตารางอื่นยังเก็บเลข `id` ของผู้ใช้) | ล้างฐานข้อมูลแล้วเริ่มใหม่ (หัวข้อ 3.2) — ข้อมูลทดลองในเครื่องหาย |
+| backend ขึ้น `operator does not exist: bigint = character varying` | ฐานข้อมูลสร้างก่อนขั้น PK.2 (ตารางอื่นยังเก็บเลข `id` ของผู้ใช้) — ถ้าขึ้น `column academics_course.course_id does not exist` คือสร้างก่อนขั้น PK.3 | ล้างฐานข้อมูลแล้วเริ่มใหม่ (หัวข้อ 3.2) — ข้อมูลทดลองในเครื่องหาย |
 | ลืมรหัสผ่านบัญชีทดลอง | รหัสแสดงบนหน้าจอครั้งเดียวตอนสร้าง | `uv run python manage.py seed_dev_users --reset-passwords` (หัวข้อ 3.2) |
 | หน้า `/admin/` ขึ้น "You don't have permission to view or edit anything" | บัญชี `admin@example.com` สร้างก่อน 2026-11-25 จึงยังไม่เป็น superuser | `uv run python manage.py seed_dev_users` อีกครั้ง (ไม่เปลี่ยนรหัสผ่าน) แล้วรีเฟรชหน้า (หัวข้อ 3.2) |
 | `uv add` / `uv sync` ขึ้น `failed to hardlink file` ... `incompatible hardlinks (os error 396)` แล้ว backend ขึ้น `No module named ...` | uv สร้าง link ไปที่ cache ไม่ได้ (เกิดกับโฟลเดอร์บางชนิดบน Windows) แพ็กเกจจึงติดตั้งไม่ครบ | สั่งใหม่โดยบอกให้คัดลอกไฟล์แทน: PowerShell `$env:UV_LINK_MODE='copy'; uv sync --reinstall` (ในโฟลเดอร์ `backend`) แล้วเปิด backend ใหม่ |

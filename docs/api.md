@@ -21,8 +21,8 @@
   ]
   ```
 - **`id` ของผู้ใช้เป็นข้อความ** = `student_or_staff_id` (ขั้น PK.2) เช่น `/api/v1/admin/users/T00001/` ; รับเฉพาะ A–Z และ 0–9 ไม่เกิน 20 ตัว รูปแบบอื่น (รวมตัวพิมพ์เล็ก) ได้ 404 ; **ห้ามแปลงเป็นตัวเลข** เพราะเลข 0 ข้างหน้าจะหาย
-- ⚠️ **กำลังจะเปลี่ยน (ขั้น PK.3 — ยังไม่ลงโค้ด):** `id` ของรายวิชาจะเป็นข้อความเช่นกัน เช่น `/api/v1/courses/204111-1-2569/` ; ช่อง `code`, `semester`, `academic_year` คงเดิม — กติกาอยู่ใน [`decisions/primary-key.md`](./decisions/primary-key.md)
-- ลงท้ายที่อยู่ด้วย `/` เสมอ (ตามธรรมเนียม Django) เช่น `/api/v1/courses/12/`
+- **`id` ของรายวิชาเป็นข้อความ** = `course_id` รูปแบบ `รหัสวิชา-ภาค-ปี` (ขั้น PK.3) เช่น `/api/v1/courses/204111-1-2569/` ; รูปแบบอื่นได้ 404 ; ไม่ต้องแยกข้อความเอง — คำตอบมี `code`, `semester`, `academic_year` ให้แล้ว ; กติกาอยู่ใน [`decisions/primary-key.md`](./decisions/primary-key.md)
+- ลงท้ายที่อยู่ด้วย `/` เสมอ (ตามธรรมเนียม Django) เช่น `/api/v1/courses/204111-1-2569/`
 - ฝั่ง frontend เรียกผ่าน `apiFetch('/courses/')` — ต่อ `/api/v1` ให้อัตโนมัติ
 
 ## 2. รูปแบบข้อมูล
@@ -31,7 +31,7 @@
 - เวลา: ข้อความรูปแบบ ISO 8601 เป็น **UTC** เช่น `"2026-07-25T16:59:00Z"` — frontend แสดงเป็นเวลาไทยผ่าน `formatDateTime()`
 - ชื่อช่องข้อมูล: **snake_case ทั้งระบบ** (ผู้ใช้ตัดสินในขั้น 0.5) — ใช้ชื่อเดียวกับ field ใน [`database.md`](./database.md) ทุกตัว เช่น `is_published`, `file_url`, `max_attempts`
   - **ไม่มีตัวแปลงชื่อ** ระหว่าง backend กับ frontend — ชนิดข้อมูลใน TypeScript ใช้ชื่อ snake_case ตรงตาม JSON
-  - ตัวอย่าง: `{ "id": 12, "code": "204111", "is_published": true, "join_code_enabled": false }`
+  - ตัวอย่าง: `{ "id": "204111-1-2569", "code": "204111", "is_published": true, "join_code_enabled": false }`
 - **รายการที่แบ่งหน้า** (ขั้น 2.3 — `common/pagination.py`, ตั้งเป็นค่าเริ่มต้นของทั้งระบบ): หน้าละ **20** รายการ ขอหน้าด้วย `?page=N` (เริ่มที่ 1) ; ขอหน้าที่ไม่มีอยู่ → 404 `not_found`
   - รูปแบบ: `{ "count": 134, "next": "…?page=3", "previous": "…?page=1", "results": [ … ] }` — `count` = จำนวนทั้งหมดทุกหน้า ; หน้าแรก `previous` = `null`, หน้าสุดท้าย `next` = `null`
 
@@ -93,6 +93,8 @@
 | `id_characters` | `student_or_staff_id` (เพิ่ม / แก้ผู้ใช้ + คอลัมน์ในรายงาน CSV) | รหัสมีอักขระอื่นนอกจาก A–Z และ 0–9 (ตัวพิมพ์เล็กไม่ผิด — ระบบแปลงเป็นตัวใหญ่) ; ส่งรหัสเดิมของบัญชีมาได้ | PK.1 |
 | `does_not_exist` | ช่องที่เลือกจากรายการ เช่น `teacher` | รหัสที่ส่งมาไม่มีอยู่ในระบบ (รหัสมาตรฐานของ DRF) | 3.3 |
 | `course_code_duplicate` | `code` | รหัสวิชาซ้ำกับวิชาอื่นในปีการศึกษา + ภาคเรียนเดียวกัน | 3.3 |
+| `course_code_characters` | `code` (สร้าง / แก้รายวิชา) | รหัสวิชามีอักขระอื่นนอกจาก A–Z และ 0–9 (ตัวพิมพ์เล็กได้ ระบบแปลงให้) — รหัสอยู่ใน `course_id` ซึ่งใช้ `-` คั่น | PK.3 |
+| `course_identity_locked` | `code` / `semester` / `academic_year` (แก้รายวิชา) | เปลี่ยนไม่ได้ เพราะวิชาเผยแพร่แล้วหรือเคยมีผู้เรียน — 3 ช่องนี้รวมเป็น `id` ซึ่งอยู่ในลิงก์ของวิชา | PK.3 |
 | `teacher_not_assignable` | `teacher` | ผู้สอนที่เลือกไม่ใช่บัญชีผู้สอน หรือถูกระงับ | 3.3 |
 | `quiz_range_invalid` | `available_until` | แบบทดสอบ: เวลาปิดไม่อยู่หลังเวลาเปิด (§11) | 5.3 |
 | `choice_count_invalid` / `correct_choice_required` | `choices` | ปรนัย: ไม่ใช่ 2–6 ตัวเลือก (คฎ2) / ตัวที่ถูกไม่ใช่ 1 ตัว (§11.4) | 5.3 |
@@ -346,9 +348,9 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | Method + ที่อยู่ | ใคร | ส่งอะไร | สำเร็จ | ไม่สำเร็จ |
 |---|---|---|---|---|
 | `GET /api/v1/courses/` | ผู้สอน / ผู้เรียน | – | 200 รายการ**ไม่แบ่งหน้า** เรียงภาคล่าสุดก่อนแล้วตามรหัส — ผู้สอน: วิชาที่สอนทุกสถานะ (`course`) ; ผู้เรียน: วิชาที่กำลังเรียนและเผยแพร่แล้ว รวมที่ปิดแล้ว (`student_course`) | 403 (ผู้ดูแลระบบ — ใช้ `admin/courses/`) |
-| `POST /api/v1/courses/` | ผู้สอน / ผู้ดูแลระบบ | `{academic_year, semester, code, name, description?, teacher?}` — ผู้สอน: ห้ามส่ง `teacher` (ผู้สอน = ตัวเอง) ; ผู้ดูแลระบบ: **ต้องส่ง** `teacher` | 201 `course` (ยังไม่เผยแพร่ ไม่เปิดรหัสเข้าร่วม) ; `created_by` = ผู้กด | 400 `validation_error`: `min_value`/`max_value` (ปี 2500–2700), `invalid_choice` (ภาค), `blank`, `max_length`, `course_code_duplicate`, `teacher_not_assignable`, `does_not_exist`, `required` / 403 (ผู้เรียน, ผู้สอนส่ง `teacher`) |
+| `POST /api/v1/courses/` | ผู้สอน / ผู้ดูแลระบบ | `{academic_year, semester, code, name, description?, teacher?}` — ผู้สอน: ห้ามส่ง `teacher` (ผู้สอน = ตัวเอง) ; ผู้ดูแลระบบ: **ต้องส่ง** `teacher` | 201 `course` (ยังไม่เผยแพร่ ไม่เปิดรหัสเข้าร่วม) ; `created_by` = ผู้กด | 400 `validation_error`: `min_value`/`max_value` (ปี 2500–2700), `invalid_choice` (ภาค), `blank`, `max_length`, `course_code_characters`, `course_code_duplicate`, `teacher_not_assignable`, `does_not_exist`, `required` / 403 (ผู้เรียน, ผู้สอนส่ง `teacher`) |
 | `GET /api/v1/courses/{id}/` | ผู้สอนเจ้าของ / ผู้ดูแลระบบ / ผู้เรียนที่กำลังเรียน | – | 200 `course` (ผู้เรียนได้ `student_course`) | 404 |
-| `PATCH /api/v1/courses/{id}/` | ผู้สอนเจ้าของ / ผู้ดูแลระบบ | ช่องเดียวกับสร้าง (ส่งเฉพาะที่แก้) ; `teacher` = ผู้ดูแลระบบเท่านั้น | 200 `course` | 400 (เหมือนสร้าง) / 403 (ผู้สอนส่ง `teacher`) / 404 / 409 `course_closed` (วิชาปิดแล้ว — ยกเว้นผู้ดูแลระบบส่ง `teacher` อย่างเดียว) |
+| `PATCH /api/v1/courses/{id}/` | ผู้สอนเจ้าของ / ผู้ดูแลระบบ | ช่องเดียวกับสร้าง (ส่งเฉพาะที่แก้) ; `teacher` = ผู้ดูแลระบบเท่านั้น | 200 `course` — แก้ `code` / `semester` / `academic_year` แล้ว **`id` เปลี่ยน** ใช้ `id` ในคำตอบต่อ (ที่อยู่เดิมได้ 404) | 400 (เหมือนสร้าง + `course_identity_locked`) / 403 (ผู้สอนส่ง `teacher`) / 404 / 409 `course_closed` (วิชาปิดแล้ว — ยกเว้นผู้ดูแลระบบส่ง `teacher` อย่างเดียว) |
 | `DELETE /api/v1/courses/{id}/` | ผู้สอนเจ้าของ / ผู้ดูแลระบบ | – | 204 | 404 / 409 `course_closed` / 409 `course_not_deletable` (เผยแพร่แล้ว หรือมี `Enrollment` แม้ถูกถอนแล้ว) |
 | `POST /api/v1/courses/{id}/publish/` · `unpublish/` | ผู้สอนเจ้าของ / ผู้ดูแลระบบ | – | 200 `course` | 404 / 409 `course_closed` |
 | `POST /api/v1/courses/{id}/close/` | ผู้สอนเจ้าของ / ผู้ดูแลระบบ | – | 200 `course` (ปิดวิชาที่ยังไม่เผยแพร่ได้ — หน้าจอแสดงปุ่มเฉพาะวิชาที่เผยแพร่แล้ว) | 404 |
@@ -366,7 +368,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 - `student_course` = `{id, academic_year, semester, code, name, description, teacher: {first_name, last_name, is_active}, is_closed}` — ผู้เรียนไม่เห็น**รหัสผู้สอน** (ใช้เข้าสู่ระบบได้ — ขั้น PK.2) / รหัสเข้าร่วม / จำนวนผู้เรียน
 - `course` = `student_course` (แต่ `teacher` มี `id` ด้วย) + `{is_published, join_code_enabled, join_code, student_count, can_delete, closed_at, closed_by, created_at}`
-  - `student_count` = ผู้เรียนที่กำลังเรียน ; `can_delete` = ยังไม่เผยแพร่ + ไม่ปิด + ไม่เคยมี `Enrollment` (หน้าจอแสดงปุ่ม "ลบ" ตามค่านี้ — backend ตรวจซ้ำตอนลบ)
+  - `student_count` = ผู้เรียนที่กำลังเรียน ; `can_delete` = ยังไม่เผยแพร่ + ไม่ปิด + ไม่เคยมี `Enrollment` (หน้าจอแสดงปุ่ม "ลบ" และเปิดให้แก้รหัสวิชา / ปี / ภาคตามค่านี้ — backend ตรวจซ้ำทั้ง 2 เรื่อง)
   - `closed_at` / `closed_by` (ชื่อ–นามสกุล) = การปิดครั้งล่าสุด อ่านจาก AuditLog `close_course` (ไม่มี field ในตาราง — ข้อตกลงก้อน 3) ; ไม่ได้ปิดอยู่ = `null`
   - `semester`: 1 / 2 / 3 (ภาคฤดูร้อน) ; `join_code`: 8 ตัว A–Z / 2–9 ไม่มี 0 O 1 I L ; ยังไม่เคยเปิด = `null`
 
