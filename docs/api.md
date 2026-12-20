@@ -166,6 +166,12 @@ raise ApiError("quiz_time_over", status_code=409)
 | `quiz_time_over` | 409 | ผู้เรียน: บันทึกคำตอบหลังหมดเวลา — การทำถูกปิดเป็น `auto_submitted` แล้ว (§12.3) | 5 |
 | `quiz_attempt_submitted` | 409 | ผู้เรียน: บันทึกคำตอบในการทำที่ส่งเองไปแล้ว (§12.3) | 5 |
 | `attempt_in_progress` | 409 | ผู้สอน: เปิดดูการทำที่ผู้เรียนยังทำอยู่ — ดูได้หลังส่งเท่านั้น (§11.7 — คฟ1) | 5 |
+| `assignment_read_only` | 403 | งาน: ผู้ดูแลระบบสั่งสร้าง / แก้ / เผยแพร่ / ลบ / แนบไฟล์ — ดูได้อย่างเดียว (§13) | 6 |
+| `assignment_max_score_locked` | 409 | งาน: เปลี่ยนคะแนนเต็มหลังตรวจแล้วอย่างน้อย 1 คน (งธ1) (§13) | 6 |
+| `assignment_empty` | 409 | งาน: เผยแพร่ หรือแก้งานที่เผยแพร่อยู่ จนไม่มีทั้งโจทย์และไฟล์แนบ (งผ1) (§13) | 6 |
+| `assignment_was_published` | 409 | งาน: ลบงานที่เคยเผยแพร่ (รวมที่ยกเลิกเผยแพร่แล้ว) (§13) | 6 |
+| `assignment_attachment_limit` | 409 | งาน: ไฟล์ประกอบโจทย์เกิน 10 ไฟล์ (งป1) (§13.3) | 6 |
+| `assignment_file_type_not_allowed` | 400 | งาน: นามสกุลที่แนบเป็นโจทย์ไม่ได้ (งฝ1) (§13.3) | 6 |
 
 > token ใช้ไม่ได้ทุกแบบ (หมดอายุ / ลายเซ็นผิด / ถูกยกเลิก / บัญชีถูกระงับระหว่างใช้งาน / ออกก่อนเปลี่ยนรหัสผ่าน) ตอบ `authentication_failed` (401) รหัสเดียว — รหัสย่อยของ Simple JWT (`token_not_valid`, `user_inactive` ฯลฯ) ถูกรวมใน `api_exception_handler`
 
@@ -659,3 +665,51 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
   - `result`: `correct` / `wrong` / `partial` (จับคู่ถูกบางคู่) / `unanswered` → ป้าย ถูก / ผิด / ถูกบางส่วน / ไม่ได้ตอบ
   - `pair_results` (จับคู่เท่านั้น) = `{"<id คู่>": true/false}` — บอกแค่ว่าที่ฉันเลือกถูกไหม
 - **ไม่บอกคำตอบที่ถูกในทุกกรณี** (ขถ1) — ไม่มี `is_correct` ของตัวเลือก, ไม่บอกว่าคู่ที่ผิดควรตอบอะไร, ไม่บอกว่าตัวไหนเป็นตัวหลอก
+
+## 13. งานที่มอบหมาย — ผู้สอน (ก้อน 6 — UC-11)
+
+ขั้น 6.3 ; ฉบับผู้เรียน (ส่งงาน) ในขั้น 6.5 และตรวจให้คะแนนในขั้น 6.6 — การตัดสินใจอยู่ใน `docs/decisions/block-6.md`
+
+- **สิทธิ์** (`assignments/access.py`): ดู = ผู้สอนเจ้าของวิชา + ผู้ดูแลระบบ ; แก้ = ผู้สอนเจ้าของเท่านั้น — ผู้ดูแลระบบได้ 403 `assignment_read_only` ; ผู้สอนวิชาอื่น / ผู้เรียน = 404 ; วิชาที่ปิดแล้วแก้ไม่ได้ (409 `course_closed`) ; รหัสงานของวิชาอื่น = 404
+- **ล็อกคะแนนเต็ม** (งธ1): ตรวจแล้วอย่างน้อย 1 คน → เปลี่ยน `max_score` ได้ 409 `assignment_max_score_locked` ; ช่องอื่นแก้ได้เสมอ (ส่งค่าเดิมมาด้วยได้ เพราะฟอร์มส่งทุกช่อง)
+- **ห้ามเป็นงานเปล่าขณะเผยแพร่** (งผ1): ต้องมี `description` หรือไฟล์แนบอย่างน้อย 1 อย่าง — ตรวจตอนเผยแพร่, ตอนล้างโจทย์ และตอนลบไฟล์แนบ ; ร่างเป็นงานเปล่าได้
+- แก้ `due_at` / `late_policy` ภายหลังได้ แต่ `is_late` ของคนที่ส่งแล้วไม่เปลี่ยน ; ตั้งกำหนดส่งเป็นเวลาที่ผ่านไปแล้วได้ (บันทึกงานย้อนหลัง — หน้าจอเป็นคนเตือน)
+- การแก้ทุกอย่างล็อกแถววิชา + แถวงาน — **การส่ง (6.5) และการตรวจ (6.6) ต้องล็อกแถวงานเดียวกัน** (`get_assignment(lock=True)`) ไม่งั้นตรวจคนแรกสวนกับการแก้คะแนนเต็มได้
+
+### 13.1 ที่อยู่ (ทั้งหมดขึ้นต้นด้วย `/api/v1/courses/{id}/`)
+
+| ที่อยู่ | ส่ง | ได้ | error |
+|---|---|---|---|
+| `GET assignments/` | – | 200 `[assignment]` ทุกสถานะ ตามลำดับที่สร้าง | 404 |
+| `POST assignments/` | `{title, max_score, late_policy, description?, module?, due_at?}` | 201 `assignment` เป็นร่าง | 400 / 403 / 404 / 409 |
+| `GET assignments/{assignment_id}/` | – | 200 `assignment` | 404 |
+| `PATCH assignments/{assignment_id}/` | ช่องเดียวกับ POST (ส่งเฉพาะที่แก้) | 200 `assignment` | 409 `assignment_max_score_locked` / `assignment_empty` |
+| `POST assignments/{assignment_id}/publish/` | – | 200 — ครั้งแรกตั้ง `published_at` ; เป็นอยู่แล้ว = 200 | 409 `assignment_empty` |
+| `POST assignments/{assignment_id}/unpublish/` | – | 200 — `published_at` และงานที่ส่งแล้วคงไว้ | 403 / 404 / 409 |
+| `DELETE assignments/{assignment_id}/` | – | 204 — ไฟล์แนบหายตาม | 409 `assignment_was_published` |
+| `POST assignments/{assignment_id}/attachments/` | multipart `{file}` — 1 ไฟล์ต่อคำขอ | 201 `attachment` ต่อท้าย | §13.3 |
+| `DELETE assignment-attachments/{attachment_id}/` | – | 204 — ไฟล์จริงลบหลังบันทึกเสร็จ | 409 `assignment_empty` |
+
+ตรวจช่อง: `title` บังคับ ≤ 200 ตัว ; `max_score` บังคับ 0.01–99999.99 ; `late_policy` บังคับ `accept_late` / `closed_after_due` (ไม่มีค่าเริ่มต้น เพราะมีผลว่าผู้เรียนส่งได้หรือไม่ได้) ; `module` = บทของวิชานี้หรือ null (ของวิชาอื่น → `does_not_exist`) ; `due_at` null = ไม่มีกำหนดส่ง
+
+### 13.2 รูปแบบข้อมูล
+
+- `assignment` = `{id, title, description, module, module_title, max_score, due_at, late_policy, is_published, published_at, attachments: [attachment], student_count, submitted_count, pending_count, graded_count, max_score_locked, can_delete, created_at, updated_at}` — รายการและรายละเอียดใช้รูปแบบเดียวกัน
+  - `student_count` / `submitted_count` / `pending_count` (รอตรวจ) นับเฉพาะผู้เรียนที่ยังเรียนอยู่ — ไม่งั้นได้ "ส่งแล้ว 43 / 42 คน"
+  - `graded_count` นับทุกคนที่ตรวจแล้ว **รวมคนที่ถอนแล้ว** เพราะใช้ตัดสิน `max_score_locked` — จึงอาจไม่เท่ากับ `submitted_count - pending_count`
+  - `can_delete` = ไม่เคยเผยแพร่
+- `attachment` = `{id, file_name, file_size, mime_type, file_link, download_link}` — ความหมายเดียวกับเนื้อหา (§10.2)
+
+### 13.3 ไฟล์ประกอบโจทย์ (`assignments/file_types.py`)
+
+- รับไฟล์เนื้อหาทุกชนิด (§10.4) + `.ipynb` `.c` `.java` `.csv` (งฝ1) ; ขนาดเท่าเนื้อหา (20 MB / วิดีโอ 100 MB) ; ไม่เกิน 10 ไฟล์ต่องาน (งป1)
+- ตรวจ 3 ชั้นด้วยตัวตรวจเดียวกับเนื้อหา: นามสกุล → `assignment_file_type_not_allowed` ; ว่าง / ใหญ่เกิน / เนื้อไฟล์ไม่ตรง → `content_file_empty` / `content_file_too_large` / `content_file_mismatch` (รหัสเดิม) ; 4 ชนิดที่เพิ่มเป็นข้อความ ตรวจว่าไม่มีไบต์ศูนย์ และ `.ipynb` ต้องขึ้นต้นด้วย `{`
+- เก็บไฟล์ก่อนล็อก → ล็อกแล้วตรวจสิทธิ์และจำนวนซ้ำ → ไม่ผ่านลบไฟล์ที่เพิ่งเก็บ (กป1) ; เก็บไม่ได้ → 503 `file_upload_failed`
+
+### 13.4 สิ่งที่จดลง AuditLog
+
+จดเฉพาะการลบงาน (แบบเดียวกับแบบทดสอบ)
+
+| การกระทำ | `action` | `object_repr` | `changes` |
+|---|---|---|---|
+| ลบงาน | `delete` | `ฝึกเขียนลูป while (204111)` | `{"title": [..., null], "attachment_count": [2, null]}` |

@@ -200,8 +200,14 @@ Mangosteen_Campus_204491/
 │   │       ├── test_quiz_permissions_api.py  test สิทธิ์ (ผู้ดูแลระบบดูอย่างเดียว, คนอื่น 404, วิชาที่ปิด)
 │   │       ├── test_models.py  test ตาราง (ค่าเริ่มต้น, constraint ทุกข้อ, ตัวหลอก / คำตอบซ้ำ, กำลังทำได้ครั้งละ 1, PROTECT, ชื่อไฟล์สุ่ม, ลบไฟล์ตามแถว)
 │   │       └── test_admin.py   test หน้า /admin/ ของทั้ง 7 ตาราง (เปิดได้, เพิ่ม / แก้ / ลบไม่ได้)
-│   ├── assignments/          app งานที่มอบหมาย (ก้อน 6 — ขั้น 6.2 มีเฉพาะตาราง ; API เริ่มขั้น 6.3)
+│   ├── assignments/          app งานที่มอบหมาย (ก้อน 6 — ตาราง 6.2 + API ผู้สอน 6.3)
 │   │   ├── models.py         ตาราง Assignment (กำหนดส่ง / รับส่งช้า / คะแนนเต็ม / เคยเผยแพร่), AssignmentAttachment, Submission (1 แถวต่อคนต่องาน + คะแนน), SubmissionFile + กฎที่ฐานข้อมูลบังคับ
+│   │   ├── urls.py           ที่อยู่ …/assignments/… และ …/assignment-attachments/… (docs/api.md §13)
+│   │   ├── views.py          API ผู้สอน: รายการ / สร้าง / แก้ / เผยแพร่ / ลบงาน + แนบ / ลบไฟล์โจทย์
+│   │   ├── access.py         ตรวจสิทธิ์: ผู้สอนเจ้าของแก้ได้, ผู้ดูแลระบบดูอย่างเดียว, คนอื่น 404
+│   │   ├── serializers.py    ตรวจข้อมูลที่รับ + จัดรูปงาน / ไฟล์แนบที่ส่งออก
+│   │   ├── services.py       กติกา: ล็อกคะแนนเต็ม (งธ1), ห้ามเผยแพร่งานเปล่า (งผ1), ลบเฉพาะที่ไม่เคยเผยแพร่, ตัวเลขสรุป
+│   │   ├── file_types.py     ชนิดไฟล์โจทย์ที่รับ = ไฟล์เนื้อหา + .ipynb .c .java .csv (งฝ1) ; ไม่เกิน 10 ไฟล์ (งป1)
 │   │   ├── uploads.py        ตั้งชื่อไฟล์แบบสุ่ม: โจทย์ assignments/<course_id>/…, งานที่ส่ง submissions/<course_id>/…
 │   │   ├── signals.py        ลบไฟล์โจทย์ / ไฟล์ที่ส่งตามเมื่อแถวถูกลบ หลังบันทึกเสร็จ
 │   │   ├── admin.py          หน้า /admin/ ดูตารางงานทั้ง 4 ได้อย่างเดียว
@@ -210,7 +216,10 @@ Mangosteen_Campus_204491/
 │   │   └── tests/
 │   │       ├── conftest.py     ของใช้ร่วม (ตัวสร้างงาน / การส่ง / ไฟล์ + โฟลเดอร์ไฟล์ชั่วคราว)
 │   │       ├── test_models.py  test ตาราง (ค่าเริ่มต้น, constraint ทุกข้อ, ส่ง 1 แถวต่อคน, PROTECT, ชื่อไฟล์, ลบไฟล์ตามแถว)
-│   │       └── test_admin.py   test หน้า /admin/ ของทั้ง 4 ตาราง (เปิดได้, เพิ่ม / แก้ / ลบไม่ได้)
+│   │       ├── test_admin.py   test หน้า /admin/ ของทั้ง 4 ตาราง (เปิดได้, เพิ่ม / แก้ / ลบไม่ได้)
+│   │       ├── test_assignment_api.py  test API งาน (สรุปตัวเลข, ตรวจช่อง, ล็อกคะแนนเต็ม, เผยแพร่, ลบ + AuditLog)
+│   │       ├── test_assignment_permissions_api.py  test สิทธิ์ครบทุกที่อยู่ที่แก้ข้อมูล
+│   │       └── test_attachment_api.py  test ไฟล์โจทย์ (ชนิดที่รับ, จำนวน, ไฟล์ไม่ค้างเมื่อไม่สำเร็จ, ลบ)
 │   └── common/               app ของใช้ร่วมกันทุก app
 │       ├── models.py         TimeStampedModel — ต้นแบบที่เพิ่ม created_at / updated_at ให้ทุกตาราง
 │       ├── views.py          GET /api/health/ (ตรวจสุขภาพระบบ) + 404 แบบ JSON ของที่อยู่ API ที่ไม่มีจริง
@@ -222,6 +231,7 @@ Mangosteen_Campus_204491/
 │       ├── exceptions.py     รูปแบบ error กลาง {code, detail, fields} + ApiError (error เฉพาะเรื่อง แนบข้อมูลประกอบได้) — ดู docs/api.md
 │       ├── pagination.py     ตัวแบ่งหน้ากลางของทั้งระบบ หน้าละ 20 → {count, next, previous, results} (docs/api.md §2)
 │       ├── admin_display.py  ตัวช่วยจัดรูปค่าในหน้า /admin/ — ขนาดไฟล์ "ไบต์ (ขนาดอ่านง่าย)" เช่น 1812577 (1.7 MB) ; ใช้ซ้ำกับตารางที่มี file_size ; all_fields() = ทุกช่องของตารางสำหรับหน้ารายละเอียดแบบอ่านอย่างเดียว
+│       ├── file_links.py     สร้างลิงก์เปิดดู / ดาวน์โหลดไฟล์ที่อัปโหลด (UTF-8 ของไฟล์ข้อความ, ชื่อไฟล์เดิม) — ใช้กับเนื้อหาและไฟล์ของงาน
 │       ├── apps.py           ข้อมูลประจำ app
 │       ├── migrations/       0001 สร้างตาราง django_cache ของ cache แบบฐานข้อมูล (ตัวนับจำกัดความถี่ — งช1 ขั้น D.2 ก)
 │       └── tests/
