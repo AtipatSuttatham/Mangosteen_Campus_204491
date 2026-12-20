@@ -231,7 +231,7 @@
 |---|---|---|---|
 | PK.0 | บันทึกการตัดสินใจลงเอกสาร (ไม่แตะโค้ด) | ✅ | [#111](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/111) |
 | PK.1 | ทุกคนต้องมีรหัส (ยังไม่เปลี่ยน PK): ฟอร์ม, CSV, `createsuperuser`, ข้อมูลตัวอย่าง + จัดรูปรหัสด้วยฟังก์ชันกลาง รวมตัวนับล็อกรหัสผ่าน | ✅ | [#112](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/112) |
-| PK.2 | PK ของ `User` = `student_or_staff_id`: ทดลองเปลี่ยน PK บน PostgreSQL ก่อน → model / FK / migration / token / URL / หน้าเว็บ + เปลี่ยนรหัสพร้อม FK + ตัดรหัสผู้สอนออกจาก API ผู้เรียน | ⬜ | |
+| PK.2 | PK ของ `User` = `student_or_staff_id`: ทดลองเปลี่ยน PK บน PostgreSQL ก่อน → model / FK / migration / token / URL / หน้าเว็บ + เปลี่ยนรหัสพร้อม FK + ตัดรหัสผู้สอนออกจาก API ผู้เรียน | ✅ | PR_LINK |
 | PK.3 | PK ของ `Course` = `course_id`: ลบ 3 ช่องเดิม, ฟังก์ชันค้น / กรอง / เรียงกลาง, หน้า `/admin/`, URL, หน้าเว็บ | ⬜ | |
 | PK.4 | ทดสอบรวมใน Chrome 3 บทบาท (จอใหญ่ + มือถือ) + ปรับคู่มือ deploy และเอกสาร → กลับไปทำ D.3 | ⬜ | |
 

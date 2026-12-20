@@ -29,7 +29,7 @@ erDiagram
 
 > ชื่อ/หัวข้อทุกตารางเป็น **field เดียว** (ไม่แยก `_th` / `_en`)
 > ไม่มี soft delete ; Quiz/Assignment ที่มีข้อมูลผู้เรียนลบไม่ได้ → ยกเลิกเผยแพร่ ; FK เข้าสู่คะแนน = `PROTECT` ; User ระงับด้วย `is_active` — ลบถาวรได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก (§11 v2.15)
-> ⚠️ PK ของ `USER` / `COURSE` และ FK ที่อ้างถึง (ชนิด `string`) เป็นแบบใหม่ที่**ยังไม่ลงโค้ด** ([`database.md`](./database.md) §11 v2.17) — ระบบตอนนี้ยังเป็น `bigint`
+> ⚠️ PK ของ `COURSE` และ FK ที่อ้างถึง (ชนิด `string`) เป็นแบบใหม่ที่**ยังไม่ลงโค้ด** ([`database.md`](./database.md) §11 v2.17) — ระบบตอนนี้ยังเป็น `bigint`
 > ตารางระบบที่ไม่นับ: `django_content_type` (อ้างโดย `AUDIT_LOG.content_type`), Simple JWT `token_blacklist`
 
 ## 1. กลุ่มบัญชีผู้ใช้และรายวิชา (+ ตารางเชื่อม Enrollment)
