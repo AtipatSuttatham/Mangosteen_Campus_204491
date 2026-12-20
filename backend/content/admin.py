@@ -7,6 +7,7 @@
 from django.contrib import admin
 from django.http import HttpRequest
 
+from academics.admin_filters import RelatedCourseSemesterFilter, RelatedCourseYearFilter
 from common.admin_display import file_size_with_readable
 from content.models import Content, Module
 
@@ -31,8 +32,8 @@ class ModuleAdmin(ReadOnlyAdmin):
     # id ขึ้นก่อน (ทุกตารางในหน้า /admin/) ; กดเปิดรายละเอียดได้ทั้ง id และชื่อหน่วย (คอลัมน์ที่กดได้เดิม)
     list_display = ("id", "title", "course", "order", "is_published")
     list_display_links = ("id", "title")
-    list_filter = ("is_published", "course__academic_year", "course__semester")
-    search_fields = ("title", "course__code", "course__name")
+    list_filter = ("is_published", RelatedCourseYearFilter, RelatedCourseSemesterFilter)
+    search_fields = ("title", "course__course_id", "course__name")
     list_select_related = ("course",)
     fields = ("course", "title", "description", "order", "is_published", "created_at", "updated_at")
     readonly_fields = fields
@@ -55,7 +56,7 @@ class ContentAdmin(ReadOnlyAdmin):
     )
     list_display_links = ("id", "title")
     list_filter = ("content_type", "is_published", "allow_download", "show_title")
-    search_fields = ("title", "file_name", "module__title", "module__course__code")
+    search_fields = ("title", "file_name", "module__title", "module__course__course_id")
     list_select_related = ("module",)
     fields = (
         "module",

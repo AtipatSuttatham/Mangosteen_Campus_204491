@@ -31,7 +31,7 @@ class QuizAdmin(ReadOnlyAdmin):
     list_display = ("id", "title", "course", "module", "is_published", "time_limit_minutes")
     list_display_links = ("id", "title")
     list_filter = ("is_published", "shuffle_questions", "show_question_results")
-    search_fields = ("title", "course__code", "course__name")
+    search_fields = ("title", "course__course_id", "course__name")
     list_select_related = ("course", "module")
     fields = all_fields(Quiz)
     readonly_fields = fields
