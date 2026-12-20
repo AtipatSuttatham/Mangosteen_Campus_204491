@@ -15,13 +15,8 @@ from assessments.models import (
     Quiz,
     QuizAttempt,
 )
-from common.admin_display import file_size_with_readable
+from common.admin_display import all_fields, file_size_with_readable
 from content.admin import ReadOnlyAdmin
-
-
-def all_fields(model: type) -> tuple[str, ...]:
-    """ทุกช่องของตาราง (ยกเว้น id) — ใช้เป็นช่องอ่านอย่างเดียวในหน้ารายละเอียด"""
-    return tuple(field.name for field in model._meta.concrete_fields if field.name != "id")
 
 
 @admin.register(Quiz)
