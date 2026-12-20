@@ -124,7 +124,7 @@ def filter_roster(
     return search_students(roster, search, prefix="student__")
 
 
-def student_attempts(quiz: Quiz, student_id: int) -> tuple[User | None, list[QuizAttempt]]:
+def student_attempts(quiz: Quiz, student_id: str) -> tuple[User | None, list[QuizAttempt]]:
     """
     การทำทุกครั้งของผู้เรียน 1 คนในแบบทดสอบนี้ (ครั้งล่าสุดก่อน — แบบเดียวกับหน้าก่อนเริ่มของผู้เรียน)
     ไม่เคยทำ → None (ผู้เรียกตอบ 404 — ปุ่ม "ดู" มีเฉพาะคนที่ทำแล้ว)

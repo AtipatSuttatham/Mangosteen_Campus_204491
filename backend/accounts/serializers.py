@@ -27,6 +27,8 @@ class MeSerializer(serializers.ModelSerializer):
     (ไม่มีข้อมูลภายใน เช่น รหัสผ่าน, is_staff)
     """
 
+    # JSON ยังใช้ชื่อ id (docs/api.md) ; ค่า = รหัสนักศึกษา/พนักงาน ซึ่งเป็น PK (ขั้น PK.2)
+    id = serializers.CharField(source="pk", read_only=True)
     # ลิงก์รูปประจำตัว — ให้ระบบ storage สร้างจากตำแหน่งไฟล์ (ช่วงพัฒนา "/media/avatars/…" ;
     # ตอนใช้ cloud เป็นลิงก์ของ cloud) ; ไม่ต่อชื่อเว็บไว้ข้างหน้า เพื่อให้โหลดผ่านเว็บเดียวกันเสมอ
     avatar_url = serializers.SerializerMethodField()

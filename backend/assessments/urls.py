@@ -63,7 +63,7 @@ urlpatterns = [
         name="quiz-results",
     ),
     path(
-        "<int:pk>/quizzes/<int:quiz_id>/results/<int:student_id>/",
+        "<int:pk>/quizzes/<int:quiz_id>/results/<user_id:student_id>/",
         StudentResultView.as_view(),
         name="quiz-student-result",
     ),

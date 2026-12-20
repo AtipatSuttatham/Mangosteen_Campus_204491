@@ -172,7 +172,7 @@ class CandidateSearchView(APIView):
                 filters.validated_data["search"],
             )
             .annotate(enrollment_status=Subquery(status_in_course.values("status")[:1]))
-            .order_by("student_or_staff_id", "first_name", "id")[:CANDIDATE_LIMIT]
+            .order_by("student_or_staff_id")[:CANDIDATE_LIMIT]
         )
         return Response(CandidateSerializer(students, many=True).data)
 

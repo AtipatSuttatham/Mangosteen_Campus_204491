@@ -11,6 +11,9 @@ from enrollment.models import Enrollment
 class EnrolledStudentSerializer(serializers.ModelSerializer):
     """ข้อมูลผู้เรียนในตารางแท็บผู้เรียน (is_active = false → หน้าจอแสดงป้าย "บัญชีถูกระงับ")"""
 
+    # JSON ยังใช้ชื่อ id (docs/api.md) ; ค่า = รหัสนักศึกษา/พนักงาน ซึ่งเป็น PK (ขั้น PK.2)
+    id = serializers.CharField(source="pk", read_only=True)
+
     class Meta:
         model = User
         fields = ["id", "first_name", "last_name", "email", "student_or_staff_id", "is_active"]
@@ -92,6 +95,8 @@ class CandidateSerializer(serializers.ModelSerializer):
     "dropped" (เคยถูกถอน → ปุ่ม "เพิ่มกลับ")
     """
 
+    # JSON ยังใช้ชื่อ id (docs/api.md) ; ค่า = รหัสนักศึกษา ซึ่งเป็น PK (ขั้น PK.2)
+    id = serializers.CharField(source="pk", read_only=True)
     enrollment_status = serializers.CharField(read_only=True, allow_null=True)
 
     class Meta:

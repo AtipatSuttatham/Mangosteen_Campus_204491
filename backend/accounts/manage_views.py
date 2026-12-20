@@ -43,7 +43,7 @@ def _filter_users(params: dict) -> QuerySet[User]:
     คำค้นเทียบแบบ "มีคำนี้อยู่ในข้อความ" ไม่สนตัวพิมพ์ — รวมชื่อเต็ม จึงพิมพ์ "สมชาย ใจดี" แล้วเจอ
     """
     # with_linked_data: เติม has_linked_data (ลบได้ไหม — คห1) ทั้งหน้าในคำสั่งเดียว
-    users = with_linked_data(User.objects.order_by("-date_joined", "-id"))
+    users = with_linked_data(User.objects.order_by("-date_joined", "pk"))
 
     search = params.get("search", "").strip()
     if search:
@@ -88,7 +88,7 @@ def cannot_modify_self_error() -> ApiError:
     )
 
 
-def lock_active_admins() -> list[int]:
+def lock_active_admins() -> list[str]:
     """
     ล็อกแถวผู้ดูแลระบบที่ใช้งานได้ทั้งหมด (SELECT ... FOR UPDATE) จนจบ transaction แล้วคืนรหัสของพวกเขา
 
@@ -105,7 +105,7 @@ def lock_active_admins() -> list[int]:
     )
 
 
-def ensure_not_last_active_admin(user: User, active_admin_ids: list[int]) -> None:
+def ensure_not_last_active_admin(user: User, active_admin_ids: list[str]) -> None:
     """
     ถ้า user เป็นผู้ดูแลระบบที่ใช้งานได้ และไม่มีผู้ดูแลระบบที่ใช้งานได้คนอื่นเหลือ → 409 last_active_admin
     (active_admin_ids มาจาก lock_active_admins() ใน transaction เดียวกัน)
@@ -186,11 +186,11 @@ class AdminUserDetailView(APIView):
 
     permission_classes = [IsAuthenticated, IsAdminRole]
 
-    def get(self, request: Request, pk: int) -> Response:
+    def get(self, request: Request, pk: str) -> Response:
         user = get_object_or_404(User, pk=pk)
         return Response(AdminUserSerializer(user).data)
 
-    def patch(self, request: Request, pk: int) -> Response:
+    def patch(self, request: Request, pk: str) -> Response:
         changing_role = "role" in request.data
         with transaction.atomic():
             # เปลี่ยนบทบาทอาจลดจำนวนผู้ดูแลระบบ → ล็อกแถวผู้ดูแลระบบก่อน แล้วค่อยล็อกแถวเป้าหมาย
@@ -206,24 +206,26 @@ class AdminUserDetailView(APIView):
                 ensure_not_last_active_admin(user, active_admin_ids)
 
             before = field_values(user, EDITABLE_FIELDS)
+            old_pk = user.pk
             try:
                 # savepoint ย่อย: ถ้าฐานข้อมูลปฏิเสธเพราะข้อมูลซ้ำ ย้อนเฉพาะส่วนนี้แล้วตอบ error ปกติ
                 with transaction.atomic():
-                    serializer.save()
+                    # เปลี่ยนรหัส = เปลี่ยน PK → ได้บัญชีที่โหลดใหม่กลับมา จึงต้องใช้ตัวที่ save() คืน
+                    user = serializer.save()
             except IntegrityError as error:
                 data = serializer.validated_data
                 raise _duplicate_error(
-                    data.get("email"), data.get("student_or_staff_id"), exclude_pk=user.pk
+                    data.get("email"), data.get("student_or_staff_id"), exclude_pk=old_pk
                 ) from error
 
             changes = diff_changes(before, field_values(user, EDITABLE_FIELDS))
             if changes:
-                log_action(
-                    actor=request.user, action=AuditAction.UPDATE, target=user, changes=changes
-                )
+                # แก้รหัสของตัวเอง → request.user ยังถือรหัสเดิมซึ่งไม่มีในตารางแล้ว จึงใช้ตัวที่โหลดใหม่
+                actor = user if old_pk == request.user.pk else request.user
+                log_action(actor=actor, action=AuditAction.UPDATE, target=user, changes=changes)
         return Response(AdminUserSerializer(user).data)
 
-    def delete(self, request: Request, pk: int) -> Response:
+    def delete(self, request: Request, pk: str) -> Response:
         if pk == request.user.pk:
             raise cannot_modify_self_error()
         with transaction.atomic():
@@ -252,7 +254,7 @@ class AdminUserStatusView(APIView):
     # สถานะหลังทำรายการ: False = ระงับ, True = เปิดใช้งาน
     is_active_after: bool = False
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         if pk == request.user.pk:
             raise cannot_modify_self_error()
 
@@ -290,7 +292,7 @@ class AdminPasswordResetView(APIView):
 
     permission_classes = [IsAuthenticated, IsAdminRole]
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         if pk == request.user.pk:
             raise cannot_modify_self_error()
 

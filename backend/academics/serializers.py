@@ -13,15 +13,31 @@ import re
 from rest_framework import serializers
 
 from academics.models import MAX_ACADEMIC_YEAR, MIN_ACADEMIC_YEAR, Course
+from accounts.converters import USER_ID_REGEX
 from accounts.models import User
 
 
 class CourseTeacherSerializer(serializers.ModelSerializer):
     """ผู้สอนของวิชา (แสดงชื่อ + ถูกระงับไหม — หน้าผู้ดูแลระบบแสดง "บัญชีผู้สอนถูกระงับ")"""
 
+    # JSON ยังใช้ชื่อ id (docs/api.md) ; ค่า = รหัสนักศึกษา/พนักงาน ซึ่งเป็น PK (ขั้น PK.2)
+    id = serializers.CharField(source="pk", read_only=True)
+
     class Meta:
         model = User
         fields = ["id", "first_name", "last_name", "is_active"]
+        read_only_fields = fields
+
+
+class StudentCourseTeacherSerializer(serializers.ModelSerializer):
+    """
+    ผู้สอนของวิชาที่ผู้เรียนเห็น — **ไม่มี id** เพราะ id คือรหัสพนักงานซึ่งใช้เข้าสู่ระบบได้ (ขั้น PK.2)
+    (เดิมส่งได้เพราะเป็นเลขรันที่ไม่บอกอะไร)
+    """
+
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "is_active"]
         read_only_fields = fields
 
 
@@ -31,7 +47,7 @@ class StudentCourseSerializer(serializers.ModelSerializer):
     ไม่มีรหัสเข้าร่วม / จำนวนผู้เรียน / สถานะเผยแพร่ (ผู้เรียนเห็นเฉพาะวิชาที่เผยแพร่แล้วอยู่แล้ว)
     """
 
-    teacher = CourseTeacherSerializer(read_only=True)
+    teacher = StudentCourseTeacherSerializer(read_only=True)
 
     class Meta:
         model = Course
@@ -55,6 +71,8 @@ class CourseSerializer(StudentCourseSerializer):
     ช่องคำนวณมาจาก academics.access.with_stats() — ถ้าไม่ได้เติมไว้จะคำนวณจากฐานข้อมูลแทน
     """
 
+    # ผู้สอนเจ้าของวิชา / ผู้ดูแลระบบเห็นรหัสผู้สอนได้ (หน้าตั้งค่าใช้เลือกผู้สอน)
+    teacher = CourseTeacherSerializer(read_only=True)
     # จำนวนผู้เรียนที่กำลังเรียน
     student_count = serializers.SerializerMethodField()
     # ลบวิชานี้ได้ไหม (ยังไม่เผยแพร่ + ไม่ปิด + ไม่เคยมีผู้เรียน) — หน้าจอใช้ตัดสินว่าจะแสดงปุ่ม "ลบ"
@@ -179,7 +197,7 @@ class AdminCourseFilterSerializer(serializers.Serializer):
     # ภาคเรียน "ปี-ภาค" เช่น 2569-1
     term = serializers.RegexField(TERM_PATTERN, required=False)
     # รหัสผู้ใช้ของผู้สอน
-    teacher = serializers.IntegerField(required=False, min_value=1)
+    teacher = serializers.RegexField(rf"^{USER_ID_REGEX}\Z", required=False)
     # สถานะ: draft = ยังไม่เผยแพร่, published = เผยแพร่แล้ว, closed = ปิดแล้ว
     status = serializers.ChoiceField(choices=["draft", "published", "closed"], required=False)
 
@@ -191,6 +209,8 @@ class AdminTeacherOptionSerializer(serializers.ModelSerializer):
     - course_count: จำนวนรายวิชาที่เป็นผู้สอนอยู่ (ตัวกรอง "ผู้สอน" แสดงเฉพาะคนที่มีวิชา)
     """
 
+    # JSON ยังใช้ชื่อ id (docs/api.md) ; ค่า = รหัสนักศึกษา/พนักงาน ซึ่งเป็น PK (ขั้น PK.2)
+    id = serializers.CharField(source="pk", read_only=True)
     assignable = serializers.SerializerMethodField()
     course_count = serializers.IntegerField(read_only=True)
 

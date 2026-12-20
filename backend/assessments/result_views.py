@@ -91,7 +91,7 @@ class StudentResultView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request, pk: int, quiz_id: int, student_id: int) -> Response:
+    def get(self, request: Request, pk: int, quiz_id: int, student_id: str) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk)
             quiz = get_quiz(course, quiz_id)

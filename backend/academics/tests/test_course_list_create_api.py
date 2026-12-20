@@ -114,6 +114,8 @@ def test_student_list_hides_teacher_only_fields(
         "teacher",
         "is_closed",
     }
+    # รหัสผู้สอนใช้เข้าสู่ระบบได้ จึงไม่ส่งให้ผู้เรียน (ขั้น PK.2)
+    assert set(item["teacher"]) == {"first_name", "last_name", "is_active"}
 
 
 def test_admin_uses_admin_list_instead(admin_client: APIClient) -> None:

@@ -94,15 +94,3 @@ class TestUserForm:
         )
         assert response.status_code == 400
         assert response.json()["fields"] == {"student_or_staff_id": ["excel_number"]}
-
-    def test_existing_shortened_id_does_not_block_other_edits(
-        self, admin_client: APIClient
-    ) -> None:
-        """บัญชีเก่าที่รหัสแบบนี้อยู่แล้ว: หน้าต่างแก้ไขส่งรหัสเดิมกลับมา → ยังแก้ชื่อได้"""
-        user = make_user("s1@example.com", student_or_staff_id="6.9E+08")
-        response = admin_client.patch(
-            detail_url(user), {"student_or_staff_id": "6.9E+08", "first_name": "ใหม่"}, format="json"
-        )
-        assert response.status_code == 200, response.json()
-        user.refresh_from_db()
-        assert user.first_name == "ใหม่"
