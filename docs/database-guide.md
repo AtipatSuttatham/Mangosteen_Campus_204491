@@ -179,7 +179,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 - **หน้าที่**: งานของผู้เรียน 1 คนต่องาน 1 ชิ้น (**1 ระเบียน**) + คะแนน
 - **เขียนโดย**:
   - ผู้เรียน ส่ง (UC-17) → สร้างแถว `status=submitted`, `submitted_at`, `is_late`, `note`
-  - ผู้เรียน ส่งไฟล์ใหม่ (ก่อนกำหนดส่ง **และ** ก่อนตรวจ) → แทนที่ `SubmissionFile` เดิม + อัปเดต `submitted_at`
+  - ผู้เรียน ส่งไฟล์ใหม่ (ก่อนตรวจ ; เลยกำหนดแล้วได้เฉพาะ `accept_late`) → แทนที่ `SubmissionFile` เดิม + อัปเดต `submitted_at` + คิด `is_late` ใหม่ (งถ2)
   - ผู้สอน ตรวจ (UC-13) → `score` (หักส่งช้าเอง), `feedback`, `status=graded`, `graded_by`, `graded_at`
 - **อ่านโดย**: หน้าสถานะงานของผู้เรียน, หน้าตรวจงาน (กรอง: ทั้งหมด / รอตรวจ / ส่งช้า / ยังไม่ส่ง), signal sync → `Score`
 - **lifecycle**: `submitted → graded` (ตรวจแล้วส่งใหม่ไม่ได้)
@@ -266,7 +266,7 @@ in_progress ──► submitted
 ```
 (ยังไม่มีแถว) ──ส่ง──► submitted ──ผู้สอนตรวจ──► graded
                           │  ▲
-                          └──┘ ส่งไฟล์ใหม่ (ก่อนกำหนดส่ง + ก่อนตรวจ) แทนที่ไฟล์เดิม
+                          └──┘ ส่งไฟล์ใหม่ (ก่อนตรวจ ; เลยกำหนดได้เฉพาะ accept_late → ส่งช้า) แทนที่ไฟล์เดิม
 ```
 
 ### Course
@@ -349,12 +349,12 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 1. หน้าส่งงาน → ลากวางไฟล์ + หมายเหตุ → "ส่งงาน"
 2. `due_at` ไม่ null และ `now > due_at`: `closed_after_due` → ปฏิเสธ ; `accept_late` → รับ, `is_late=True`
 3. → `Submission(submitted, submitted_at=now, note)` + `SubmissionFile` (ไฟล์ไปบริการภายนอก)
-4. ส่งใหม่ก่อนกำหนดส่งและก่อนตรวจ → แทนที่ไฟล์เดิมในแถวเดิม + อัปเดต `submitted_at`
+4. ส่งใหม่ก่อนตรวจ → ตรวจกำหนดส่งตามข้อ 2 อีกครั้ง → แทนที่ไฟล์เดิมในแถวเดิม + อัปเดต `submitted_at`, `is_late` (งถ2)
 
 ### W11 — ผู้สอนตรวจงาน → Score (UC-13)
-1. แท็บ "งานและแบบทดสอบ" → กรองรอตรวจ / ส่งช้า / ยังไม่ส่ง → เลือกงาน (เห็นไฟล์ + หมายเหตุ + ป้าย "ส่งช้า")
+1. แท็บ "งาน" → เลือกงาน → กรองรอตรวจ / ส่งช้า / ยังไม่ส่ง → เลือกผู้เรียน (เห็นไฟล์ + หมายเหตุ + ป้าย "ส่งช้า")
 2. กรอก `score` (พิจารณาหักส่งช้าเอง) + `feedback` → `graded`, `graded_by`, `graded_at`
-3. **sync** → `Score(raw_score=submission.score, source_submission=…)` → `AuditLog(action=grade)` → "ไปคนถัดไป"
+3. **sync** (ก้อน 7 — งท1) → `Score(raw_score=submission.score, source_submission=…)` → `AuditLog(action=grade)` → "ไปคนถัดไป"
 4. ผู้เรียนที่ยังไม่ส่ง → กรอกคะแนนไม่ได้ (เว้นแต่กำหนดเป็นศูนย์ที่ `Score` โดยตรง)
 
 ### W12 — ตั้งหมวดคะแนน + คะแนนรวม (UC-12)
@@ -419,7 +419,7 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 6. Quiz ที่มี `QuizAttempt` → แก้ได้เฉพาะส่วนที่ไม่กระทบผลเดิม ; Quiz ที่เคยเผยแพร่ → ลบไม่ได้
 7. Assignment ที่เคยเผยแพร่ → ลบไม่ได้ (ยกเลิกเผยแพร่แทน)
 8. `QuizAttempt` — ปฏิเสธการบันทึกคำตอบเมื่อ `now() > due_at`
-9. `Submission` — ส่งใหม่ได้เฉพาะก่อน `due_at` และก่อน `graded` ; `closed_after_due` ปฏิเสธเมื่อเลยกำหนด
+9. `Submission` — ส่งใหม่ได้เฉพาะก่อน `graded` ; เลย `due_at`: `closed_after_due` ปฏิเสธ, `accept_late` รับและ `is_late=True` (งถ2) ; มี `graded` แล้ว → แก้ `Assignment.max_score` ไม่ได้ (งธ1)
 10. `Score` ห้ามเกิน `max_score` ; sync ไม่ทับ `adjusted_score`
 11. คำถามปรนัยต้องมีคำตอบที่ถูกก่อนบันทึก
 12. จำลองมุมมอง = อ่านอย่างเดียว ; ห้ามจำลองผู้ดูแลระบบ/บัญชีที่ถูกระงับ
