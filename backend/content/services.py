@@ -17,12 +17,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Literal
-from urllib.parse import quote
 
 from django.core.files.storage import Storage
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import Max, QuerySet
+from django.db.models.fields.files import FieldFile
 from rest_framework import status
 
 from academics.models import Course
@@ -30,6 +30,7 @@ from accounts.models import User
 from audit.models import AuditAction
 from audit.services import log_action
 from common.exceptions import ApiError
+from common.file_links import file_download_url, file_view_url
 from content.file_types import FileInfo, inspect_upload
 from content.models import Content, Module
 from content.youtube import (
@@ -253,6 +254,26 @@ def remove_files_on_failure() -> Iterator[list[tuple[Storage, str]]]:
         raise
 
 
+def save_upload(file: FieldFile, upload: UploadedFile, stored: list[tuple[Storage, str]]) -> str:
+    """
+    เก็บไฟล์ลงที่เก็บไฟล์ (ยังไม่บันทึกแถว) แล้วจดใน stored เพื่อให้ remove_files_on_failure() ลบได้ → ตำแหน่งไฟล์
+    file = ช่องไฟล์ของแถวชั่วคราวที่ยังไม่บันทึก (ใช้แค่ให้ upload_to ตั้งชื่อ / โฟลเดอร์)
+    เก็บไม่สำเร็จ (เช่น B2 เต็ม) → 503 file_upload_failed (กน1)
+    ใช้ร่วมกัน: เนื้อหา (ก้อน 4), แบบทดสอบ (ก้อน 5), ไฟล์ของงาน (ก้อน 6)
+    """
+    try:
+        file.save(upload.name or "file", upload, save=False)
+    except Exception as error:
+        logger.exception("Storing an uploaded file failed")
+        raise ApiError(
+            "file_upload_failed",
+            "The file could not be stored (storage may be full or unavailable).",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from error
+    stored.append((file.storage, file.name))
+    return file.name
+
+
 def store_upload(
     module: Module, upload: UploadedFile, stored: list[tuple[Storage, str]]
 ) -> StoredUpload:
@@ -262,18 +283,9 @@ def store_upload(
     เก็บไม่สำเร็จ (เช่น B2 เต็ม) → 503 file_upload_failed (กน1)
     """
     info = inspect_upload(upload)
-    holder = Content(module=module)
-    try:
-        holder.file_url.save(upload.name or "file", upload, save=False)
-    except Exception as error:
-        logger.exception("Storing an uploaded content file failed")
-        raise ApiError(
-            "file_upload_failed",
-            "The file could not be stored (storage may be full or unavailable).",
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        ) from error
-    stored.append((holder.file_url.storage, holder.file_url.name))
-    return StoredUpload(info=info, name=holder.file_url.name)
+    return StoredUpload(
+        info=info, name=save_upload(Content(module=module).file_url, upload, stored)
+    )
 
 
 def ensure_same_kind(content: Content, info: FileInfo) -> None:
@@ -329,39 +341,10 @@ def replace_file(content: Content, upload: StoredUpload) -> None:
 
 
 def view_url(content: Content) -> str | None:
-    """
-    ลิงก์เปิดดู / เล่นไฟล์ (file_link) — ขั้น 4.7 ก แก้หลังตรวจ (ผู้ใช้เลือกแบบ ขจ1)
-    ไฟล์ข้อความ (.txt / .py) ต้องบอกเบราว์เซอร์ว่าเป็น UTF-8 ไม่งั้นภาษาไทยอ่านไม่ออก
-    (เบราว์เซอร์เดาเป็น windows-1252 — ทดลองใน Chrome แล้ว ; ที่เก็บไฟล์ส่ง text/plain โดยไม่มี charset)
-    - ที่เก็บไฟล์แบบ S3 / B2 (ตอน deploy) รับ parameters → ลิงก์ชั่วคราวที่สั่ง Content-Type พร้อม charset
-    - ที่เก็บไฟล์ในเครื่องตอนพัฒนาไม่รับ → ลิงก์ปกติ (common/dev_media.py ใส่ charset ให้เอง)
-    ไฟล์ข้อความที่บันทึกเป็น TIS-620 จะยังอ่านไม่ออก (พบน้อย — ผู้ใช้รับทราบตอนเลือก ขจ1)
-    """
-    if not content.has_file:
-        return None
-    if not content.mime_type.startswith("text/"):
-        return content.file_url.url
-    try:
-        return content.file_url.storage.url(
-            content.file_url.name,
-            parameters={"ResponseContentType": f"{content.mime_type}; charset=utf-8"},
-        )
-    except TypeError:
-        return content.file_url.url
+    """ลิงก์เปิดดู / เล่นไฟล์ของเนื้อหา (file_link) — กติกาอยู่ใน common/file_links.py ; ไม่มีไฟล์ = null"""
+    return file_view_url(content.file_url, content.mime_type) if content.has_file else None
 
 
 def download_url(content: Content) -> str | None:
-    """
-    ลิงก์ดาวน์โหลดที่ได้ชื่อไฟล์เดิม (Content-Disposition: attachment)
-    - ที่เก็บไฟล์แบบ S3 / B2 (django-storages ตอน deploy) รับ parameters → ลิงก์ชั่วคราวที่สั่งให้บันทึกไฟล์
-    - ที่เก็บไฟล์ในเครื่องตอนพัฒนาไม่รับ → ลิงก์ปกติ (หน้าเว็บใส่ชื่อเดิมด้วย <a download> เพราะโดเมนเดียวกัน)
-    """
-    if not content.has_file:
-        return None
-    disposition = f"attachment; filename*=UTF-8''{quote(content.file_name)}"
-    try:
-        return content.file_url.storage.url(
-            content.file_url.name, parameters={"ResponseContentDisposition": disposition}
-        )
-    except TypeError:
-        return content.file_url.url
+    """ลิงก์ดาวน์โหลดที่ได้ชื่อไฟล์เดิม (download_link) ; ไม่มีไฟล์ = null"""
+    return file_download_url(content.file_url, content.file_name) if content.has_file else None
