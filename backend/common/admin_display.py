@@ -18,3 +18,8 @@ def file_size_with_readable(size_in_bytes: int | None) -> str:
     if size_in_bytes is None:
         return "-"
     return f"{size_in_bytes} ({filesizeformat(size_in_bytes)})"
+
+
+def all_fields(model: type) -> tuple[str, ...]:
+    """ทุกช่องของตาราง (ยกเว้น id) — ใช้เป็นช่องอ่านอย่างเดียวในหน้ารายละเอียด"""
+    return tuple(field.name for field in model._meta.concrete_fields if field.name != "id")

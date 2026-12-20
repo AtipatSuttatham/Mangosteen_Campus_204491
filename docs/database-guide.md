@@ -170,7 +170,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 - **เขียนโดย**: ผู้สอน (UC-11) — ชื่อ, โจทย์, ไฟล์แนบ, กำหนดส่ง, คะแนนเต็ม, หมวดคะแนน, `late_policy`
 - **อ่านโดย**: หน้าส่งงาน (ผู้เรียน), หน้าตรวจงาน (ผู้สอน), ตัวสร้าง GradeItem
 - **field สำคัญ**: `due_at` null = ไม่มีกำหนดส่ง ; `late_policy` = `closed_after_due` / `accept_late`
-- **การลบ**: ลบได้เฉพาะที่ไม่เคยเผยแพร่ — เคยเผยแพร่แล้ว → ลบไม่ได้ ยกเลิกเผยแพร่แทน
+- **การลบ**: ลบได้เฉพาะที่ไม่เคยเผยแพร่ (`published_at` ว่าง) — เคยเผยแพร่แล้ว → ลบไม่ได้ ยกเลิกเผยแพร่แทน ; หมวดคะแนน / `is_graded` เพิ่มในก้อน 7 (งท1)
 
 #### `AssignmentAttachment`
 - ไฟล์โจทย์ที่ผู้สอนแนบ (หลายไฟล์ได้) — ผู้เรียนดาวน์โหลดในหน้าส่งงาน
@@ -183,7 +183,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
   - ผู้สอน ตรวจ (UC-13) → `score` (หักส่งช้าเอง), `feedback`, `status=graded`, `graded_by`, `graded_at`
 - **อ่านโดย**: หน้าสถานะงานของผู้เรียน, หน้าตรวจงาน (กรอง: ทั้งหมด / รอตรวจ / ส่งช้า / ยังไม่ส่ง), signal sync → `Score`
 - **lifecycle**: `submitted → graded` (ตรวจแล้วส่งใหม่ไม่ได้)
-- **invariant**: `(assignment, student)` unique ; `is_late` เทียบ `due_at` ในเวลาไทย
+- **invariant**: `(assignment, student)` unique ; `graded` ⇔ มี `score` + `graded_at` ; `is_late` เทียบ `due_at` ในเวลาไทย
 - **เชื่อมกับ**: `assignment`/`student` = PROTECT
 
 #### `SubmissionFile`

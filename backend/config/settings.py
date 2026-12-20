@@ -78,6 +78,8 @@ INSTALLED_APPS = [
     "content",
     # app ของโปรเจกต์: แบบทดสอบ Quiz / คำถาม / การทำ / คำตอบ (ก้อน 5)
     "assessments",
+    # app ของโปรเจกต์: งานที่มอบหมาย Assignment / การส่งงาน / ไฟล์ (ก้อน 6)
+    "assignments",
 ]
 
 # ใช้ตารางผู้ใช้ของเราเอง (accounts.User) แทนตารางผู้ใช้สำเร็จรูปของ Django
