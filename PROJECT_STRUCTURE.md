@@ -244,7 +244,8 @@ Mangosteen_Campus_204491/
 │       ├── main.tsx          จุดเริ่มต้น: เปิดระบบข้อความ แล้ววาด <Root /> ลงในหน้า HTML
 │       ├── Root.tsx          โครงนอกสุด: QueryClientProvider → AuthProvider → RouterProvider (data router — ขั้น 2.7)
 │       ├── router.tsx        แผนที่ของหน้าทั้งหมด appRoutes (/login, /, /profile, /users, /users/import, /courses (+ แท็บ quizzes), /courses/:id/quizzes/:quizId (ผู้สอน: /questions | settings | results + หน้า "ดู" …/results/:studentId ; ผู้เรียน: หน้าก่อนเริ่มทำ), /dev/...) + ยามหน้าประตู ; ที่อยู่อื่น → หน้าแรก ; createAppRouter() ; หน้าส่วนใหญ่โหลดแยกไฟล์ด้วย lazyPage() + Suspense / errorElement (ขั้น D.2 ช)
-│       ├── index.css         CSS หลัก: โหลด Tailwind + ธีมของระบบ (@theme: สี 20 ค่า, ฟอนต์, มุมโค้ง, ภาพเคลื่อนไหวเมนูลิ้นชัก — ตรงกับ canvas)
+│       ├── index.css         CSS หลัก: โหลด Tailwind + ธีมของระบบ (@theme: สี, ฟอนต์, มุมโค้ง, ภาพเคลื่อนไหวเมนูลิ้นชัก — ตรงกับ canvas)
+│       ├── theme.test.ts     ตรวจว่าสีขอบช่องกรอกในธีมต่างจากพื้นอย่างน้อย 3:1 (งบ1)
 │       ├── auth/             ระบบเข้าสู่ระบบฝั่งหน้าเว็บ (docs/api.md §6.3)
 │       │   ├── session.ts    ที่เก็บ access token (ในหน่วยความจำ) + ตัวแลกบัตรครั้งเดียวต่อรอบ (กันหลายแท็บด้วย Web Locks)
 │       │   ├── AuthContext.ts  ข้อมูลกลาง (สถานะ / ผู้ใช้ / login / logout / updateUser / acceptSession) + hook useAuth()
