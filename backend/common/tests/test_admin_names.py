@@ -18,7 +18,15 @@ from django.contrib import admin
 from django.db import models
 
 # app ของระบบที่มีตาราง (common มีแค่ model ต้นแบบ abstract จึงไม่อยู่ในรายการ)
-PROJECT_APPS = ["accounts", "academics", "enrollment", "content", "assessments", "audit"]
+PROJECT_APPS = [
+    "accounts",
+    "academics",
+    "enrollment",
+    "content",
+    "assessments",
+    "assignments",
+    "audit",
+]
 
 # field ที่ User ได้มาจากคลาสของ Django (AbstractBaseUser / PermissionsMixin) — Django ตั้งชื่อเอง
 # เป็นภาษาอังกฤษอยู่แล้ว (เช่น "last login") ; ไม่เขียนทับ เพื่อไม่ต้องประกาศ field ของ Django ซ้ำ
