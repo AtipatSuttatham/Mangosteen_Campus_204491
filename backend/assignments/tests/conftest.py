@@ -8,15 +8,19 @@ from pathlib import Path
 import pytest
 from django.core.files.base import ContentFile
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from academics.models import Course
 from academics.tests.conftest import (  # noqa: F401 — fixture ที่ pytest ค้นหาจากชื่อ
+    admin,
     course,
+    other_teacher,
     student,
     teacher,
 )
 from accounts.models import User
 from assignments.models import Assignment, AssignmentAttachment, Submission, SubmissionFile
+from content.tests.conftest import client_for
 
 CODE = b"print('hello')\n"
 
@@ -26,6 +30,17 @@ def media_in_tmp(settings, tmp_path: Path) -> Path:
     """เก็บไฟล์ที่อัปโหลดใน test ไว้ในโฟลเดอร์ชั่วคราว (ไม่ปน backend/media/)"""
     settings.MEDIA_ROOT = tmp_path
     return tmp_path
+
+
+@pytest.fixture
+def teacher_client(teacher: User) -> APIClient:  # noqa: F811 — ชื่อพารามิเตอร์ = fixture
+    """ผู้สอนเจ้าของวิชา — ส่ง JSON เป็นค่าเริ่มต้น"""
+    return client_for(teacher)
+
+
+def assignments_url(target: Course, action: str = "") -> str:
+    """ที่อยู่งานของวิชา (+ ส่วนต่อท้าย เช่น "5/publish/")"""
+    return f"/api/v1/courses/{target.pk}/assignments/{action}"
 
 
 def make_assignment(target: Course, **fields) -> Assignment:
