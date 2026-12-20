@@ -312,7 +312,7 @@ docker run --rm --name mangosteen-web-test -p 8090:10000 \
 ```
 
 - เปิด **http://localhost:8090** → ได้หน้าเข้าสู่ระบบ (ส่งโดย Django ไม่ผ่าน Vite) ; **http://localhost:8090/api/health/** → `{"status": "ok", ...}`
-- ไม่ได้ตั้งค่า B2 → ไฟล์ที่อัปโหลดเก็บในตัว container และหายเมื่อปิด (ปกติสำหรับการทดสอบ)
+- **ไม่ได้ตั้งค่า B2 → อัปโหลดไฟล์ไม่ได้** ขึ้น `file_upload_failed` (503) เพราะผู้ใช้ใน container ไม่มีสิทธิ์สร้างโฟลเดอร์ `media` — ไม่ใช่บั๊ก ; ทดสอบเรื่องไฟล์ด้วย backend แบบพัฒนา (ข้อ 3.2) ซึ่งเก็บไฟล์ในเครื่องและเปิดดูได้
 - ปิด: กด `Ctrl + C` ในหน้าต่างที่รัน (`--rm` ลบ container ให้เอง) ; ลบ image เมื่อไม่ใช้: `docker image rm mangosteen-campus`
 
 ---
