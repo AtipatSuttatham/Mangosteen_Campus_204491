@@ -157,7 +157,7 @@ export function UserFields({ register, errors, lockedRole, firstFieldRef, identi
                 key={option.value}
                 className={
                   // มือถือ: การ์ดตัวเลือกพร้อมคำอธิบาย ; จอใหญ่: ปุ่มตัวเลือกเตี้ย 44px (ตาม .ropt / .opt ใน canvas)
-                  'flex cursor-pointer items-start gap-3 rounded-[10px] border border-line-strong bg-surface px-3.5 py-3 ' +
+                  'flex cursor-pointer items-start gap-3 rounded-[10px] border border-field bg-surface px-3.5 py-3 ' +
                   'has-checked:border-brand has-checked:bg-canvas has-checked:shadow-[inset_0_0_0_1px_var(--color-brand)] ' +
                   'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ' +
                   'lg:h-11 lg:items-center lg:gap-2 lg:rounded-control lg:py-0 lg:text-[15px] ' +

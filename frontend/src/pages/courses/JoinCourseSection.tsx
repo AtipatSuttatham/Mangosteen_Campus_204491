@@ -147,7 +147,7 @@ export function JoinCourseSection({ open, onToggle, onJoined, onFailed }: JoinCo
                 'h-[46px] w-full rounded-control border bg-surface px-3.5 text-[19px] tracking-[4px] text-ink ' +
                 'placeholder:text-[15px] placeholder:tracking-normal placeholder:text-ink-muted/75 ' +
                 'focus:outline-2 focus:outline-offset-1 focus:outline-brand disabled:bg-canvas lg:max-w-[320px] ' +
-                (error ? 'border-danger' : 'border-line-strong')
+                (error ? 'border-danger' : 'border-field')
               }
             />
             <Button type="submit" disabled={code.length !== CODE_LENGTH || joining} className="shrink-0">

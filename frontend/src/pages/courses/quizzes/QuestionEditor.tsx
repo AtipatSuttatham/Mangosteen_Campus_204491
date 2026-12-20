@@ -415,7 +415,7 @@ export function QuestionEditor({
           disabled={disabled}
           aria-invalid={textError ? true : undefined}
           aria-describedby={[ids.textHint, textError ? ids.textError : ''].filter(Boolean).join(' ')}
-          className={`${TEXTAREA} ${textError ? 'border-danger' : 'border-line-strong'}`}
+          className={`${TEXTAREA} ${textError ? 'border-danger' : 'border-field'}`}
           value={form.text}
           onChange={(event) =>
             update({ ...form, text: event.target.value }, (current) => ({ ...current, text: undefined }))
@@ -528,7 +528,7 @@ export function QuestionEditor({
           disabled={disabled}
           aria-invalid={pointsError ? true : undefined}
           aria-describedby={pointsError ? ids.pointsError : ids.pointsHint}
-          className={`${INPUT} max-w-[110px] ${pointsError ? 'border-danger' : 'border-line-strong'}`}
+          className={`${INPUT} max-w-[110px] ${pointsError ? 'border-danger' : 'border-field'}`}
           value={form.points}
           onChange={(event) =>
             update({ ...form, points: event.target.value }, (current) => ({ ...current, points: undefined }))
@@ -722,7 +722,7 @@ function McqChoices({
             aria-describedby={
               [error && errorId, hasImage && textHintId].filter(Boolean).join(' ') || undefined
             }
-            className={`${INPUT} ${hasImage ? 'h-10 text-sm' : 'grow max-[359px]:basis-full'} ${error ? 'border-danger' : 'border-line-strong'}`}
+            className={`${INPUT} ${hasImage ? 'h-10 text-sm' : 'grow max-[359px]:basis-full'} ${error ? 'border-danger' : 'border-field'}`}
             value={choice.text}
             onChange={(event) => patchChoice(choice.key, { text: event.target.value })}
           />
@@ -738,7 +738,7 @@ function McqChoices({
               (disabled ? 'cursor-not-allowed ' : 'cursor-pointer ') +
               (isCorrect
                 ? 'border-ok bg-ok-soft font-semibold text-ok'
-                : 'border-line-strong bg-surface font-medium text-ink-muted')
+                : 'border-field bg-surface font-medium text-ink-muted')
             }
           >
             <input
@@ -842,7 +842,7 @@ function McqChoices({
                     aria-describedby={
                       [altError && altErrorId, altHintId].filter(Boolean).join(' ') || undefined
                     }
-                    className={`${INPUT} h-10 text-sm ${altError ? 'border-danger' : 'border-line-strong'}`}
+                    className={`${INPUT} h-10 text-sm ${altError ? 'border-danger' : 'border-field'}`}
                     value={choice.imageAlt}
                     onChange={(event) => patchChoice(choice.key, { imageAlt: event.target.value })}
                   />
@@ -947,7 +947,7 @@ function TrueFalseAnswer({
                 'flex h-11 items-center gap-2 rounded-control border px-3.5 text-[15px] ' +
                 'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ' +
                 (disabled ? 'cursor-not-allowed ' : 'cursor-pointer ') +
-                (checked ? 'border-brand bg-canvas font-semibold' : 'border-line-strong bg-surface')
+                (checked ? 'border-brand bg-canvas font-semibold' : 'border-field bg-surface')
               }
             >
               <input

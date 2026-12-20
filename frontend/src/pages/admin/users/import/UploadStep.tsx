@@ -79,7 +79,7 @@ export function UploadStep({ onFile, checkingName, error }: UploadStepProps) {
           onDrop={handleDrop}
           className={
             'flex min-h-[220px] grow flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed p-6 text-center lg:min-h-[260px] ' +
-            (dragging ? 'border-brand bg-canvas' : 'border-line-strong bg-canvas-soft')
+            (dragging ? 'border-brand bg-canvas' : 'border-field bg-canvas-soft')
           }
         >
           <span className="flex size-14 items-center justify-center rounded-full bg-canvas text-brand">

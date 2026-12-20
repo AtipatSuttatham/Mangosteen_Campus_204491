@@ -47,7 +47,7 @@ import { useQuizPage } from './useQuizPage'
 
 /** ช่องกรอกข้อความหลายบรรทัด (คำอธิบาย) — หน้าตาเดียวกับคำอธิบายในหน้าต่างเพิ่มบทเรียน */
 const TEXTAREA =
-  'w-full resize-y rounded-control border border-line-strong bg-surface px-3.5 py-3 text-[15px] leading-[1.6] ' +
+  'w-full resize-y rounded-control border border-field bg-surface px-3.5 py-3 text-[15px] leading-[1.6] ' +
   'text-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
   'disabled:border-line disabled:bg-canvas disabled:text-ink-muted'
 
@@ -120,7 +120,7 @@ function AttemptOption({
           ? 'cursor-not-allowed border-line bg-canvas text-ink-muted '
           : checked
             ? 'border-brand bg-canvas font-semibold '
-            : 'border-line-strong bg-surface ') +
+            : 'border-field bg-surface ') +
         (checked && disabled ? 'font-semibold' : '')
       }
     >
@@ -358,7 +358,7 @@ export default function QuizSettingsTab() {
                     'h-11 w-[90px] rounded-control border bg-surface px-3.5 text-[15px] text-ink ' +
                     'focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
                     'disabled:border-line disabled:bg-canvas disabled:text-ink-muted ' +
-                    (errors.attemptsCount ? 'border-danger' : 'border-line-strong')
+                    (errors.attemptsCount ? 'border-danger' : 'border-field')
                   }
                 />
               )}

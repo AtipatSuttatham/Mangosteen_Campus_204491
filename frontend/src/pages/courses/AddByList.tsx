@@ -252,7 +252,7 @@ export function AddByList({ course, active, onDone, onBusyChange, onWideChange }
           onDrop={handleDrop}
           className={
             'flex items-center gap-3.5 rounded-[10px] border-2 border-dashed bg-canvas-soft px-4 py-3.5 ' +
-            (fileFailure ? 'border-bad' : 'border-line-strong')
+            (fileFailure ? 'border-bad' : 'border-field')
           }
         >
           <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-canvas text-brand max-lg:hidden">
@@ -336,7 +336,7 @@ export function AddByList({ course, active, onDone, onBusyChange, onWideChange }
             }}
             aria-describedby={hintId}
             className={
-              'w-full resize-y rounded-control border border-line-strong bg-surface px-3.5 py-3 text-[15px] ' +
+              'w-full resize-y rounded-control border border-field bg-surface px-3.5 py-3 text-[15px] ' +
               'leading-[1.6] text-ink tabular-nums focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
               'disabled:border-line disabled:bg-canvas disabled:text-ink-muted'
             }
