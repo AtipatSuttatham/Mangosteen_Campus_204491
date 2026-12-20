@@ -16,16 +16,21 @@
 
 from typing import Any
 
+from django.core.files.storage import Storage
+from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Count, Q, QuerySet, Value
 from django.utils import timezone
 from rest_framework import status
 
 from academics.models import Course
 from accounts.models import User
-from assignments.models import Assignment, Submission
+from assignments.file_types import ATTACHMENT_MAX, ATTACHMENT_RULES
+from assignments.models import Assignment, AssignmentAttachment, Submission
 from audit.models import AuditAction
 from audit.services import log_action
 from common.exceptions import ApiError
+from content.file_types import inspect_upload
+from content.services import StoredUpload, save_upload
 from enrollment.models import Enrollment
 
 
@@ -135,3 +140,51 @@ def delete_assignment(user: User, course: Course, assignment: Assignment) -> Non
         },
     )
     assignment.delete()
+
+
+# ---------- ไฟล์ประกอบโจทย์ ----------
+
+
+def ensure_attachment_room(assignment: Assignment) -> None:
+    """แนบได้ไม่เกิน 10 ไฟล์ต่องาน (งป1) — ตรวจก่อนรับไฟล์ และตรวจซ้ำหลังล็อก (อีกแท็บอาจแนบระหว่างนั้น)"""
+    if assignment.attachments.count() >= ATTACHMENT_MAX:
+        raise ApiError(
+            "assignment_attachment_limit",
+            f"An assignment can have at most {ATTACHMENT_MAX} attachments.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
+def store_attachment(
+    assignment: Assignment, upload: UploadedFile, stored: list[tuple[Storage, str]]
+) -> StoredUpload:
+    """
+    ตรวจไฟล์ (file_types.py) แล้วเก็บด้วยชื่อสุ่ม assignments/<id วิชา>/<uuid>
+    **เรียกก่อนล็อก** (กป1 — ส่งไฟล์ใหญ่อาจใช้หลายวินาที) ภายใน content.services.remove_files_on_failure()
+    """
+    info = inspect_upload(
+        upload, rules=ATTACHMENT_RULES, type_error_code="assignment_file_type_not_allowed"
+    )
+    # แถวชั่วคราว (ไม่บันทึก) ให้ attachment_upload_path รู้ id วิชา
+    holder = AssignmentAttachment(assignment=assignment)
+    return StoredUpload(info=info, name=save_upload(holder.file_url, upload, stored))
+
+
+def add_attachment(assignment: Assignment, upload: StoredUpload) -> AssignmentAttachment:
+    """บันทึกไฟล์ที่เก็บแล้วต่อท้ายรายการ — เรียกหลังล็อกแถวงาน"""
+    ensure_attachment_room(assignment)
+    return AssignmentAttachment.objects.create(
+        assignment=assignment,
+        file_url=upload.name,
+        file_name=upload.info.name,
+        file_size=upload.info.size,
+        mime_type=upload.info.mime,
+    )
+
+
+def delete_attachment(assignment: Assignment, attachment: AssignmentAttachment) -> None:
+    """ลบไฟล์แนบ (ไฟล์จริงหายหลังบันทึกเสร็จ — signals.py) ; ลบแล้วงานที่เผยแพร่อยู่ว่างเปล่า → 409 (งผ1)"""
+    attachment.delete()
+    # error ทำให้ transaction ถูกยกเลิก แถวและไฟล์จึงยังอยู่ครบ
+    if assignment.is_published:
+        ensure_has_instructions(assignment)

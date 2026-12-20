@@ -15,7 +15,7 @@ from rest_framework.exceptions import NotFound
 from academics.access import can_manage, ensure_not_closed, is_admin
 from academics.models import Course
 from accounts.models import User
-from assignments.models import Assignment
+from assignments.models import Assignment, AssignmentAttachment
 from common.exceptions import ApiError
 
 
@@ -60,3 +60,12 @@ def get_assignment(course: Course, assignment_id: int, *, lock: bool = False) ->
     if assignment is None:
         raise NotFound()
     return assignment
+
+
+def get_attachment(course: Course, attachment_id: int) -> AssignmentAttachment:
+    """ไฟล์ประกอบโจทย์ในวิชานี้ ; ไม่พบ (หรือเป็นของวิชาอื่น) → 404"""
+    attachments = AssignmentAttachment.objects.filter(assignment__course=course)
+    attachment = attachments.filter(pk=attachment_id).first()
+    if attachment is None:
+        raise NotFound()
+    return attachment

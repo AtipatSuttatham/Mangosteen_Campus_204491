@@ -5,7 +5,13 @@
 
 from django.urls import path
 
-from assignments.views import AssignmentActionView, AssignmentDetailView, AssignmentListView
+from assignments.views import (
+    AssignmentActionView,
+    AssignmentDetailView,
+    AssignmentListView,
+    AttachmentCreateView,
+    AttachmentDetailView,
+)
 
 urlpatterns = [
     path("<course_id:pk>/assignments/", AssignmentListView.as_view(), name="course-assignments"),
@@ -23,5 +29,16 @@ urlpatterns = [
         "<course_id:pk>/assignments/<int:assignment_id>/unpublish/",
         AssignmentActionView.as_view(action="unpublish"),
         name="assignment-unpublish",
+    ),
+    # ---------- ไฟล์ประกอบโจทย์ ----------
+    path(
+        "<course_id:pk>/assignments/<int:assignment_id>/attachments/",
+        AttachmentCreateView.as_view(),
+        name="assignment-attachment-create",
+    ),
+    path(
+        "<course_id:pk>/assignment-attachments/<int:attachment_id>/",
+        AttachmentDetailView.as_view(),
+        name="assignment-attachment-detail",
     ),
 ]
