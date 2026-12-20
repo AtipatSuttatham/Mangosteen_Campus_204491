@@ -19,8 +19,10 @@ from academics.access import (
     get_enrolled_course,
     get_managed_course,
     is_admin,
+    is_unused,
     with_stats,
 )
+from academics.course_ids import CODE, SEMESTER, YEAR, term_filter
 from academics.join_codes import generate_join_code
 from academics.models import Course
 from academics.serializers import (
@@ -39,6 +41,7 @@ from common.exceptions import ApiError
 from common.pagination import StandardPagination
 
 # ช่องที่สร้าง / แก้ผ่าน API ได้ — ใช้เทียบค่าก่อน-หลังเพื่อจดลง AuditLog (teacher จดเป็นรหัสผู้ใช้)
+# 3 ช่องแรกเป็นส่วนของ course_id (ไม่ใช่ช่องในตาราง) แต่จดแยกกัน เพราะอ่านประวัติแล้วรู้ทันทีว่าแก้ส่วนไหน
 EDITABLE_FIELDS = ["academic_year", "semester", "code", "name", "description", "teacher"]
 
 
@@ -125,6 +128,8 @@ class CourseDetailView(APIView):
     PATCH  /api/v1/courses/{id}/   แก้ข้อมูลวิชา (ส่งเฉพาะช่องที่แก้) — ผู้สอนเจ้าของ / ผู้ดูแลระบบ
            - ช่อง teacher (เปลี่ยนผู้สอน) ส่งได้เฉพาะผู้ดูแลระบบ → ผู้สอนส่งมา 403 permission_denied
            - วิชาที่ปิดแล้ว → 409 course_closed ยกเว้นผู้ดูแลระบบเปลี่ยนผู้สอนอย่างเดียว
+           - code / semester / academic_year แก้ได้เฉพาะวิชาที่ยังไม่ถูกใช้ (เงื่อนไขเดียวกับการลบ)
+             → อื่น ๆ 400 course_identity_locked ที่ช่องนั้น ; แก้แล้ว **id ของวิชาเปลี่ยน** ใช้ id ในคำตอบต่อ
            - สำเร็จ → 200 ข้อมูลเต็ม + AuditLog update เฉพาะช่องที่เปลี่ยน (ไม่มีอะไรเปลี่ยน = ไม่จด)
     DELETE /api/v1/courses/{id}/   ลบวิชา — ได้เฉพาะวิชาที่ยังไม่เผยแพร่ ไม่ปิด และไม่เคยมีผู้เรียน
            - ปิดแล้ว → 409 course_closed ; เผยแพร่แล้ว / เคยมีผู้เรียน → 409 course_not_deletable
@@ -133,13 +138,13 @@ class CourseDetailView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request, pk: int) -> Response:
+    def get(self, request: Request, pk: str) -> Response:
         user = request.user
         if user.role == User.Role.STUDENT:
             return Response(StudentCourseSerializer(get_enrolled_course(user, pk)).data)
         return course_response(get_managed_course(user, pk))
 
-    def patch(self, request: Request, pk: int) -> Response:
+    def patch(self, request: Request, pk: str) -> Response:
         user = request.user
         if "teacher" in request.data and not is_admin(user):
             # ตรวจสิทธิ์วิชาก่อน (ไม่ใช่วิชาของตัวเอง = 404 ไม่บอกว่ามีวิชานี้) แล้วจึงปฏิเสธการเปลี่ยนผู้สอน
@@ -159,7 +164,8 @@ class CourseDetailView(APIView):
             try:
                 # savepoint ย่อย: ฐานข้อมูลปฏิเสธเพราะรหัสซ้ำ (คำขอชนกัน) → ตอบ error ปกติแทน 500
                 with transaction.atomic():
-                    serializer.save()
+                    # ต้องใช้ตัวที่ save() คืน : เปลี่ยนรหัส / ภาค / ปี = เปลี่ยน PK ตัวเดิมหาไม่เจอแล้ว
+                    course = serializer.save()
             except IntegrityError as error:
                 raise course_code_duplicate_error() from error
 
@@ -168,12 +174,12 @@ class CourseDetailView(APIView):
                 log_action(actor=user, action=AuditAction.UPDATE, target=course, changes=changes)
         return course_response(course)
 
-    def delete(self, request: Request, pk: int) -> Response:
+    def delete(self, request: Request, pk: str) -> Response:
         user = request.user
         with transaction.atomic():
             course = get_managed_course(user, pk, lock=True)
             ensure_not_closed(course)
-            if course.is_published or course.enrollments.exists():
+            if not is_unused(course):
                 raise ApiError(
                     "course_not_deletable",
                     "Only unpublished courses that never had students can be deleted.",
@@ -211,7 +217,7 @@ class CourseStatusView(APIView):
     field: str = "is_published"
     value: bool = True
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         user = request.user
         with transaction.atomic():
             course = get_managed_course(user, pk, lock=True)
@@ -271,7 +277,7 @@ class JoinCodeView(APIView):
     # "enable" / "disable" / "regenerate"
     action: str = "enable"
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         user = request.user
         with transaction.atomic():
             course = get_managed_course(user, pk, lock=True)
@@ -311,10 +317,13 @@ class AdminCourseListView(APIView):
         courses = Course.objects.all()
         search = params.get("search", "").strip()
         if search:
-            courses = courses.filter(Q(code__icontains=search) | Q(name__icontains=search))
+            # ค้นเฉพาะส่วนรหัสวิชา ไม่ค้นทั้ง course_id — ไม่งั้นพิมพ์ "2569" จะได้ทุกวิชาของปีนั้น
+            courses = courses.annotate(code_part=CODE).filter(
+                Q(code_part__icontains=search) | Q(name__icontains=search)
+            )
         if "term" in params:
             year, semester = params["term"].split("-")
-            courses = courses.filter(academic_year=int(year), semester=int(semester))
+            courses = courses.filter(term_filter(year, semester))
         if "teacher" in params:
             courses = courses.filter(teacher_id=params["teacher"])
         state = params.get("status")
@@ -341,11 +350,14 @@ class AdminTermListView(APIView):
 
     def get(self, request: Request) -> Response:
         terms = (
-            Course.objects.order_by("-academic_year", "-semester")
-            .values("academic_year", "semester")
+            Course.objects.annotate(year_part=YEAR, semester_part=SEMESTER)
+            .order_by("-year_part", "-semester_part")
+            .values_list("year_part", "semester_part")
             .distinct()
         )
-        return Response(list(terms))
+        return Response(
+            [{"academic_year": int(year), "semester": int(semester)} for year, semester in terms]
+        )
 
 
 class AdminTeacherListView(APIView):

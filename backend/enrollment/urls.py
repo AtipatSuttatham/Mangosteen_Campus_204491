@@ -15,22 +15,22 @@ from enrollment.views import (
 
 course_patterns = [
     # รายชื่อผู้เรียนในวิชา (แท็บผู้เรียน)
-    path("<int:pk>/enrollments/", CourseRosterView.as_view(), name="course-enrollments"),
+    path("<course_id:pk>/enrollments/", CourseRosterView.as_view(), name="course-enrollments"),
     # ค้นหาผู้เรียนเพื่อเพิ่ม (หน้าต่างเพิ่มผู้เรียน — ค้นหาทีละคน)
     path(
-        "<int:pk>/enrollments/candidates/",
+        "<course_id:pk>/enrollments/candidates/",
         CandidateSearchView.as_view(),
         name="course-enrollment-candidates",
     ),
     # ตรวจรายการก่อนเพิ่ม (หน้าต่างเพิ่มผู้เรียน — วางรายการหรือเลือกไฟล์)
     path(
-        "<int:pk>/enrollments/preview/",
+        "<course_id:pk>/enrollments/preview/",
         EnrollmentPreviewView.as_view(),
         name="course-enrollment-preview",
     ),
     # ถอนผู้เรียน 1 คน
     path(
-        "<int:pk>/enrollments/<int:enrollment_id>/drop/",
+        "<course_id:pk>/enrollments/<int:enrollment_id>/drop/",
         DropEnrollmentView.as_view(),
         name="course-enrollment-drop",
     ),

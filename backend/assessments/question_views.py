@@ -89,7 +89,7 @@ def collect_images(request: Request, question_type: str) -> dict[int, Any]:
 
 
 def save_with_images(
-    request: Request, pk: int, quiz: Quiz, question_id: int | None, data: dict, uploads: dict
+    request: Request, pk: str, quiz: Quiz, question_id: int | None, data: dict, uploads: dict
 ) -> int:
     """เก็บรูปก่อน (ไม่ล็อก) → ล็อกวิชา + แบบทดสอบแล้วบันทึกทั้งข้อ (ตรวจสิทธิ์ / ล็อกการแก้ซ้ำ) ; คืน id คำถาม"""
     quiz_id = quiz.pk
@@ -115,7 +115,7 @@ class QuestionCreateView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser]
 
-    def post(self, request: Request, pk: int, quiz_id: int) -> Response:
+    def post(self, request: Request, pk: str, quiz_id: int) -> Response:
         # ตรวจสิทธิ์ + ล็อกการแก้ก่อนแตะไฟล์ (ไม่มีสิทธิ์ = ไม่ต้องรับไฟล์)
         course = get_course_for_quiz(request.user, pk, write=True, lock=False)
         quiz = get_quiz(course, quiz_id)
@@ -138,7 +138,7 @@ class QuestionDetailView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser]
 
-    def put(self, request: Request, pk: int, question_id: int) -> Response:
+    def put(self, request: Request, pk: str, question_id: int) -> Response:
         course = get_course_for_quiz(request.user, pk, write=True, lock=False)
         question = get_question(course, question_id)
         ensure_not_locked(question.quiz)
@@ -152,7 +152,7 @@ class QuestionDetailView(APIView):
         )
         return question_response(question.pk)
 
-    def delete(self, request: Request, pk: int, question_id: int) -> Response:
+    def delete(self, request: Request, pk: str, question_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
             question = get_question(course, question_id)
@@ -167,7 +167,7 @@ class QuestionMoveView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
-    def post(self, request: Request, pk: int, question_id: int) -> Response:
+    def post(self, request: Request, pk: str, question_id: int) -> Response:
         serializer = MoveSerializer(data=request.data)
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
@@ -188,7 +188,7 @@ class MediaCreateView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser]
 
-    def post(self, request: Request, pk: int, question_id: int) -> Response:
+    def post(self, request: Request, pk: str, question_id: int) -> Response:
         course = get_course_for_quiz(request.user, pk, write=True, lock=False)
         question = get_question(course, question_id)
         ensure_not_locked(question.quiz)
@@ -227,7 +227,7 @@ class MediaDetailView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
-    def patch(self, request: Request, pk: int, media_id: int) -> Response:
+    def patch(self, request: Request, pk: str, media_id: int) -> Response:
         serializer = MediaUpdateSerializer(data=request.data)
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
@@ -237,7 +237,7 @@ class MediaDetailView(APIView):
             question_services.update_media(quiz, media, serializer.validated_data["alt_text"])
         return Response(QuestionMediaSerializer(media).data)
 
-    def delete(self, request: Request, pk: int, media_id: int) -> Response:
+    def delete(self, request: Request, pk: str, media_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
             media = get_media(course, media_id)
@@ -252,7 +252,7 @@ class MediaMoveView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
-    def post(self, request: Request, pk: int, media_id: int) -> Response:
+    def post(self, request: Request, pk: str, media_id: int) -> Response:
         serializer = MoveSerializer(data=request.data)
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)

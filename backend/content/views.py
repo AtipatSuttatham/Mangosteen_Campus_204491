@@ -70,7 +70,7 @@ class ModuleListView(APIView):
     # รับเฉพาะ JSON (แบบฟอร์มที่ส่งช่องว่างมา DRF จะข้ามช่องนั้นแทนการแจ้ง error — แก้หลังตรวจขั้น 4.3)
     parser_classes = [JSONParser]
 
-    def get(self, request: Request, pk: int) -> Response:
+    def get(self, request: Request, pk: str) -> Response:
         if request.user.role == User.Role.STUDENT:
             return self.student_lessons(request, pk)
         course = get_course_for_content(request.user, pk)
@@ -79,7 +79,7 @@ class ModuleListView(APIView):
         )
         return Response(ModuleSerializer(modules, many=True).data)
 
-    def student_lessons(self, request: Request, pk: int) -> Response:
+    def student_lessons(self, request: Request, pk: str) -> Response:
         """
         ผู้เรียน (ขั้น 4.4): ต้องกำลังเรียน + วิชาเผยแพร่แล้ว (วิชาที่ปิดดูย้อนหลังได้) ไม่งั้น 404
         ได้เฉพาะหน่วยที่เผยแพร่ + เนื้อหาที่เผยแพร่ในหน่วยนั้น ; หน่วยที่ยังไม่มีเนื้อหาเผยแพร่ยังแสดง (กฝ1)
@@ -94,7 +94,7 @@ class ModuleListView(APIView):
         )
         return Response(StudentModuleSerializer(modules, many=True).data)
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         serializer = ModuleWriteSerializer(data=request.data)
         with transaction.atomic():
             course = get_course_for_content(request.user, pk, write=True)
@@ -113,7 +113,7 @@ class ModuleDetailView(APIView):
     # รับเฉพาะ JSON (แบบฟอร์มที่ส่งช่องว่างมา DRF จะข้ามช่องนั้นแทนการแจ้ง error — แก้หลังตรวจขั้น 4.3)
     parser_classes = [JSONParser]
 
-    def patch(self, request: Request, pk: int, module_id: int) -> Response:
+    def patch(self, request: Request, pk: str, module_id: int) -> Response:
         serializer = ModuleWriteSerializer(data=request.data, partial=True)
         with transaction.atomic():
             course = get_course_for_content(request.user, pk, write=True)
@@ -122,7 +122,7 @@ class ModuleDetailView(APIView):
             services.update_module(module, serializer.validated_data)
         return module_response(module)
 
-    def delete(self, request: Request, pk: int, module_id: int) -> Response:
+    def delete(self, request: Request, pk: str, module_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_content(request.user, pk, write=True)
             module = get_module(course, module_id)
@@ -144,7 +144,7 @@ class ModuleActionView(APIView):
     # "publish" / "unpublish" / "move" — กำหนดใน urls.py
     action: str = "publish"
 
-    def post(self, request: Request, pk: int, module_id: int) -> Response:
+    def post(self, request: Request, pk: str, module_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_content(request.user, pk, write=True)
             module = get_module(course, module_id)
@@ -170,7 +170,7 @@ class ContentCreateView(APIView):
     # "text" / "link" — กำหนดใน urls.py
     kind: str = "text"
 
-    def post(self, request: Request, pk: int, module_id: int) -> Response:
+    def post(self, request: Request, pk: str, module_id: int) -> Response:
         serializer_class = TextWriteSerializer if self.kind == "text" else LinkWriteSerializer
         serializer = serializer_class(data=request.data)
         with transaction.atomic():
@@ -195,7 +195,7 @@ class ContentDetailView(APIView):
     # รับเฉพาะ JSON (แบบฟอร์มที่ส่งช่องว่างมา DRF จะข้ามช่องนั้นแทนการแจ้ง error — แก้หลังตรวจขั้น 4.3)
     parser_classes = [JSONParser]
 
-    def patch(self, request: Request, pk: int, content_id: int) -> Response:
+    def patch(self, request: Request, pk: str, content_id: int) -> Response:
         serializer = ContentUpdateSerializer(data=request.data)
         with transaction.atomic():
             course = get_course_for_content(request.user, pk, write=True)
@@ -206,7 +206,7 @@ class ContentDetailView(APIView):
             services.update_content(content, data, new_module=new_module)
         return content_response(content)
 
-    def delete(self, request: Request, pk: int, content_id: int) -> Response:
+    def delete(self, request: Request, pk: str, content_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_content(request.user, pk, write=True)
             content = get_content(course, content_id)
@@ -226,7 +226,7 @@ class ContentActionView(APIView):
     parser_classes = [JSONParser]
     action: str = "publish"
 
-    def post(self, request: Request, pk: int, content_id: int) -> Response:
+    def post(self, request: Request, pk: str, content_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_content(request.user, pk, write=True)
             content = get_content(course, content_id)
@@ -256,7 +256,7 @@ class ContentFileUploadView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser]
 
-    def post(self, request: Request, pk: int, module_id: int) -> Response:
+    def post(self, request: Request, pk: str, module_id: int) -> Response:
         # ตรวจสิทธิ์ก่อนแตะ request.data (ไม่มีสิทธิ์ = ไม่ต้องรับ / เขียนไฟล์ชั่วคราว)
         course = get_course_for_content(request.user, pk, write=True, lock=False)
         module = get_module(course, module_id)
@@ -286,7 +286,7 @@ class ContentFileReplaceView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser]
 
-    def post(self, request: Request, pk: int, content_id: int) -> Response:
+    def post(self, request: Request, pk: str, content_id: int) -> Response:
         course = get_course_for_content(request.user, pk, write=True, lock=False)
         content = get_content(course, content_id)
         serializer = FileReplaceSerializer(data=request.data)

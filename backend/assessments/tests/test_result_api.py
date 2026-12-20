@@ -241,11 +241,9 @@ def test_teacher_attempt_of_other_course_is_not_found(
     quiz = published_quiz(open_course)
     result = finish(student_client, open_course, quiz, right=True)
     other = Course.objects.create(
-        code="204112",
+        course_id="204112-1-2569",
         name="วิชาอื่น",
         teacher=teacher,
-        academic_year=open_course.academic_year,
-        semester=open_course.semester,
     )
     response = client_for(teacher).get(attempt_url(other, result["id"]))
     assert response.status_code == 404

@@ -30,9 +30,7 @@ def teacher() -> User:
 def make_course(teacher: User, **fields) -> Course:
     """สร้างรายวิชาตัวอย่าง (ค่าที่ไม่ส่งมาใช้ค่าตั้งต้นของ 204111 ภาค 1/2569)"""
     values = {
-        "academic_year": 2569,
-        "semester": Course.Semester.FIRST,
-        "code": "204111",
+        "course_id": "204111-1-2569",
         "name": "Python พื้นฐาน",
         "teacher": teacher,
     }
@@ -71,42 +69,40 @@ def test_code_is_unique_within_a_term(teacher: User) -> None:
     """รหัสวิชาซ้ำในปี + ภาคเดียวกันไม่ได้"""
     make_course(teacher)
 
-    assert_rejected(academic_year=2569, semester=1, code="204111", name="ซ้ำ", teacher=teacher)
+    assert_rejected(course_id="204111-1-2569", name="ซ้ำ", teacher=teacher)
 
 
 def test_same_code_allowed_in_another_term(teacher: User) -> None:
     """รหัสเดิมเปิดคนละภาค / คนละปีได้ (เตรียมวิชาภาคหน้าได้)"""
     make_course(teacher)
-    make_course(teacher, semester=Course.Semester.SECOND)
-    make_course(teacher, academic_year=2570)
+    make_course(teacher, course_id="204111-2-2569")
+    make_course(teacher, course_id="204111-1-2570")
 
-    assert Course.objects.filter(code="204111").count() == 3
+    assert [course.code for course in Course.objects.all()] == ["204111"] * 3
 
 
 @pytest.mark.parametrize("semester", [0, 4])
 def test_semester_must_be_1_to_3(teacher: User, semester: int) -> None:
     """ภาคเรียนมีแค่ 1, 2, 3"""
-    assert_rejected(academic_year=2569, semester=semester, code="1", name="x", teacher=teacher)
+    assert_rejected(course_id=f"1-{semester}-2569", name="x", teacher=teacher)
 
 
 @pytest.mark.parametrize("year", [2026, 269, 2499, 2701])
 def test_academic_year_must_be_buddhist_era(teacher: User, year: int) -> None:
     """ปีการศึกษาต้องอยู่ในช่วง 2500–2700 (กันพิมพ์ ค.ศ. หรือพิมพ์ขาด)"""
-    assert_rejected(academic_year=year, semester=1, code="1", name="x", teacher=teacher)
+    assert_rejected(course_id=f"1-1-{year}", name="x", teacher=teacher)
 
 
 @pytest.mark.parametrize("year", [2500, 2700])
 def test_academic_year_bounds_are_allowed(teacher: User, year: int) -> None:
     """ค่าขอบของช่วงยังบันทึกได้"""
-    assert make_course(teacher, academic_year=year).academic_year == year
+    assert make_course(teacher, course_id=f"204111-1-{year}").academic_year == year
 
 
 def test_join_code_required_when_enabled(teacher: User) -> None:
     """เปิดใช้รหัสเข้าร่วมโดยไม่มีรหัสไม่ได้"""
     assert_rejected(
-        academic_year=2569,
-        semester=1,
-        code="204111",
+        course_id="204111-1-2569",
         name="x",
         teacher=teacher,
         join_code_enabled=True,
@@ -125,9 +121,7 @@ def test_enabled_with_generated_code_is_saved(teacher: User) -> None:
 @pytest.mark.parametrize("code", ["k7q2xm9a", "K7Q2XM9", "K7Q2XM9AA", "K7Q2XM0A", "OOOOOOOO", ""])
 def test_join_code_format_is_checked(teacher: User, code: str) -> None:
     """รหัสตัวเล็ก / ยาวผิด / มีตัวสับสน / ข้อความว่าง → ฐานข้อมูลไม่รับ"""
-    assert_rejected(
-        academic_year=2569, semester=1, code="204111", name="x", teacher=teacher, join_code=code
-    )
+    assert_rejected(course_id="204111-1-2569", name="x", teacher=teacher, join_code=code)
 
 
 def test_join_code_is_unique_across_courses(teacher: User) -> None:
@@ -135,9 +129,7 @@ def test_join_code_is_unique_across_courses(teacher: User) -> None:
     make_course(teacher, join_code="K7Q2XM9A")
 
     assert_rejected(
-        academic_year=2570,
-        semester=1,
-        code="204212",
+        course_id="204212-1-2570",
         name="x",
         teacher=teacher,
         join_code="K7Q2XM9A",
@@ -147,7 +139,7 @@ def test_join_code_is_unique_across_courses(teacher: User) -> None:
 def test_many_courses_without_join_code(teacher: User) -> None:
     """หลายวิชาที่ยังไม่มีรหัส (NULL) อยู่ร่วมกันได้"""
     make_course(teacher)
-    make_course(teacher, code="204212")
+    make_course(teacher, course_id="204212-1-2569")
 
     assert Course.objects.filter(join_code__isnull=True).count() == 2
 
@@ -178,9 +170,9 @@ def test_creator_removed_keeps_course(teacher: User) -> None:
 
 def test_courses_are_ordered_latest_term_first(teacher: User) -> None:
     """เรียงภาคล่าสุดก่อน แล้วตามรหัสวิชา (ตรงกับหน้า "รายวิชาของฉัน")"""
-    make_course(teacher, academic_year=2568, semester=2, code="204111")
-    make_course(teacher, academic_year=2569, semester=1, code="204331")
-    make_course(teacher, academic_year=2569, semester=1, code="204212")
+    make_course(teacher, course_id="204111-2-2568")
+    make_course(teacher, course_id="204331-1-2569")
+    make_course(teacher, course_id="204212-1-2569")
 
     order = [(c.academic_year, c.semester, c.code) for c in Course.objects.all()]
     assert order == [(2569, 1, "204212"), (2569, 1, "204331"), (2568, 2, "204111")]

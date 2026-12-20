@@ -21,7 +21,7 @@ from content.models import Content, Module
 
 
 def get_course_for_content(
-    user: User, course_id: int, *, write: bool = False, lock: bool | None = None
+    user: User, course_id: str, *, write: bool = False, lock: bool | None = None
 ) -> Course:
     """
     หาวิชาที่ผู้ใช้ดู (write=False) หรือแก้ (write=True) เนื้อหาได้

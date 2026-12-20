@@ -49,7 +49,7 @@ class QuizListView(APIView):
     # รับเฉพาะ JSON (แบบฟอร์มที่ส่งช่องว่างมา DRF จะข้ามช่องนั้นแทนการแจ้ง error — บทเรียนจากขั้น 4.3)
     parser_classes = [JSONParser]
 
-    def get(self, request: Request, pk: int) -> Response:
+    def get(self, request: Request, pk: str) -> Response:
         if request.user.role == User.Role.STUDENT:
             # ผู้เรียน (ขั้น 5.4) ได้ฉบับของตัวเอง — แบบเดียวกับหน้าบทเรียนก้อน 4
             return student_quiz_list(request, pk)
@@ -57,7 +57,7 @@ class QuizListView(APIView):
         quizzes = services.with_summary(Quiz.objects.filter(course=course))
         return Response(QuizSummarySerializer(quizzes, many=True).data)
 
-    def post(self, request: Request, pk: int) -> Response:
+    def post(self, request: Request, pk: str) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
             serializer = QuizWriteSerializer(data=request.data, context={"course": course})
@@ -77,14 +77,14 @@ class QuizDetailView(APIView):
     # รับเฉพาะ JSON (เหตุผลเดียวกับ QuizListView)
     parser_classes = [JSONParser]
 
-    def get(self, request: Request, pk: int, quiz_id: int) -> Response:
+    def get(self, request: Request, pk: str, quiz_id: int) -> Response:
         if request.user.role == User.Role.STUDENT:
             return student_quiz_detail(request, pk, quiz_id)
         course = get_course_for_quiz(request.user, pk)
         quiz = get_quiz(course, quiz_id)
         return quiz_detail_response(quiz.pk)
 
-    def patch(self, request: Request, pk: int, quiz_id: int) -> Response:
+    def patch(self, request: Request, pk: str, quiz_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
             quiz = get_quiz(course, quiz_id, lock=True)
@@ -95,7 +95,7 @@ class QuizDetailView(APIView):
             services.update_quiz(quiz, serializer.validated_data)
         return quiz_detail_response(quiz.pk)
 
-    def delete(self, request: Request, pk: int, quiz_id: int) -> Response:
+    def delete(self, request: Request, pk: str, quiz_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
             quiz = get_quiz(course, quiz_id, lock=True)
@@ -115,7 +115,7 @@ class QuizActionView(APIView):
     # "publish" / "unpublish" — กำหนดใน urls.py
     action: str = "publish"
 
-    def post(self, request: Request, pk: int, quiz_id: int) -> Response:
+    def post(self, request: Request, pk: str, quiz_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_quiz(request.user, pk, write=True)
             quiz = get_quiz(course, quiz_id, lock=True)

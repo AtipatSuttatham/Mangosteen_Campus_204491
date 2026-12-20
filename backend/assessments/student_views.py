@@ -35,7 +35,7 @@ from assessments.student_serializers import (
 )
 
 
-def student_quiz_list(request: Request, pk: int) -> Response:
+def student_quiz_list(request: Request, pk: str) -> Response:
     """GET …/quizzes/ ฉบับผู้เรียน — ตามลำดับที่สร้าง"""
     with transaction.atomic():
         course = get_course_for_student(request.user, pk)
@@ -45,7 +45,7 @@ def student_quiz_list(request: Request, pk: int) -> Response:
     return Response(StudentQuizSerializer(quizzes, many=True).data)
 
 
-def student_quiz_detail(request: Request, pk: int, quiz_id: int) -> Response:
+def student_quiz_detail(request: Request, pk: str, quiz_id: int) -> Response:
     """GET …/quizzes/{id}/ ฉบับผู้เรียน — หน้าก่อนเริ่ม + ประวัติการทำของฉัน (ครั้งล่าสุดก่อน)"""
     with transaction.atomic():
         course = get_course_for_student(request.user, pk)
@@ -72,7 +72,7 @@ class AttemptStartView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
-    def post(self, request: Request, pk: int, quiz_id: int) -> Response:
+    def post(self, request: Request, pk: str, quiz_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_student(request.user, pk)
             quiz = get_student_quiz(course, request.user, quiz_id, lock=True)
@@ -89,7 +89,7 @@ class AttemptDetailView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def get(self, request: Request, pk: int, attempt_id: int) -> Response:
+    def get(self, request: Request, pk: str, attempt_id: int) -> Response:
         if request.user.role != User.Role.STUDENT:
             # ผู้สอน / ผู้ดูแลระบบ (ขั้น 5.7 ข — หน้า "ดู") ได้ฉบับมีเฉลย — แบบเดียวกับ GET quizzes/ ที่สลับตามบทบาท
             return teacher_attempt_detail(request, pk, attempt_id)
@@ -111,7 +111,7 @@ class AnswerView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser]
 
-    def put(self, request: Request, pk: int, attempt_id: int, question_id: int) -> Response:
+    def put(self, request: Request, pk: str, attempt_id: int, question_id: int) -> Response:
         serializer = AnswerWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # ปิดการทำที่หมดเวลาใน transaction แยกก่อน — error quiz_time_over ที่ตามมาจะได้ไม่ยกเลิกการปิด
@@ -138,7 +138,7 @@ class SubmitView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    def post(self, request: Request, pk: int, attempt_id: int) -> Response:
+    def post(self, request: Request, pk: str, attempt_id: int) -> Response:
         with transaction.atomic():
             course = get_course_for_student(request.user, pk)
             attempt = get_my_attempt(course, request.user, attempt_id, lock=True)

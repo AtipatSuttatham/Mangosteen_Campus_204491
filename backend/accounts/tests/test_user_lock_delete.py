@@ -49,9 +49,7 @@ def client_for(user: User) -> APIClient:
 
 
 def make_course(teacher: User) -> Course:
-    return Course.objects.create(
-        academic_year=2569, semester=1, code="204111", name="Python พื้นฐาน", teacher=teacher
-    )
+    return Course.objects.create(course_id="204111-1-2569", name="Python พื้นฐาน", teacher=teacher)
 
 
 @pytest.fixture

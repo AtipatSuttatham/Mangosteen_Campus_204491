@@ -10,42 +10,42 @@ urlpatterns = [
     # รายวิชาของฉัน (ผู้สอน / ผู้เรียน) + สร้างรายวิชา
     path("", MyCourseListView.as_view(), name="course-list"),
     # ดู / แก้ / ลบ วิชา 1 วิชา
-    path("<int:pk>/", CourseDetailView.as_view(), name="course-detail"),
+    path("<course_id:pk>/", CourseDetailView.as_view(), name="course-detail"),
     # ปุ่มเปลี่ยนสถานะ (ตัวทำงานเดียวกัน ต่างกันที่ช่องและค่าปลายทาง)
     path(
-        "<int:pk>/publish/",
+        "<course_id:pk>/publish/",
         CourseStatusView.as_view(field="is_published", value=True),
         name="course-publish",
     ),
     path(
-        "<int:pk>/unpublish/",
+        "<course_id:pk>/unpublish/",
         CourseStatusView.as_view(field="is_published", value=False),
         name="course-unpublish",
     ),
     path(
-        "<int:pk>/close/",
+        "<course_id:pk>/close/",
         CourseStatusView.as_view(field="is_closed", value=True),
         name="course-close",
     ),
     # เปิดรายวิชาคืน — ผู้ดูแลระบบเท่านั้น
     path(
-        "<int:pk>/reopen/",
+        "<course_id:pk>/reopen/",
         CourseStatusView.as_view(field="is_closed", value=False),
         name="course-reopen",
     ),
     # รหัสเข้าร่วม: เปิด / ปิด / สุ่มใหม่
     path(
-        "<int:pk>/join-code/enable/",
+        "<course_id:pk>/join-code/enable/",
         JoinCodeView.as_view(action="enable"),
         name="course-join-code-enable",
     ),
     path(
-        "<int:pk>/join-code/disable/",
+        "<course_id:pk>/join-code/disable/",
         JoinCodeView.as_view(action="disable"),
         name="course-join-code-disable",
     ),
     path(
-        "<int:pk>/join-code/regenerate/",
+        "<course_id:pk>/join-code/regenerate/",
         JoinCodeView.as_view(action="regenerate"),
         name="course-join-code-regenerate",
     ),

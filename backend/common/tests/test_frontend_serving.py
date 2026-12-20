@@ -33,7 +33,8 @@ def dist(tmp_path: Path) -> Path:
 
 
 @pytest.mark.parametrize(
-    "url", ["/", "/courses/5", "/courses/5/quizzes/3/results", "/users/import"]
+    "url",
+    ["/", "/courses/204111-1-2569", "/courses/204111-1-2569/quizzes/3/results", "/users/import"],
 )
 def test_frontend_routes_return_index_html(client: Client, dist: Path, url: str) -> None:
     """ที่อยู่หน้าเว็บทุกระดับ (รวมเปิดลิงก์ลึกตรง ๆ / กดรีเฟรช) ได้ index.html ให้ React เลือกหน้าเอง"""
@@ -88,8 +89,8 @@ def test_not_built_yet_returns_404(client: Client, tmp_path: Path) -> None:
 def test_frontend_routes_only_accept_get_and_head(client: Client, dist: Path) -> None:
     """ส่งข้อมูลมาที่ที่อยู่หน้าเว็บ (ไม่ใช่ API) → 405"""
     with override_settings(FRONTEND_DIST_DIR=dist):
-        assert client.head("/courses/5").status_code == 200
-        assert client.post("/courses/5").status_code == 405
+        assert client.head("/courses/204111-1-2569").status_code == 200
+        assert client.post("/courses/204111-1-2569").status_code == 405
 
 
 def whitenoise_response(dist: Path, url: str):

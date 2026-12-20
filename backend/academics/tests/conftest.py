@@ -6,6 +6,7 @@
 import pytest
 from rest_framework.test import APIClient
 
+from academics.course_ids import build_course_id
 from academics.models import Course
 from accounts.models import User
 from accounts.tests.ids import id_for
@@ -33,15 +34,16 @@ def client_for(user: User) -> APIClient:
 
 
 def make_course(teacher: User, **fields) -> Course:
-    """สร้างรายวิชาตัวอย่าง (ค่าที่ไม่ส่งมาใช้ 204111 Python พื้นฐาน ภาค 1/2569)"""
-    values = {
-        "academic_year": 2569,
-        "semester": 1,
-        "code": "204111",
-        "name": "Python พื้นฐาน",
-        "teacher": teacher,
-    }
-    values.update(fields)
+    """
+    สร้างรายวิชาตัวอย่าง (ค่าที่ไม่ส่งมาใช้ 204111 Python พื้นฐาน ภาค 1/2569)
+    ส่ง code / semester / academic_year แยกกันได้ — ประกอบเป็น course_id ให้ (test อ่านง่ายกว่า)
+    """
+    course_id = build_course_id(
+        code=fields.pop("code", "204111"),
+        semester=fields.pop("semester", 1),
+        academic_year=fields.pop("academic_year", 2569),
+    )
+    values = {"course_id": course_id, "name": "Python พื้นฐาน", "teacher": teacher, **fields}
     return Course.objects.create(**values)
 
 

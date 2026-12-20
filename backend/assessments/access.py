@@ -21,7 +21,7 @@ from common.exceptions import ApiError
 
 
 def get_course_for_quiz(
-    user: User, course_id: int, *, write: bool = False, lock: bool | None = None
+    user: User, course_id: str, *, write: bool = False, lock: bool | None = None
 ) -> Course:
     """
     หาวิชาที่ผู้ใช้ดู (write=False) หรือแก้ (write=True) แบบทดสอบได้
@@ -86,7 +86,7 @@ def get_media(course: Course, media_id: int) -> QuestionMedia:
 # ---------- ผู้เรียน (ขั้น 5.4) ----------
 
 
-def get_course_for_student(user: User, course_id: int) -> Course:
+def get_course_for_student(user: User, course_id: str) -> Course:
     """
     วิชาที่ผู้เรียนเข้าถึงแบบทดสอบได้: กำลังเรียน + วิชาเผยแพร่แล้ว (วิชาที่ปิดแล้วดูผลย้อนหลังได้ —
     เริ่มทำใหม่ไม่ได้ ตรวจใน attempt_services) ; ไม่ผ่าน → 404 (ตัวเดียวกับหน้าบทเรียน ก้อน 4)
