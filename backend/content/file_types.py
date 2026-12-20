@@ -60,7 +60,7 @@ def _is_webm(head: bytes) -> bool:
     return head.startswith(b"\x1a\x45\xdf\xa3")
 
 
-def _is_text(head: bytes) -> bool:
+def is_text(head: bytes) -> bool:
     # ไฟล์ข้อความ / โค้ดต้องไม่มีไบต์ศูนย์ (ไฟล์โปรแกรม / รูป / zip มีแทบทุกไฟล์)
     # หมายเหตุ: ข้อความแบบ UTF-16 มีไบต์ศูนย์ จึงไม่รับ — .txt / .py ทั่วไปเป็น UTF-8
     return b"\x00" not in head
@@ -115,8 +115,8 @@ RULES: dict[str, FileRule] = {
     ".docx": FileRule("file", f"{_DOC}.wordprocessingml.document", file_check=_office("word/")),
     ".pptx": FileRule("file", f"{_DOC}.presentationml.presentation", file_check=_office("ppt/")),
     ".xlsx": FileRule("file", f"{_DOC}.spreadsheetml.sheet", file_check=_office("xl/")),
-    ".txt": FileRule("file", "text/plain", head_check=_is_text),
-    ".py": FileRule("file", "text/x-python", head_check=_is_text),
+    ".txt": FileRule("file", "text/plain", head_check=is_text),
+    ".py": FileRule("file", "text/x-python", head_check=is_text),
     ".zip": FileRule("file", "application/zip", file_check=_plain_zip),
     # รูปภาพ
     ".jpg": FileRule("image", "image/jpeg", head_check=_is_jpeg),
@@ -176,14 +176,23 @@ def title_from_name(name: str) -> str:
     return stem[:200]
 
 
-def inspect_upload(file: UploadedFile) -> FileInfo:
-    """ตรวจไฟล์ 3 ชั้น แล้วคืนชนิด / ข้อมูลไฟล์ ; ไม่ผ่าน → ApiError พร้อมรหัสที่หน้าจอแปลเป็นภาษาไทย"""
+def inspect_upload(
+    file: UploadedFile,
+    *,
+    rules: dict[str, FileRule] = RULES,
+    type_error_code: str = "content_file_type_not_allowed",
+) -> FileInfo:
+    """
+    ตรวจไฟล์ 3 ชั้น แล้วคืนชนิด / ข้อมูลไฟล์ ; ไม่ผ่าน → ApiError พร้อมรหัสที่หน้าจอแปลเป็นภาษาไทย
+    rules / type_error_code: ไฟล์ของงาน (ก้อน 6) รับนามสกุลต่างจากเนื้อหา จึงส่งตารางและรหัส error ของตัวเอง
+    (ข้อความของรหัสนี้บอกรายการชนิดที่รับ ใช้รหัสเดียวกันไม่ได้)
+    """
     name = clean_file_name(file.name or "")
     extension = PurePosixPath(name).suffix.lower()
-    rule = RULES.get(extension)
+    rule = rules.get(extension)
     if rule is None:
         raise ApiError(
-            "content_file_type_not_allowed",
+            type_error_code,
             f"File type '{extension or '(none)'}' is not allowed.",
         )
 

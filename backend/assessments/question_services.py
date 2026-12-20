@@ -16,7 +16,6 @@
 - error รายแถวใช้ชื่อช่องแบบ "choices.2.text" (รูปแบบเดียวกับ common/exceptions.py แปลงรายการหลายแถว)
 """
 
-import logging
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import PurePosixPath
@@ -32,10 +31,8 @@ from assessments.models import Choice, MatchingPair, Question, QuestionMedia, Qu
 from assessments.services import ensure_not_locked
 from common.exceptions import ApiError
 from content.file_types import RULES, FileInfo, inspect_upload
-from content.services import Direction, move, next_order
+from content.services import Direction, move, next_order, save_upload
 from content.youtube import youtube_video_id, youtube_watch_url
-
-logger = logging.getLogger(__name__)
 
 # ---------- เพดาน (block-5.md — แก้ที่นี่ที่เดียว ; หน้าจอขั้น 5.5 อ่านค่าเดียวกันจาก docs/api.md §11) ----------
 
@@ -108,17 +105,7 @@ def store_quiz_file(
     info = inspect_upload(upload)
     # ตัวยึดชั่วคราว (ไม่บันทึก) เพื่อให้ quiz_upload_path รู้ id วิชา
     holder = QuestionMedia(question=Question(quiz=quiz))
-    try:
-        holder.file_url.save(upload.name or "file", upload, save=False)
-    except Exception as error:
-        logger.exception("Storing a quiz file failed")
-        raise ApiError(
-            "file_upload_failed",
-            "The file could not be stored (storage may be full or unavailable).",
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        ) from error
-    stored.append((holder.file_url.storage, holder.file_url.name))
-    return StoredQuizFile(info=info, name=holder.file_url.name)
+    return StoredQuizFile(info=info, name=save_upload(holder.file_url, upload, stored))
 
 
 def delete_file_after_commit(field: FieldFile) -> None:
