@@ -13,7 +13,7 @@ import { navItemsFor } from './navigation'
 
 /** ผู้ใช้ตัวอย่าง (ข้อมูลสมมติ) */
 const STUDENT: User = {
-  id: 3,
+  id: '690000001',
   email: 'student@example.com',
   student_or_staff_id: '690000001',
   role: 'student',
@@ -25,9 +25,9 @@ const STUDENT: User = {
 /** ผู้ดูแลระบบตัวอย่าง (ข้อมูลสมมติ) */
 const ADMIN: User = {
   ...STUDENT,
-  id: 1,
+  id: 'A00001',
   email: 'admin@example.com',
-  student_or_staff_id: null,
+  student_or_staff_id: 'A00001',
   role: 'admin',
 }
 

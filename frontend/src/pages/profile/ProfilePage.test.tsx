@@ -21,7 +21,7 @@ vi.mock('../../api/auth', async (importOriginal) => ({
 
 /** ผู้ใช้ตัวอย่าง (ข้อมูลสมมติ) */
 const STUDENT: User = {
-  id: 3,
+  id: '690000001',
   email: 'student@example.com',
   student_or_staff_id: '690000001',
   role: 'student',

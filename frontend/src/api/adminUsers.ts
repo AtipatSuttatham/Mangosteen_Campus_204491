@@ -8,9 +8,10 @@ import { ApiError, apiFetch } from './client'
 
 /** ข้อมูลบัญชี 1 คนที่ผู้ดูแลระบบเห็น (`admin_user` ใน docs/api.md §7.1 — ชื่อช่อง snake_case ตรงกับ JSON) */
 export type AdminUser = {
-  id: number
+  /** = student_or_staff_id ซึ่งเป็น Primary Key (ขั้น PK.2) — เป็นข้อความ ห้ามแปลงด้วย Number() */
+  id: string
   email: string
-  student_or_staff_id: string | null
+  student_or_staff_id: string
   role: Role
   first_name: string
   last_name: string
@@ -106,7 +107,7 @@ export function createAdminUser(data: AdminUserCreate): Promise<AdminUser> {
  * แก้ข้อมูลบัญชี (ส่งเฉพาะช่องที่เปลี่ยน — AuditLog จดเฉพาะช่องที่เปลี่ยนจริง)
  * @throws ApiError validation_error / cannot_modify_self (เปลี่ยนบทบาทตัวเอง) / last_active_admin
  */
-export function updateAdminUser(id: number, changes: AdminUserUpdate): Promise<AdminUser> {
+export function updateAdminUser(id: string, changes: AdminUserUpdate): Promise<AdminUser> {
   return apiFetch<AdminUser>(`/admin/users/${id}/`, { method: 'PATCH', body: changes })
 }
 
@@ -114,7 +115,7 @@ export function updateAdminUser(id: number, changes: AdminUserUpdate): Promise<A
  * ระงับบัญชี (ผู้ใช้ออกจากระบบทันที)
  * @throws ApiError cannot_modify_self / last_active_admin / not_found
  */
-export function suspendAdminUser(id: number): Promise<AdminUser> {
+export function suspendAdminUser(id: string): Promise<AdminUser> {
   return apiFetch<AdminUser>(`/admin/users/${id}/suspend/`, { method: 'POST' })
 }
 
@@ -122,7 +123,7 @@ export function suspendAdminUser(id: number): Promise<AdminUser> {
  * เปิดใช้งานบัญชีที่ถูกระงับ
  * @throws ApiError cannot_modify_self / not_found
  */
-export function activateAdminUser(id: number): Promise<AdminUser> {
+export function activateAdminUser(id: string): Promise<AdminUser> {
   return apiFetch<AdminUser>(`/admin/users/${id}/activate/`, { method: 'POST' })
 }
 
@@ -130,7 +131,7 @@ export function activateAdminUser(id: number): Promise<AdminUser> {
  * รีเซ็ตรหัสผ่าน (ทุกอุปกรณ์ของผู้ใช้ออกจากระบบทันที) — backend ตอบ 204 ไม่ส่งรหัสกลับ
  * @throws ApiError validation_error (fields.new_password = รหัสกฎรหัสผ่าน) / cannot_modify_self / not_found
  */
-export async function resetAdminUserPassword(id: number, newPassword: string): Promise<void> {
+export async function resetAdminUserPassword(id: string, newPassword: string): Promise<void> {
   await apiFetch<void>(`/admin/users/${id}/password/`, {
     method: 'POST',
     body: { new_password: newPassword },
@@ -141,7 +142,7 @@ export async function resetAdminUserPassword(id: number, newPassword: string): P
  * ลบบัญชีถาวร (ขั้น 5.9 ก — คห1) — ได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก (has_linked_data = false) ; backend ตอบ 204
  * @throws ApiError user_has_data (มีข้อมูลผูก — ใช้ระงับแทน) / cannot_modify_self / not_found
  */
-export async function deleteAdminUser(id: number): Promise<void> {
+export async function deleteAdminUser(id: string): Promise<void> {
   await apiFetch<void>(`/admin/users/${id}/`, { method: 'DELETE' })
 }
 
@@ -170,7 +171,7 @@ export type CsvRowError = {
 export type CsvPreviewRow = {
   row: number
   email: string
-  student_or_staff_id: string | null
+  student_or_staff_id: string
   first_name: string
   last_name: string
   role: CsvRole
@@ -189,7 +190,7 @@ export type CsvReport = {
 }
 
 /** บัญชีที่สร้างจากไฟล์ + รหัสผ่านชั่วคราว (ส่งมาครั้งเดียว) */
-export type ImportedUser = Omit<CsvPreviewRow, 'row'> & { row: number; id: number; password: string }
+export type ImportedUser = Omit<CsvPreviewRow, 'row'> & { row: number; id: string; password: string }
 
 /** ผลการนำเข้า */
 export type ImportResult = {

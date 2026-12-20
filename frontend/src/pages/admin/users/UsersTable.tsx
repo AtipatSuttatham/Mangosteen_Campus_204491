@@ -24,7 +24,7 @@ const TD = 'border-b border-line-soft px-3 py-3 align-middle text-[15px]'
 type UsersTableProps = {
   users: AdminUser[]
   /** รหัสบัญชีของผู้ที่เข้าสู่ระบบอยู่ (ใช้ติดป้าย "คุณ" และซ่อนปุ่มที่ทำกับตัวเองไม่ได้) */
-  currentUserId: number
+  currentUserId: string
   /** ตัวจัดการปุ่มของแต่ละแถว */
   actions: UserActionHandlers
 }
@@ -72,15 +72,7 @@ export function UsersTable({ users, currentUserId, actions }: UsersTableProps) {
                 <UserName user={user} isSelf={user.id === currentUserId} />
                 <div className="text-[13.5px] leading-[1.6] break-all text-ink-muted">{user.email}</div>
               </td>
-              <td className={`${TD} ${tone}`}>
-                {user.student_or_staff_id ?? (
-                  // ไม่มีรหัส: ขีดสำหรับตา + ข้อความให้โปรแกรมอ่านหน้าจอ
-                  <>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">{t('adminUsers.noId')}</span>
-                  </>
-                )}
-              </td>
+              <td className={`${TD} ${tone}`}>{user.student_or_staff_id}</td>
               <td className={`${TD} whitespace-nowrap ${tone}`}>{t(`roles.${user.role}`)}</td>
               <td className={TD}>
                 <UserStatusBadge isActive={user.is_active} />

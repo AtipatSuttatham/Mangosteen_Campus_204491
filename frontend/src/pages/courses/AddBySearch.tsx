@@ -43,8 +43,8 @@ export function AddBySearch({ course, active, inputRef, onDone }: AddBySearchPro
   const [text, setText] = useState('')
   const [term, setTerm] = useState('')
   // คนที่เพิ่มในหน้าต่างนี้แล้ว (แสดงป้าย "เพิ่มแล้ว" แทนปุ่ม)
-  const [addedIds, setAddedIds] = useState<number[]>([])
-  const [addingId, setAddingId] = useState<number | null>(null)
+  const [addedIds, setAddedIds] = useState<string[]>([])
+  const [addingId, setAddingId] = useState<string | null>(null)
   const [error, setError] = useState<string>()
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export function AddBySearch({ course, active, inputRef, onDone }: AddBySearchPro
     setAddingId(candidate.id)
     setError(undefined)
     try {
-      const result = await addStudents(course.id, [candidate.student_or_staff_id ?? candidate.email])
+      const result = await addStudents(course.id, [candidate.student_or_staff_id])
       const failed = result.failed[0]
       if (failed) {
         setError(t(`addStudents.failure.${failed.reason}`))

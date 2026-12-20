@@ -40,6 +40,7 @@ import { countedAttemptId } from '../studentQuizzes/studentQuizLabels'
 import { AnswerRow } from './AnswerRow'
 import { AttemptPicker } from './AttemptPicker'
 import { pickAttempt, studentName } from './resultsLabels'
+import { parseUserId } from '../../../lib/userId'
 
 export default function AttemptViewPage() {
   const { t } = useTranslation()
@@ -47,8 +48,8 @@ export default function AttemptViewPage() {
   const [searchParams] = useSearchParams()
   const courseId = Number(params.courseId)
   const quizId = Number(params.quizId)
-  const studentId = Number(params.studentId)
-  const validIds = [courseId, quizId, studentId].every((id) => Number.isInteger(id) && id > 0)
+  const studentId = parseUserId(params.studentId) ?? ''
+  const validIds = studentId !== '' && [courseId, quizId].every((id) => Number.isInteger(id) && id > 0)
   const requested = Number.parseInt(searchParams.get('attempt') ?? '', 10)
 
   const quizQuery = useQuery({
@@ -137,11 +138,9 @@ export default function AttemptViewPage() {
                 )}
                 <h1 className="m-0 flex flex-wrap items-baseline gap-x-2.5 font-display text-[22px] leading-[1.35] font-semibold lg:text-[24px]">
                   {studentName(result.student)}
-                  {result.student.student_or_staff_id && (
-                    <span className="font-sans text-[14.5px] font-medium text-ink-muted">
-                      {result.student.student_or_staff_id}
-                    </span>
-                  )}
+                  <span className="font-sans text-[14.5px] font-medium text-ink-muted">
+                    {result.student.student_or_staff_id}
+                  </span>
                 </h1>
                 <p className="m-0 text-sm text-ink-muted">
                   {maxAttempts === null

@@ -11,9 +11,10 @@ export type Role = 'admin' | 'teacher' | 'student'
 
 /** ข้อมูลของผู้ใช้ที่เข้าสู่ระบบอยู่ (ชื่อช่องตรงกับ JSON ของ backend — snake_case) */
 export type User = {
-  id: number
+  /** = student_or_staff_id ซึ่งเป็น Primary Key (ขั้น PK.2) — เป็นข้อความ ห้ามแปลงด้วย Number() */
+  id: string
   email: string
-  student_or_staff_id: string | null
+  student_or_staff_id: string
   role: Role
   first_name: string
   last_name: string

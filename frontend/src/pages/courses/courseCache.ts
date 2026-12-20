@@ -54,7 +54,7 @@ export const studentAttemptKey = (courseId: number, attemptId: number) =>
 export const quizResultsKey = (courseId: number, quizId: number) =>
   ['quiz-results', courseId, quizId] as const
 /** การทำทุกครั้งของผู้เรียน 1 คน (แถบเลือกครั้งในหน้า "ดู" — ขั้น 5.7 ข) */
-export const studentResultKey = (courseId: number, quizId: number, studentId: number) =>
+export const studentResultKey = (courseId: number, quizId: number, studentId: string) =>
   ['student-result', courseId, quizId, studentId] as const
 /** การทำ 1 ครั้งฉบับผู้สอน (มีเฉลย) — แยกจาก studentAttemptKey เพราะคำตอบคนละรูปแบบ (ที่อยู่เดียวกัน) */
 export const teacherAttemptKey = (courseId: number, attemptId: number) =>

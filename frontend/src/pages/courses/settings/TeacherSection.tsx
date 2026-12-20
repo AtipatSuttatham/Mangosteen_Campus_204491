@@ -27,9 +27,9 @@ export function TeacherSection({ actions, className }: { actions: SettingsAction
   const teachers = useAdminTeachers()
   // ผู้สอนที่เลือกในช่อง (null = ยังไม่แตะ → แสดงผู้สอนปัจจุบัน)
   const [pickedTeacher, setPickedTeacher] = useState<string | null>(null)
-  const teacherValue = pickedTeacher ?? String(course.teacher.id)
-  const teacherChanged = teacherValue !== String(course.teacher.id)
-  const pickedRow = teachers.data?.find((item) => String(item.id) === teacherValue)
+  const teacherValue = pickedTeacher ?? course.teacher.id
+  const teacherChanged = teacherValue !== course.teacher.id
+  const pickedRow = teachers.data?.find((item) => item.id === teacherValue)
 
   /** ยืนยันในหน้าต่างแล้วเปลี่ยนผู้สอน — ผลขึ้นในส่วนนี้ */
   function confirmChange() {
@@ -37,7 +37,7 @@ export function TeacherSection({ actions, className }: { actions: SettingsAction
       dialog,
       async () => {
         try {
-          const updated = await updateCourse(course.id, { teacher: Number(teacherValue) })
+          const updated = await updateCourse(course.id, { teacher: teacherValue })
           queryClient.setQueryData(courseKey(course.id), updated)
           setPickedTeacher(null)
           await afterTeacherChanged(queryClient)

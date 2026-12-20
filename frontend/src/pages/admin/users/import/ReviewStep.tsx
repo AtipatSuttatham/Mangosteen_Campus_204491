@@ -245,7 +245,7 @@ function PreviewList({ report }: { report: CsvReport }) {
                 {row.first_name} {row.last_name}
               </td>
               <td className={`${TD} break-all`}>{row.email}</td>
-              <td className={TD}>{row.student_or_staff_id ?? '—'}</td>
+              <td className={TD}>{row.student_or_staff_id}</td>
               <td className={`${TD} whitespace-nowrap`}>{t(`roles.${row.role}`)}</td>
             </tr>
           ))}
@@ -263,9 +263,7 @@ function PreviewList({ report }: { report: CsvReport }) {
             <span className="text-sm [overflow-wrap:anywhere] text-ink-muted">{row.email}</span>
             <span className="flex flex-wrap gap-x-5 text-sm text-ink-muted">
               <span>{t(`roles.${row.role}`)}</span>
-              {row.student_or_staff_id && (
-                <span>{t('adminUsers.idShort', { id: row.student_or_staff_id })}</span>
-              )}
+              <span>{t('adminUsers.idShort', { id: row.student_or_staff_id })}</span>
               <span>{t('csvImport.rowLabel', { row: row.row })}</span>
             </span>
           </li>

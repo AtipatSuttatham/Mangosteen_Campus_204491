@@ -22,8 +22,8 @@ import { CheckIcon, WarnIcon } from './icons'
 
 type PasswordSlipProps = {
   email: string
-  /** รหัสนักศึกษา/พนักงาน (ไม่มี = ไม่แสดงบรรทัด "หรือรหัส") */
-  studentId: string | null
+  /** รหัสนักศึกษา/พนักงาน */
+  studentId: string
   /** ป้ายของแถวรหัสผ่าน เช่น "รหัสผ่านชั่วคราว" / "รหัสผ่านใหม่" */
   passwordLabel: string
   password: string
@@ -42,11 +42,9 @@ export function PasswordSlip({ email, studentId, passwordLabel, password, copyRe
           <dt className="text-[13.5px] text-ink-muted">{t('userForm.loginWith')}</dt>
           <dd className="m-0 text-[15px] font-medium [overflow-wrap:anywhere]">
             {email}
-            {studentId && (
-              <span className="block text-sm font-normal text-ink-muted">
-                {t('userForm.orId', { id: studentId })}
-              </span>
-            )}
+            <span className="block text-sm font-normal text-ink-muted">
+              {t('userForm.orId', { id: studentId })}
+            </span>
           </dd>
         </div>
         <div className="flex flex-col gap-0.5 border-t border-line py-3">

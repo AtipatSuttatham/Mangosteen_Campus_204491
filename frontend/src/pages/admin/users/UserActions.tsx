@@ -19,7 +19,7 @@ export type UserActionHandlers = {
   onSuspend: (user: AdminUser) => void
   onActivate: (user: AdminUser) => void
   /** รหัสบัญชีที่กำลังเปิดใช้งานอยู่ (ปุ่มของแถวนั้นกดไม่ได้ + ข้อความรอ) */
-  activatingId: number | null
+  activatingId: string | null
 }
 
 type UserActionsProps = UserActionHandlers & {

@@ -82,7 +82,7 @@ describe('หน้าต่างแก้ไขข้อมูลผู้ใ�
     await user.click(within(dialog).getByRole('button', { name: 'บันทึก' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(updateAdminUser).toHaveBeenCalledWith(7, { first_name: 'กันต์', role: 'teacher' })
+    expect(updateAdminUser).toHaveBeenCalledWith(STUDENT.id, { first_name: 'กันต์', role: 'teacher' })
     await waitFor(() => expect(fetchAdminUsers).toHaveBeenCalledTimes(2))
   })
 

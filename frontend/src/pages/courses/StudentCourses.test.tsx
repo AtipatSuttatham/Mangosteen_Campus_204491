@@ -53,7 +53,7 @@ function makeStudentCourse(overrides: Partial<StudentCourse> = {}): StudentCours
     code: '204111',
     name: 'Python พื้นฐาน',
     description: '',
-    teacher: { id: 7, first_name: 'กมล', last_name: 'ศรีวงศ์', is_active: true },
+    teacher: { first_name: 'กมล', last_name: 'ศรีวงศ์', is_active: true },
     is_closed: false,
     ...overrides,
   }

@@ -14,7 +14,7 @@ import UsersPage from './UsersPage'
 
 /** ผู้ดูแลระบบที่เข้าสู่ระบบอยู่ (ข้อมูลสมมติ) */
 export const ADMIN: User = {
-  id: 1,
+  id: 'A0001',
   email: 'admin@example.com',
   student_or_staff_id: 'A0001',
   role: 'admin',
@@ -24,11 +24,13 @@ export const ADMIN: User = {
 }
 
 /** สร้างบัญชีสมมติ */
-export function makeUser(id: number, overrides: Partial<AdminUser> = {}): AdminUser {
+export function makeUser(id: number | string, overrides: Partial<AdminUser> = {}): AdminUser {
+  // id = รหัส เสมอเหมือนข้อมูลจริง ; ใส่เลขลำดับ → สร้างรหัสให้ เช่น 2 → "69000002"
+  const code = overrides.student_or_staff_id ?? (typeof id === 'number' ? `6900000${id}` : id)
   return {
-    id,
+    id: code,
     email: `user${id}@example.com`,
-    student_or_staff_id: `6900000${id}`,
+    student_or_staff_id: code,
     role: 'student',
     first_name: `ชื่อ${id}`,
     last_name: `นามสกุล${id}`,

@@ -38,12 +38,12 @@ const updateCourse = vi.mocked(coursesApi.updateCourse)
 const runCourseAction = vi.mocked(coursesApi.runCourseAction)
 const useAuth = vi.mocked(authContext.useAuth)
 
-function teacher(id: number, first: string, overrides: Partial<TeacherOption> = {}): TeacherOption {
+function teacher(id: string, first: string, overrides: Partial<TeacherOption> = {}): TeacherOption {
   return {
     id,
     first_name: first,
     last_name: 'ทดลอง',
-    student_or_staff_id: `T${id}`,
+    student_or_staff_id: id,
     is_active: true,
     assignable: true,
     course_count: 1,
@@ -53,9 +53,9 @@ function teacher(id: number, first: string, overrides: Partial<TeacherOption> = 
 
 /** ผู้สอนตัวอย่าง: กมล (สอนอยู่), วรวุฒิ (ยังไม่มีวิชา), ปรียา (ถูกระงับ มีวิชา) */
 const TEACHERS: TeacherOption[] = [
-  teacher(7, 'กมล'),
-  teacher(9, 'วรวุฒิ', { course_count: 0 }),
-  teacher(11, 'ปรียา', { is_active: false, assignable: false }),
+  teacher('T7', 'กมล'),
+  teacher('T9', 'วรวุฒิ', { course_count: 0 }),
+  teacher('T11', 'ปรียา', { is_active: false, assignable: false }),
 ]
 
 function page(results: Course[], count = results.length) {
@@ -112,7 +112,7 @@ describe('หน้าจัดการรายวิชา', () => {
             id: 6,
             code: '204252',
             name: 'การวิเคราะห์อัลกอริทึม',
-            teacher: { id: 11, first_name: 'ปรียา', last_name: 'ทดลอง', is_active: false },
+            teacher: { id: 'T11', first_name: 'ปรียา', last_name: 'ทดลอง', is_active: false },
           }),
           makeCourse({ id: 8, academic_year: 2568, semester: 2, is_closed: true }),
         ],
@@ -153,19 +153,19 @@ describe('หน้าจัดการรายวิชา', () => {
     expect(within(teacherFilter).getByRole('option', { name: 'ปรียา ทดลอง (T11)' })).toBeInTheDocument()
 
     await user.selectOptions(term, '2568-2')
-    await user.selectOptions(teacherFilter, '11')
+    await user.selectOptions(teacherFilter, 'T11')
     await user.selectOptions(screen.getByLabelText('สถานะ'), 'closed')
 
     await waitFor(() =>
       expect(fetchAdminCourses).toHaveBeenLastCalledWith({
         search: '',
         term: '2568-2',
-        teacher: 11,
+        teacher: 'T11',
         status: 'closed',
         page: 1,
       }),
     )
-    expect(router.state.location.search).toBe('?term=2568-2&teacher=11&status=closed')
+    expect(router.state.location.search).toBe('?term=2568-2&teacher=T11&status=closed')
   })
 
   it('ลำดับช่องในโค้ด (= ลำดับปุ่ม Tab) ตรงกับลำดับบนจอ: ค้นหา ภาคเรียน ผู้สอน สถานะ ; ไม่มีการย้ายตำแหน่งด้วย CSS', async () => {
@@ -246,7 +246,10 @@ describe('สร้างรายวิชาแทนผู้สอน', () =
 
   it('ต้องเลือกผู้สอน ; ตัวเลือกเฉพาะบัญชีที่ใช้งานได้ ; สร้างแล้วพาไปหน้ารายวิชา', async () => {
     createCourse.mockResolvedValue(
-      makeCourse({ id: 21, teacher: { id: 9, first_name: 'วรวุฒิ', last_name: 'ทดลอง', is_active: true } }),
+      makeCourse({
+        id: 21,
+        teacher: { id: 'T9', first_name: 'วรวุฒิ', last_name: 'ทดลอง', is_active: true },
+      }),
     )
     fetchCourse.mockResolvedValue(makeCourse({ id: 21 }))
     const { user, router } = renderAt('/courses')
@@ -269,12 +272,12 @@ describe('สร้างรายวิชาแทนผู้สอน', () =
     // หัวเล็กของหน้าต่างบอกว่ามาจากหน้าจัดการรายวิชา
     expect(within(dialog).getByText('จัดการรายวิชา')).toBeInTheDocument()
 
-    await user.selectOptions(picker, '9')
+    await user.selectOptions(picker, 'T9')
     await user.click(within(dialog).getByRole('button', { name: 'สร้างรายวิชา' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/courses/21'))
     expect(createCourse).toHaveBeenCalledWith(
-      expect.objectContaining({ code: '204212', name: 'โครงสร้างข้อมูล', teacher: 9 }),
+      expect.objectContaining({ code: '204212', name: 'โครงสร้างข้อมูล', teacher: 'T9' }),
     )
   })
 
@@ -288,7 +291,7 @@ describe('สร้างรายวิชาแทนผู้สอน', () =
     const dialog = screen.getByRole('dialog')
     const picker = within(dialog).getByLabelText('ผู้สอน')
     await within(picker).findByRole('option', { name: 'กมล ทดลอง (T7)' })
-    await user.selectOptions(picker, '7')
+    await user.selectOptions(picker, 'T7')
     await user.type(within(dialog).getByLabelText('รหัสวิชา'), '204212')
     await user.type(within(dialog).getByLabelText('ชื่อรายวิชา'), 'โครงสร้างข้อมูล')
     await user.click(within(dialog).getByRole('button', { name: 'สร้างรายวิชา' }))
@@ -343,23 +346,23 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
   it('เปลี่ยนผู้สอน: ปุ่มกดได้เมื่อเลือกคนใหม่ → ยืนยัน → ผลขึ้นในส่วนผู้สอน', async () => {
     fetchCourse.mockResolvedValue(makeCourse())
     updateCourse.mockResolvedValue(
-      makeCourse({ teacher: { id: 9, first_name: 'วรวุฒิ', last_name: 'ทดลอง', is_active: true } }),
+      makeCourse({ teacher: { id: 'T9', first_name: 'วรวุฒิ', last_name: 'ทดลอง', is_active: true } }),
     )
     const { user } = renderAt('/courses/5/settings')
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
     await within(picker).findByRole('option', { name: 'วรวุฒิ ทดลอง (T9)' })
     const change = screen.getByRole('button', { name: 'เปลี่ยนผู้สอน' })
 
-    expect(picker).toHaveValue('7')
+    expect(picker).toHaveValue('T7')
     expect(change).toBeDisabled()
-    await user.selectOptions(picker, '9')
+    await user.selectOptions(picker, 'T9')
     await user.click(change)
 
     const dialog = screen.getByRole('alertdialog', { name: 'เปลี่ยนผู้สอนเป็น วรวุฒิ ทดลอง?' })
     expect(within(dialog).getByText('ผู้สอนเดิม กมล ศรีวงศ์ จะไม่เห็นรายวิชานี้อีก')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'เปลี่ยนผู้สอน' }))
 
-    expect(updateCourse).toHaveBeenCalledWith(5, { teacher: 9 })
+    expect(updateCourse).toHaveBeenCalledWith(5, { teacher: 'T9' })
     expect(await screen.findByText('เปลี่ยนผู้สอนเป็น วรวุฒิ ทดลอง แล้ว')).toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'เปลี่ยนผู้สอน' })).toBeDisabled()
@@ -379,26 +382,26 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     await screen.findByRole('heading', { name: 'Python พื้นฐาน', level: 1 })
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
     await within(picker).findByRole('option', { name: 'วรวุฒิ ทดลอง (T9)' })
-    await user.selectOptions(picker, '9')
+    await user.selectOptions(picker, 'T9')
     expect(screen.getByRole('button', { name: 'เปลี่ยนผู้สอน' })).toBeEnabled()
 
     // ย้อนกลับไปวิชา 6 ตรง ๆ (ปุ่มย้อนกลับของเบราว์เซอร์ / พิมพ์ที่อยู่)
     await router.navigate(-1)
     await screen.findByRole('heading', { name: 'โครงสร้างข้อมูล', level: 1 })
-    expect(screen.getByLabelText('ผู้สอนที่รับผิดชอบ')).toHaveValue('7')
+    expect(screen.getByLabelText('ผู้สอนที่รับผิดชอบ')).toHaveValue('T7')
     expect(screen.getByRole('button', { name: 'เปลี่ยนผู้สอน' })).toBeDisabled()
   })
 
   it('ผู้สอนปัจจุบันถูกระงับ → ช่องบอกว่าเป็นใครพร้อม "(บัญชีถูกระงับ)" แต่เลือกกลับไม่ได้', async () => {
     fetchCourse.mockResolvedValue(
-      makeCourse({ teacher: { id: 11, first_name: 'ปรียา', last_name: 'ทดลอง', is_active: false } }),
+      makeCourse({ teacher: { id: 'T11', first_name: 'ปรียา', last_name: 'ทดลอง', is_active: false } }),
     )
     renderAt('/courses/5/settings')
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
 
     const current = await within(picker).findByRole('option', { name: 'ปรียา ทดลอง (T11) (บัญชีถูกระงับ)' })
     expect(current).toBeDisabled()
-    expect(picker).toHaveValue('11')
+    expect(picker).toHaveValue('T11')
   })
 
   it('เปลี่ยนไม่สำเร็จเพราะผู้สอนใหม่ถูกระงับไปแล้ว → ข้อความในหน้าต่าง', async () => {
@@ -410,7 +413,7 @@ describe('หน้ารายวิชาของผู้ดูแลระ�
     const picker = await screen.findByLabelText('ผู้สอนที่รับผิดชอบ')
     await within(picker).findByRole('option', { name: 'วรวุฒิ ทดลอง (T9)' })
 
-    await user.selectOptions(picker, '9')
+    await user.selectOptions(picker, 'T9')
     await user.click(screen.getByRole('button', { name: 'เปลี่ยนผู้สอน' }))
     const dialog = screen.getByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'เปลี่ยนผู้สอน' }))

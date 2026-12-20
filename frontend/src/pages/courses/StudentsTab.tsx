@@ -153,7 +153,7 @@ export default function StudentsTab() {
     notify(null)
     const name = fullName(row)
     try {
-      const result = await addStudents(course.id, [row.student.student_or_staff_id ?? row.student.email])
+      const result = await addStudents(course.id, [row.student.student_or_staff_id])
       const failed = result.failed[0]
       await refresh()
       notify(

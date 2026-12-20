@@ -25,11 +25,9 @@ export default function HomePage() {
   if (!user) return null
 
   // ป้ายรหัส: ผู้เรียน = รหัสนักศึกษา ; ผู้สอน/ผู้ดูแลระบบ = รหัสพนักงาน
-  const idLabel = user.student_or_staff_id
-    ? t(user.role === 'student' ? 'account.studentId' : 'account.staffId', {
-        id: user.student_or_staff_id,
-      })
-    : null
+  const idLabel = t(user.role === 'student' ? 'account.studentId' : 'account.staffId', {
+    id: user.student_or_staff_id,
+  })
 
   return (
     <>
@@ -41,7 +39,7 @@ export default function HomePage() {
         <p className="m-0 mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[14.5px] text-ink-muted lg:mt-2 lg:gap-x-5 lg:gap-y-1 lg:text-[15px]">
           <span>{formatLongDate(new Date())}</span>
           <span className="hidden lg:inline">{t(`roles.${user.role}`)}</span>
-          {idLabel && <span>{idLabel}</span>}
+          <span>{idLabel}</span>
         </p>
       </div>
 

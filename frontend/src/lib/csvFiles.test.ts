@@ -17,7 +17,7 @@ import {
 function imported(row: number, overrides: Partial<ImportedUser> = {}): ImportedUser {
   return {
     row,
-    id: row + 100,
+    id: `69000000${row}`,
     email: `s${row}@example.com`,
     student_or_staff_id: `69000000${row}`,
     first_name: 'สมชาย',
@@ -90,15 +90,15 @@ describe('excelText / unwrapExcelText (ขั้น 5.9 ค — คอ2)', () =>
 })
 
 describe('passwordCsv', () => {
-  it('5 คอลัมน์เดิม + password เรียงตามแถวในไฟล์เดิม ; ไม่มีรหัส = ช่องว่าง', () => {
+  it('5 คอลัมน์เดิม + password เรียงตามแถวในไฟล์เดิม', () => {
     const content = passwordCsv([
-      imported(3, { role: 'teacher', student_or_staff_id: null, password: 'Wm4rXc8tLp3a' }),
+      imported(3, { role: 'teacher', student_or_staff_id: 'T0003', password: 'Wm4rXc8tLp3a' }),
       imported(2),
     ])
     expect(lines(content)).toEqual([
       'email,student_or_staff_id,first_name,last_name,role,password',
       's2@example.com,690000002,สมชาย,ใจดี,student,hT7kPq4wNx9e',
-      's3@example.com,,สมชาย,ใจดี,teacher,Wm4rXc8tLp3a',
+      's3@example.com,T0003,สมชาย,ใจดี,teacher,Wm4rXc8tLp3a',
     ])
   })
 

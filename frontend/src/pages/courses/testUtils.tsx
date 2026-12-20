@@ -22,7 +22,7 @@ export function makeCourse(overrides: Partial<Course> = {}): Course {
     code: '204111',
     name: 'Python พื้นฐาน',
     description: 'คำอธิบาย',
-    teacher: { id: 7, first_name: 'กมล', last_name: 'ศรีวงศ์', is_active: true },
+    teacher: { id: 'T7', first_name: 'กมล', last_name: 'ศรีวงศ์', is_active: true },
     is_closed: false,
     is_published: true,
     join_code_enabled: true,
@@ -38,7 +38,8 @@ export function makeCourse(overrides: Partial<Course> = {}): Course {
 
 export function makeStudent(id: number, overrides: Partial<EnrolledStudent> = {}): EnrolledStudent {
   return {
-    id,
+    // id = รหัส เหมือนข้อมูลจริง
+    id: `67051${id}`,
     first_name: `ชื่อ${id}`,
     last_name: `สกุล${id}`,
     email: `s${id}@example.com`,

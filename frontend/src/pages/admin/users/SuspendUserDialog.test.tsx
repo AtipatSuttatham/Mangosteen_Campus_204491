@@ -71,7 +71,7 @@ describe('ระงับบัญชี (ยืนยันก่อน)', () =
     await user.click(screen.getByRole('button', { name: 'ระงับบัญชี' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('ระงับบัญชี กันต์พงษ์ วิไลรัตน์ แล้ว')
-    expect(suspendAdminUser).toHaveBeenCalledWith(7)
+    expect(suspendAdminUser).toHaveBeenCalledWith(ACTIVE.id)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     await waitFor(() => expect(fetchAdminUsers).toHaveBeenCalledTimes(2))
   })
@@ -100,7 +100,7 @@ describe('เปิดใช้งาน (ทำทันที)', () => {
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(await screen.findByRole('status')).toHaveTextContent('เปิดใช้งานบัญชี วิชัย ทองมา แล้ว')
-    expect(activateAdminUser).toHaveBeenCalledWith(8)
+    expect(activateAdminUser).toHaveBeenCalledWith(SUSPENDED.id)
   })
 
   it('ไม่สำเร็จ → แถบแดงบอกสาเหตุเป็นภาษาไทย', async () => {

@@ -12,7 +12,7 @@ import HomePage from './HomePage'
 const BASE = { avatar_url: null, last_name: 'ทดลองระบบ' }
 const STUDENT: User = {
   ...BASE,
-  id: 3,
+  id: '690000001',
   email: 'student@example.com',
   student_or_staff_id: '690000001',
   role: 'student',
@@ -20,7 +20,7 @@ const STUDENT: User = {
 }
 const TEACHER: User = {
   ...BASE,
-  id: 2,
+  id: 'T00001',
   email: 'teacher@example.com',
   student_or_staff_id: 'T00001',
   role: 'teacher',
@@ -28,9 +28,9 @@ const TEACHER: User = {
 }
 const ADMIN: User = {
   ...BASE,
-  id: 1,
+  id: 'A00001',
   email: 'admin@example.com',
-  student_or_staff_id: null,
+  student_or_staff_id: 'A00001',
   role: 'admin',
   first_name: 'ผู้ดูแล',
 }
@@ -92,11 +92,11 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'ยังไม่มีรายวิชา' })).toBeInTheDocument()
   })
 
-  it('ผู้ดูแลระบบที่ไม่มีรหัส: ไม่แสดงบรรทัดรหัส และแสดงข้อความของผู้ดูแลระบบ', () => {
+  it('ผู้ดูแลระบบ: แสดงเป็นรหัสพนักงาน และข้อความของผู้ดูแลระบบ', () => {
     renderHome(ADMIN)
 
     expect(screen.getByText('ผู้ดูแลระบบ')).toBeInTheDocument()
-    expect(screen.queryByText(/^รหัส/)).not.toBeInTheDocument()
+    expect(screen.getByText('รหัสพนักงาน A00001')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'จัดการบัญชีผู้ใช้ได้แล้ว' })).toBeInTheDocument()
   })
 })

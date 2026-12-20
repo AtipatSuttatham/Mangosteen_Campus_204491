@@ -18,11 +18,12 @@ export type EnrollmentStatus = 'active' | 'dropped'
 
 /** ข้อมูลผู้เรียนในรายชื่อ — is_active = false → ป้าย "บัญชีถูกระงับ" */
 export type EnrolledStudent = {
-  id: number
+  /** = student_or_staff_id ซึ่งเป็น Primary Key (ขั้น PK.2) — เป็นข้อความ ห้ามแปลงด้วย Number() */
+  id: string
   first_name: string
   last_name: string
   email: string
-  student_or_staff_id: string | null
+  student_or_staff_id: string
   is_active: boolean
 }
 
