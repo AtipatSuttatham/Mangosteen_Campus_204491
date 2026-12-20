@@ -75,7 +75,7 @@ flowchart TB
 
 **app ต่อกันอย่างไร:** `content` และ `enrollment` เรียก `academics.access` เพื่อหารายวิชาและตรวจสิทธิ์ ; ทุก app เรียก `audit.services.log_action()` และใช้ `common.exceptions.ApiError` ; ไม่มี app ไหนเรียก view ของ app อื่น
 
-### ตารางที่ทำแล้ว (6 จาก 20)
+### ตารางที่ทำแล้ว (13 จาก 21)
 
 ```mermaid
 erDiagram
@@ -84,10 +84,20 @@ erDiagram
     Course ||--o{ Enrollment : "มีผู้เรียน"
     Course ||--o{ Module : "มีหน่วย"
     Module ||--o{ Content : "มีเนื้อหา"
+    Course ||--o{ Quiz : "มีแบบทดสอบ"
+    Module |o--o{ Quiz : "แสดงท้ายบท"
+    Quiz ||--o{ Question : "มีคำถาม"
+    Question ||--o{ QuestionMedia : "สื่อในโจทย์"
+    Question ||--o{ Choice : "ตัวเลือก"
+    Question ||--o{ MatchingPair : "คู่"
+    Quiz ||--o{ QuizAttempt : "การทำ"
+    User ||--o{ QuizAttempt : "ผู้เรียน (student)"
+    QuizAttempt ||--o{ Answer : "คำตอบ"
+    Question ||--o{ Answer : "ของข้อ"
     User ||--o{ AuditLog : "ผู้กระทำ (actor)"
 ```
 
-`AuditLog` ชี้ไปสิ่งที่ถูกกระทำได้ทุกตาราง (Django `content_type` + `object_id`) ; ตารางที่เหลือ (แบบทดสอบ / งาน / คะแนน / ประกาศ) ดู [`database-erd.md`](database-erd.md)
+`AuditLog` ชี้ไปสิ่งที่ถูกกระทำได้ทุกตาราง (Django `content_type` + `object_id`) ; ตารางที่เหลือ (งาน / คะแนน / ประกาศ) ดู [`database-erd.md`](database-erd.md)
 
 ---
 
