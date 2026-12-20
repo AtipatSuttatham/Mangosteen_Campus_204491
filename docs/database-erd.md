@@ -209,20 +209,23 @@ erDiagram
 
 ## 4. กลุ่มงานที่มอบหมาย
 
+> `grading_category_id` / `is_graded` เพิ่มในก้อน 7 (งท1)
+
 ```mermaid
 erDiagram
     ASSIGNMENT {
         bigint   id PK
         string   course_id FK
         bigint   module_id FK "nullable"
-        bigint   grading_category_id FK "nullable"
-        bool     is_graded "default true"
+        bigint   grading_category_id FK "nullable (ก้อน 7)"
+        bool     is_graded "default true (ก้อน 7)"
         string   title
         text     description
         decimal  max_score
         datetime due_at "nullable"
         string   late_policy "closed_after_due|accept_late"
         bool     is_published
+        datetime published_at "nullable = ไม่เคยเผยแพร่"
         string   created_by FK "nullable"
     }
     ASSIGNMENT_ATTACHMENT {
