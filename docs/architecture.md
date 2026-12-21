@@ -70,7 +70,7 @@ flowchart TB
 | `enrollment` | `Enrollment` | รายชื่อผู้เรียน / เพิ่ม / ถอน / เข้าร่วมด้วยรหัส | 3 |
 | `content` | `Module`, `Content` | หน่วยการเรียน (บท) / เนื้อหา 6 ชนิด / ตรวจและเก็บไฟล์ / ลิงก์ชั่วคราว | 4 |
 | `assessments` | `Quiz`, `Question`, `QuestionMedia`, `Choice`, `MatchingPair`, `QuizAttempt`, `Answer` | แบบทดสอบ 5 ชนิดคำถาม / สื่อในโจทย์ / การทำแบบจับเวลา / คำตอบ (ขั้น 5.2 = ตาราง ; 5.3 = API ผู้สอน `access` → `services` / `question_services` → `serializers` → `views` / `question_views` แบบเดียวกับ `content` ; 5.4 = API ผู้เรียน `student_views` → `access` → `attempt_services` (+ `grading` ตรวจคะแนนตอนส่ง / หมดเวลา) → `student_serializers` (ฉบับไม่มีเฉลย) — `GET quizzes/` สลับฉบับตามบทบาทแบบหน้าบทเรียน ; 5.5 = หน้าจอผู้สอน `pages/courses/quizzes/` ; 5.7 ข = ผลการทำของผู้สอน `result_views` → `access` → `result_services` → `result_serializers` (ฉบับมีเฉลย) — `GET attempts/{id}/` สลับฉบับตามบทบาท ; หน้าจอ `pages/courses/quizResults/`) — ใช้ตัวตรวจไฟล์และตัวตั้งชื่อไฟล์ของ `content` | 5 |
-| `assignments` | `Assignment`, `AssignmentAttachment`, `Submission`, `SubmissionFile` | งานที่มอบหมาย / ไฟล์โจทย์ / การส่งงาน / ไฟล์ที่ส่ง (ตาราง 6.2 + API ผู้สอน 6.3 ; หน้าจอเริ่มขั้น 6.4) — ใช้ตัวตรวจ / เก็บไฟล์ของ `content` | 6 |
+| `assignments` | `Assignment`, `AssignmentAttachment`, `Submission`, `SubmissionFile` | งานที่มอบหมาย / ไฟล์โจทย์ / การส่งงาน / ไฟล์ที่ส่ง (ตาราง 6.2 + API ผู้สอน 6.3 + หน้าจอผู้สอน 6.4) — ใช้ตัวตรวจ / เก็บไฟล์ของ `content` | 6 |
 | `common` | (ไม่มี model) — migration สร้างตาราง `django_cache` | ของที่ทุก app ใช้ร่วม ; เปลี่ยน PK ที่เป็นรหัสจริง (`primary_keys.py`) ; ตาราง cache เก็บตัวนับจำกัดความถี่ (รหัสเข้าร่วม / รหัสผ่าน) ให้ไม่หายตอน Render restart (งช1 — ขั้น D.2 ก) | 0, D |
 | `config` | (ไม่มี) | ตั้งค่า Django + รวมเส้นทาง ; ค่าเว็บจริง (บังคับ HTTPS เมื่อ `DJANGO_HTTPS` — ค่าเริ่มต้นเปิดเมื่อ DEBUG ปิด) | 0, D |
 
@@ -243,7 +243,7 @@ flowchart LR
 | สี / ฟอนต์ / มุมโค้ง | — | `index.css` (`@theme`) — ห้ามใส่ hex ในหน้าจอ |
 | ชิ้นส่วนหน้าจอกลาง | — | `components/ui/` + ตัวอย่างใน `/dev/components` |
 | ชนิด / ขนาดไฟล์เนื้อหา | `content/file_types.py` + เพดานใน `config/settings.py` | **`pages/courses/content/fileRules.ts` ต้องแก้คู่กัน** |
-| ชนิด / จำนวนไฟล์โจทย์ของงาน | `assignments/file_types.py` (ต่อยอดจากตารางของเนื้อหา) | ข้อความ error ใน `th.ts` (`assignment_file_type_not_allowed` / `assignment_attachment_limit`) ; ตั้งแต่ขั้น 6.4 มีรายการฝั่งหน้าเว็บที่ต้องแก้คู่กัน |
+| ชนิด / จำนวนไฟล์โจทย์ของงาน | `assignments/file_types.py` (ต่อยอดจากตารางของเนื้อหา) | `pages/courses/assignments/assignmentFileRules.ts` + ข้อความใน `th.ts` (`assignments.fileRules`, `assignment_file_type_not_allowed`, `assignment_attachment_limit`) |
 | กติกาลิงก์ YouTube | `content/youtube.py` | **`youtubeVideoId()` ใน `content/contentLabels.ts` ต้องแก้คู่กัน** |
 | จดประวัติ | เรียก `log_action()` ใน `services.py` / `views.py` ภายใน transaction | — |
 | ตั้งค่าระบบ / ที่เก็บไฟล์ | `config/settings.py` + `.env` | `vite.config.ts` (พอร์ต / proxy) |

@@ -245,7 +245,7 @@
 | 6.1 ข | ขอบช่องกรอกเข้มขึ้นทั้งระบบให้ผ่านเกณฑ์การเข้าถึง 3:1 (งบ1) | ✅ | [#119](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/119) |
 | 6.2 | ตาราง `Assignment`, `AssignmentAttachment`, `Submission`, `SubmissionFile` + หน้า `/admin/` แบบดูอย่างเดียว | ✅ | [#121](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/121) |
 | 6.3 | API ผู้สอน: สร้าง / แก้ / เผยแพร่ / ลบงาน + ไฟล์แนบโจทย์ | ✅ | [#122](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/122) |
-| 6.4 | หน้าจอผู้สอน: แท็บ "งาน" + สร้าง / แก้งาน | ⬜ | |
+| 6.4 | หน้าจอผู้สอน: แท็บ "งาน" + สร้าง / แก้งาน | ✅ | |
 | 6.5 | ผู้เรียน: API + แท็บ "งาน" + หน้าส่งงาน (ส่งใหม่ / ส่งช้า) | ⬜ | |
 | 6.6 | ตรวจงาน: API + หน้าตรวจให้คะแนน (ดูไฟล์ในหน้า) + AuditLog `grade` | ⬜ | |
 | 6.7 | ทดสอบรวม 3 บทบาทใน Chrome + เก็บงาน + เอกสาร | ⬜ | |
