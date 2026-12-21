@@ -60,6 +60,12 @@ export const studentResultKey = (courseId: string, quizId: number, studentId: st
 export const teacherAttemptKey = (courseId: string, attemptId: number) =>
   ['teacher-attempt', courseId, attemptId] as const
 
+/** งานทุกสถานะของวิชา (แท็บงานของผู้สอน + เลขบนแท็บ — ขั้น 6.4) */
+export const assignmentsKey = (courseId: string) => ['assignments', courseId] as const
+/** งาน 1 ชิ้น (หน้าแก้ไขงาน) */
+export const assignmentKey = (courseId: string, assignmentId: number) =>
+  ['assignment', courseId, assignmentId] as const
+
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
 
 /** ล้างหลายชุดพร้อมกัน แล้วรอจนครบ */
@@ -130,6 +136,11 @@ export function refreshQuizzes(queryClient: QueryClient, courseId: string, quizI
     quizzesKey(courseId),
     quizId === undefined ? ['quiz', courseId] : quizKey(courseId, quizId),
   ])
+}
+
+/** หลังสร้าง / แก้ / เผยแพร่ / ลบงาน หรือแนบ / ลบไฟล์โจทย์: รายการงาน (แท็บ + เลขในแท็บ) + งานที่เปิดอยู่ */
+export function refreshAssignments(queryClient: QueryClient, courseId: string): Promise<void> {
+  return invalidate(queryClient, [assignmentsKey(courseId), ['assignment', courseId]])
 }
 
 /**

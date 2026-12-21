@@ -2,7 +2,14 @@
  * test ของฟังก์ชันแสดงวันที่ formatDateTime และ formatLongDate
  */
 import { describe, expect, it } from 'vitest'
-import { formatDateTime, formatLongDate, fromThaiDateParts, toThaiDateParts } from './datetime'
+import {
+  formatDateTime,
+  formatDayMonth,
+  formatLongDate,
+  formatTime,
+  fromThaiDateParts,
+  toThaiDateParts,
+} from './datetime'
 
 // 25 ก.ค. 2026 เวลา 16:59 UTC = 23:59 เวลาไทย (UTC+7)
 const SAMPLE_UTC = '2026-07-25T16:59:00Z'
@@ -28,6 +35,11 @@ describe('formatDateTime', () => {
   it('ข้ามปี: 31 ธ.ค. 2026 20:00 UTC = 1 ม.ค. 2570 03:00 เวลาไทย', () => {
     expect(formatDateTime('2026-12-31T20:00:00Z')).toBe('1 ม.ค. 2570 03:00')
   })
+})
+
+it('formatDayMonth / formatTime: ชิ้นส่วนของวันที่ในบล็อกกำหนดส่ง ตามเวลาไทย', () => {
+  expect(formatDayMonth(SAMPLE_UTC)).toEqual({ day: '25', month: 'ก.ค.' })
+  expect(formatTime(SAMPLE_UTC)).toBe('23:59')
 })
 
 describe('formatLongDate', () => {
