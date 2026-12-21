@@ -83,10 +83,17 @@ describe('แท็บและรายการหน่วย', () => {
     const tabs = await screen.findByRole('navigation', { name: 'ส่วนของรายวิชา' })
     const links = within(tabs).getAllByRole('link')
     // แท็บแบบทดสอบ (ขั้น 5.5 ก1) อยู่ถัดจากเนื้อหา — เลขคือจำนวนแบบทดสอบ (testUtils ใส่รายการว่างไว้)
-    expect(links.map((link) => link.textContent)).toEqual(['เนื้อหา', 'แบบทดสอบ0', 'ผู้เรียน2', 'ตั้งค่า'])
+    expect(links.map((link) => link.textContent)).toEqual([
+      'เนื้อหา',
+      'แบบทดสอบ0',
+      'งาน0',
+      'ผู้เรียน2',
+      'ตั้งค่า',
+    ])
     expect(links[0]).toHaveAttribute('aria-current', 'page')
     expect(links[1]).toHaveAttribute('href', '/courses/204111-1-2569/quizzes')
-    expect(links[2]).toHaveAttribute('href', '/courses/204111-1-2569/students')
+    expect(links[2]).toHaveAttribute('href', '/courses/204111-1-2569/assignments')
+    expect(links[3]).toHaveAttribute('href', '/courses/204111-1-2569/students')
   })
 
   it('แสดงหน่วยเรียงตามลำดับ + สถิติ + ป้ายสถานะ ; เริ่มต้นพับทุกหน่วย', async () => {

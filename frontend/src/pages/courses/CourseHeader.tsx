@@ -4,8 +4,8 @@
  *   จอใหญ่:  [ป้ายรหัสวิชา] ชื่อ [สถานะ]                │ รหัสเข้าร่วม
  *            ปีการศึกษา 2569 ภาคเรียนที่ 1  ผู้สอน …     │ K7Q2XM9A [คัดลอก]
  *            ─────────────────────────────────────────
- *            เนื้อหา │ แบบทดสอบ 4 │ ผู้เรียน 42 │ ตั้งค่า   (แท็บเนื้อหาเป็นแท็บแรก — ขั้น 4.5 แบบ กช1 ;
- *                                                  แท็บแบบทดสอบ — ขั้น 5.5 ก1)
+ *            เนื้อหา │ แบบทดสอบ 4 │ งาน 5 │ ผู้เรียน 42 │ ตั้งค่า   (แท็บเนื้อหาเป็นแท็บแรก — ขั้น 4.5 แบบ กช1 ;
+ *                                                  แท็บแบบทดสอบ — ขั้น 5.5 ก1 ; แท็บงาน — ขั้น 6.4)
  *   มือถือ:  ป้าย + ชื่อ / กล่องรหัสเข้าร่วม / แท็บ เรียงลงมา ไม่มีการ์ดครอบ
  *
  * รหัสเข้าร่วมแสดงเฉพาะตอนเปิดใช้และวิชายังไม่ปิด (ผู้สอนคัดลอกไปแจกได้เลย)
@@ -13,18 +13,20 @@
  * เลขในแท็บแบบทดสอบมาจากรายการแบบทดสอบ (quizzesKey) ชุดเดียวกับที่แท็บแบบทดสอบใช้ — Claude เลือกในขั้น 5.5 ก1
  * แทนการเพิ่มช่อง quiz_count ในข้อมูลวิชา: backend ไม่ต้องแก้ และเปิดแท็บแบบทดสอบแล้วไม่ต้องโหลดซ้ำ
  * (ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = ไม่แสดงเลข แท็บยังกดได้ตามปกติ)
- * มือถือ 320px แท็บ 4 อันยาวเกินจอ → เลื่อนแถบแท็บไปทางข้างได้ (overflow-x-auto) + ระยะห่างแคบลง
+ * เลขในแท็บงานใช้วิธีเดียวกัน (assignmentsKey — ขั้น 6.4)
+ * มือถือ แท็บ 5 อันยาวเกินจอ → เลื่อนแถบแท็บไปทางข้างได้ (overflow-x-auto) + ระยะห่างแคบลง
  */
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
+import { fetchAssignments } from '../../api/assignments'
 import { courseState, type Course } from '../../api/courses'
 import { fetchQuizzes } from '../../api/quizzes'
 import { CourseBadge, StatusBadge } from '../../components/ui'
 import { CopyButton } from '../admin/users/CopyButton'
 import { CountPill } from './courseBits'
 import { tabClass } from './tabClass'
-import { quizzesKey } from './courseCache'
+import { assignmentsKey, quizzesKey } from './courseCache'
 import { EyeIcon, EyeOffIcon, LockIcon } from './icons'
 
 export function CourseHeader({ course }: { course: Course }) {
@@ -35,6 +37,10 @@ export function CourseHeader({ course }: { course: Course }) {
   const { data: quizzes } = useQuery({
     queryKey: quizzesKey(course.id),
     queryFn: () => fetchQuizzes(course.id),
+  })
+  const { data: assignments } = useQuery({
+    queryKey: assignmentsKey(course.id),
+    queryFn: () => fetchAssignments(course.id),
   })
 
   return (
@@ -101,6 +107,10 @@ export function CourseHeader({ course }: { course: Course }) {
         <NavLink to={`/courses/${course.id}/quizzes`} className={tabClass}>
           {t('coursePage.tabQuizzes')}
           {quizzes && <CountPill>{quizzes.length.toLocaleString('th-TH')}</CountPill>}
+        </NavLink>
+        <NavLink to={`/courses/${course.id}/assignments`} className={tabClass}>
+          {t('coursePage.tabAssignments')}
+          {assignments && <CountPill>{assignments.length.toLocaleString('th-TH')}</CountPill>}
         </NavLink>
         <NavLink to={`/courses/${course.id}/students`} className={tabClass}>
           {t('coursePage.tabStudents')}
