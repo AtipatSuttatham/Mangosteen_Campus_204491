@@ -186,7 +186,7 @@
 **ไฟล์และการอัปโหลด (ใช้ซ้ำในก้อน 6)**
 - ส่งไฟล์ผ่าน `api/upload.ts` (XHR — ความคืบหน้า, ยกเลิกได้, แลกบัตรเมื่อได้ 401) ; **ส่งครบทุกไบต์แล้ว (`onSent`) ซ่อนปุ่มหยุด** + "ส่งไฟล์ครบแล้ว กำลังบันทึก…" (กศ1 / กอ1)
 - ไฟล์ชื่อสุ่ม (uuid) ; ตรวจเนื้อไฟล์จริง (magic bytes) ; `mime_type` มาจากตารางของระบบ ไม่เชื่อเบราว์เซอร์ ; เก็บไฟล์แล้วบันทึกแถวไม่สำเร็จ → ลบไฟล์ทิ้ง (`remove_files_on_failure`) ; ลบแถว → ลบไฟล์หลังบันทึกเสร็จ (signals) ; ลิงก์ไฟล์เป็นลิงก์ชั่วคราว ~1 ชั่วโมง (หน้าเว็บขอใหม่ด้วย `useFreshLinks`) (ขั้น 4.2–4.7)
-- **ไฟล์ที่ต้องแก้คู่กันเสมอ**: `frontend/src/pages/courses/content/fileRules.ts` ↔ `backend/content/file_types.py` + เพดานใน `settings.py` (กย1) ; `youtubeVideoId()` ใน `contentLabels.ts` ↔ `backend/content/youtube.py` (กศ1)
+- **ไฟล์ที่ต้องแก้คู่กันเสมอ**: `frontend/src/pages/courses/content/fileRules.ts` ↔ `backend/content/file_types.py` + เพดานใน `settings.py` (กย1) ; `frontend/src/pages/courses/assignments/assignmentFileRules.ts` ↔ `backend/assignments/file_types.py` (งป1 / งฝ1) ; `youtubeVideoId()` ใน `contentLabels.ts` ↔ `backend/content/youtube.py` (กศ1)
 - ชื่อแคช + การล้างแคชของหน้ารายวิชาอยู่ใน `pages/courses/courseCache.ts` ที่เดียว — **โค้ดใหม่ใช้ชื่อ / ฟังก์ชันจากไฟล์นี้ ไม่พิมพ์ชื่อเอง** (ขั้น 3.8 ฬ2)
 
 **การทดสอบ**

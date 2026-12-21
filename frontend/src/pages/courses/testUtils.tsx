@@ -7,10 +7,11 @@ import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import type { Assignment } from '../../api/assignments'
 import type { Course } from '../../api/courses'
 import type { AddStudentsResult, EnrolledStudent, Enrollment, Roster } from '../../api/enrollments'
 import type { QuizSummary } from '../../api/quizzes'
-import { quizzesKey } from './courseCache'
+import { assignmentsKey, quizzesKey } from './courseCache'
 import CoursePage from './CoursePage'
 import StudentsTab from './StudentsTab'
 
@@ -72,6 +73,7 @@ export const emptyResult: AddStudentsResult = { added: [], reactivated: [], alre
  * ส่งเนื้อหาแท็บตั้งค่า / แท็บเนื้อหาเข้ามาเมื่อต้องทดสอบแท็บนั้น (ไม่ส่ง = แท็บว่าง) ;
  * isAdmin = ผู้ดูแลระบบจัดการแทนผู้สอน (แถบส้ม + แท็บเนื้อหาดูอย่างเดียว)
  *
+ * แท็บงาน (ขั้น 6.4) ใช้กติกาเดียวกันผ่าน prefillAssignments / assignments
  * แท็บแบบทดสอบ (ขั้น 5.5 ก1): หัวรายวิชาโหลดรายการแบบทดสอบเพื่อแสดงเลขบนแท็บ —
  * ค่าเริ่มต้นใส่รายการไว้ในแคชก่อน (prefillQuizzes = [] → แท็บแสดง "แบบทดสอบ 0") และไม่โหลดซ้ำ
  * (test ของแท็บอื่นจึงไม่ต้องปลอม API แบบทดสอบ และไม่ยิงคำขอจริง) ;
@@ -85,12 +87,23 @@ export function renderCoursePage(
   {
     prefillQuizzes = [],
     quizzes = null,
-  }: { prefillQuizzes?: QuizSummary[] | null; quizzes?: ReactNode } = {},
+    prefillAssignments = [],
+    assignments = null,
+  }: {
+    prefillQuizzes?: QuizSummary[] | null
+    quizzes?: ReactNode
+    prefillAssignments?: Assignment[] | null
+    assignments?: ReactNode
+  } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (prefillQuizzes !== null) {
     queryClient.setQueryData(quizzesKey('204111-1-2569'), prefillQuizzes)
     queryClient.setQueryDefaults(['quizzes'], { staleTime: Infinity })
+  }
+  if (prefillAssignments !== null) {
+    queryClient.setQueryData(assignmentsKey('204111-1-2569'), prefillAssignments)
+    queryClient.setQueryDefaults(['assignments'], { staleTime: Infinity })
   }
   const router = createMemoryRouter(
     [
@@ -103,6 +116,7 @@ export function renderCoursePage(
         children: [
           { index: true, element: content },
           { path: 'quizzes', element: quizzes },
+          { path: 'assignments', element: assignments },
           { path: 'students', element: <StudentsTab /> },
           { path: 'settings', element: settings },
         ],

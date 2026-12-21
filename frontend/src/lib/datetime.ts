@@ -37,6 +37,17 @@ export function formatDateTime(value: Date | string): string {
   return `${parts.day} ${parts.month} ${parts.year} ${parts.hour}:${parts.minute}`
 }
 
+/** วัน + เดือนย่อแยกชิ้น เช่น { day: "27", month: "พ.ย." } — บล็อกวันที่กำหนดส่งหน้าแถวงาน (ขั้น 6.4) */
+export function formatDayMonth(value: string): { day: string; month: string } {
+  const [day = '', month = ''] = formatDateTime(value).split(' ')
+  return { day, month }
+}
+
+/** เวลาอย่างเดียว เช่น "23:59" (เวลาประเทศไทย) */
+export function formatTime(value: string): string {
+  return formatDateTime(value).split(' ')[3] ?? ''
+}
+
 /** ตัวจัดรูปแบบวันที่แบบเต็ม (มีชื่อวัน + ชื่อเดือนเต็ม) — ใช้กับ formatLongDate */
 const longDateFormatter = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {
   weekday: 'long',

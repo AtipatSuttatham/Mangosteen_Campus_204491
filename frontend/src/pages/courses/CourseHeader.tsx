@@ -4,8 +4,8 @@
  *   จอใหญ่:  [ป้ายรหัสวิชา] ชื่อ [สถานะ]                │ รหัสเข้าร่วม
  *            ปีการศึกษา 2569 ภาคเรียนที่ 1  ผู้สอน …     │ K7Q2XM9A [คัดลอก]
  *            ─────────────────────────────────────────
- *            เนื้อหา │ แบบทดสอบ 4 │ ผู้เรียน 42 │ ตั้งค่า   (แท็บเนื้อหาเป็นแท็บแรก — ขั้น 4.5 แบบ กช1 ;
- *                                                  แท็บแบบทดสอบ — ขั้น 5.5 ก1)
+ *            เนื้อหา │ แบบทดสอบ 4 │ งาน 5 │ ผู้เรียน 42 │ ตั้งค่า   (แท็บเนื้อหาเป็นแท็บแรก — ขั้น 4.5 แบบ กช1 ;
+ *                                                  แท็บแบบทดสอบ — ขั้น 5.5 ก1 ; แท็บงาน — ขั้น 6.4)
  *   มือถือ:  ป้าย + ชื่อ / กล่องรหัสเข้าร่วม / แท็บ เรียงลงมา ไม่มีการ์ดครอบ
  *
  * รหัสเข้าร่วมแสดงเฉพาะตอนเปิดใช้และวิชายังไม่ปิด (ผู้สอนคัดลอกไปแจกได้เลย)
@@ -13,18 +13,21 @@
  * เลขในแท็บแบบทดสอบมาจากรายการแบบทดสอบ (quizzesKey) ชุดเดียวกับที่แท็บแบบทดสอบใช้ — Claude เลือกในขั้น 5.5 ก1
  * แทนการเพิ่มช่อง quiz_count ในข้อมูลวิชา: backend ไม่ต้องแก้ และเปิดแท็บแบบทดสอบแล้วไม่ต้องโหลดซ้ำ
  * (ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = ไม่แสดงเลข แท็บยังกดได้ตามปกติ)
- * มือถือ 320px แท็บ 4 อันยาวเกินจอ → เลื่อนแถบแท็บไปทางข้างได้ (overflow-x-auto) + ระยะห่างแคบลง
+ * เลขในแท็บงานใช้วิธีเดียวกัน (assignmentsKey — ขั้น 6.4)
+ * มือถือ แท็บ 5 อันยาวเกินจอ → เลื่อนแถบแท็บไปทางข้างได้ (overflow-x-auto) + ระยะห่างแคบลง
  */
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
+import { fetchAssignments } from '../../api/assignments'
 import { courseState, type Course } from '../../api/courses'
 import { fetchQuizzes } from '../../api/quizzes'
 import { CourseBadge, StatusBadge } from '../../components/ui'
 import { CopyButton } from '../admin/users/CopyButton'
 import { CountPill } from './courseBits'
 import { tabClass } from './tabClass'
-import { quizzesKey } from './courseCache'
+import { assignmentsKey, quizzesKey } from './courseCache'
 import { EyeIcon, EyeOffIcon, LockIcon } from './icons'
 
 export function CourseHeader({ course }: { course: Course }) {
@@ -36,6 +39,32 @@ export function CourseHeader({ course }: { course: Course }) {
     queryKey: quizzesKey(course.id),
     queryFn: () => fetchQuizzes(course.id),
   })
+  const { data: assignments } = useQuery({
+    queryKey: assignmentsKey(course.id),
+    queryFn: () => fetchAssignments(course.id),
+  })
+
+  // มือถือ: เลื่อนแถบให้เห็นแท็บที่เปิดอยู่ — ไม่งั้นเปิด "ตั้งค่า" แล้วแท็บนั้นอยู่นอกจอ (ขั้น 6.4 เมื่อมี 5 แท็บ)
+  // ตั้ง scrollLeft ของแถบเอง ไม่ใช้ scrollIntoView เพราะตัวนั้นเลื่อนทั้งหน้าได้
+  const tabsRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const tabs = tabsRef.current
+    const active = tabs?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!tabs || !active) return
+    const showActive = () => {
+      const hidden = active.getBoundingClientRect().right - tabs.getBoundingClientRect().right
+      if (hidden > 0) tabs.scrollLeft += hidden
+    }
+    showActive()
+    // แท็บกว้างขึ้นได้อีกหลังวาดครั้งแรก (เลขในแท็บ / ฟอนต์จริงโหลดเสร็จ / แถบเลื่อนของหน้าโผล่) → ทำซ้ำเมื่อขนาดเปลี่ยน
+    // jsdom ของ test ไม่มี ResizeObserver
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(showActive)
+    observer.observe(tabs)
+    for (const tab of tabs.children) observer.observe(tab)
+    return () => observer.disconnect()
+  }, [pathname])
 
   return (
     <section className="flex flex-col gap-3.5 lg:gap-0 lg:overflow-hidden lg:rounded-card lg:border lg:border-line lg:bg-surface">
@@ -92,6 +121,7 @@ export function CourseHeader({ course }: { course: Course }) {
         )}
       </div>
       <nav
+        ref={tabsRef}
         aria-label={t('coursePage.tabsLabel')}
         className="flex gap-5 overflow-x-auto border-b border-line lg:mt-[18px] lg:gap-7 lg:border-t lg:border-b-0 lg:border-line-soft lg:px-7"
       >
@@ -101,6 +131,10 @@ export function CourseHeader({ course }: { course: Course }) {
         <NavLink to={`/courses/${course.id}/quizzes`} className={tabClass}>
           {t('coursePage.tabQuizzes')}
           {quizzes && <CountPill>{quizzes.length.toLocaleString('th-TH')}</CountPill>}
+        </NavLink>
+        <NavLink to={`/courses/${course.id}/assignments`} className={tabClass}>
+          {t('coursePage.tabAssignments')}
+          {assignments && <CountPill>{assignments.length.toLocaleString('th-TH')}</CountPill>}
         </NavLink>
         <NavLink to={`/courses/${course.id}/students`} className={tabClass}>
           {t('coursePage.tabStudents')}
