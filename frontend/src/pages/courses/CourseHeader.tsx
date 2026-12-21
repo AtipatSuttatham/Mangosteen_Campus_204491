@@ -17,8 +17,9 @@
  * มือถือ แท็บ 5 อันยาวเกินจอ → เลื่อนแถบแท็บไปทางข้างได้ (overflow-x-auto) + ระยะห่างแคบลง
  */
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { fetchAssignments } from '../../api/assignments'
 import { courseState, type Course } from '../../api/courses'
 import { fetchQuizzes } from '../../api/quizzes'
@@ -42,6 +43,28 @@ export function CourseHeader({ course }: { course: Course }) {
     queryKey: assignmentsKey(course.id),
     queryFn: () => fetchAssignments(course.id),
   })
+
+  // มือถือ: เลื่อนแถบให้เห็นแท็บที่เปิดอยู่ — ไม่งั้นเปิด "ตั้งค่า" แล้วแท็บนั้นอยู่นอกจอ (ขั้น 6.4 เมื่อมี 5 แท็บ)
+  // ตั้ง scrollLeft ของแถบเอง ไม่ใช้ scrollIntoView เพราะตัวนั้นเลื่อนทั้งหน้าได้
+  const tabsRef = useRef<HTMLElement>(null)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const tabs = tabsRef.current
+    const active = tabs?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!tabs || !active) return
+    const showActive = () => {
+      const hidden = active.getBoundingClientRect().right - tabs.getBoundingClientRect().right
+      if (hidden > 0) tabs.scrollLeft += hidden
+    }
+    showActive()
+    // แท็บกว้างขึ้นได้อีกหลังวาดครั้งแรก (เลขในแท็บ / ฟอนต์จริงโหลดเสร็จ / แถบเลื่อนของหน้าโผล่) → ทำซ้ำเมื่อขนาดเปลี่ยน
+    // jsdom ของ test ไม่มี ResizeObserver
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(showActive)
+    observer.observe(tabs)
+    for (const tab of tabs.children) observer.observe(tab)
+    return () => observer.disconnect()
+  }, [pathname])
 
   return (
     <section className="flex flex-col gap-3.5 lg:gap-0 lg:overflow-hidden lg:rounded-card lg:border lg:border-line lg:bg-surface">
@@ -98,6 +121,7 @@ export function CourseHeader({ course }: { course: Course }) {
         )}
       </div>
       <nav
+        ref={tabsRef}
         aria-label={t('coursePage.tabsLabel')}
         className="flex gap-5 overflow-x-auto border-b border-line lg:mt-[18px] lg:gap-7 lg:border-t lg:border-b-0 lg:border-line-soft lg:px-7"
       >
