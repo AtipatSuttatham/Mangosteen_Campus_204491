@@ -17,6 +17,9 @@
  *                     (ผู้สอน / ผู้ดูแลระบบ — ขั้น 5.7 ข ; ผู้เรียนเปิด → กลับหน้าแรก กันเห็นเฉลย)
  *   /courses/:id/quizzes/:quizId/attempts/:attemptId  หน้าทำแบบทดสอบ (ผู้เรียน — ขั้น 5.6 ข) — **อยู่นอกโครง
  *                     AppShell** (ไม่มี sidebar / เมนู — ขฟ1: ทั้งจอเป็นของข้อสอบ) แต่ยังตรวจการเข้าสู่ระบบ
+ *   /courses/:id/assignments      หน้ารายวิชา แท็บงาน (ผู้สอน / ผู้ดูแลระบบ — ขั้น 6.4)
+ *   /courses/:id/assignments/new  หน้าสร้างงาน (เฉพาะผู้สอน — ขั้น 6.4)
+ *   /courses/:id/assignments/:assignmentId  หน้าแก้ไขงาน (ผู้สอน ; ผู้ดูแลระบบดูอย่างเดียว — ขั้น 6.4)
  *   /courses/:id/students  หน้ารายวิชา แท็บผู้เรียน (ขั้น 3.6 ; ย้ายจาก /courses/:id ในขั้น 4.5)
  *   /courses/:id/settings  หน้ารายวิชา แท็บตั้งค่า (ผู้สอน — ขั้น 3.6 ; ผู้เรียนเปิดแล้วได้ "ไม่พบรายวิชา")
  *                     (ไม่ใช้ /admin/... เพราะตอน deploy Django ใช้ /admin/ เป็นหน้า Django admin
@@ -60,6 +63,9 @@ const UsersPage = lazyPage(() => import('./pages/admin/users/UsersPage'))
 const CsvImportPage = lazyPage(() => import('./pages/admin/users/import/CsvImportPage'))
 const ContentTab = lazyPage(() => import('./pages/courses/content/ContentTab'))
 const QuizzesTab = lazyPage(() => import('./pages/courses/quizzes/QuizzesTab'))
+const AssignmentsTab = lazyPage(() => import('./pages/courses/assignments/AssignmentsTab'))
+const NewAssignmentPage = lazyPage(() => import('./pages/courses/assignments/NewAssignmentPage'))
+const AssignmentPage = lazyPage(() => import('./pages/courses/assignments/AssignmentPage'))
 const StudentsTab = lazyPage(() => import('./pages/courses/StudentsTab'))
 const SettingsTab = lazyPage(() => import('./pages/courses/SettingsTab'))
 const QuizQuestionsTab = lazyPage(() => import('./pages/courses/quizzes/QuizQuestionsTab'))
@@ -137,6 +143,7 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
           {/* แท็บเนื้อหาเป็นแท็บแรก (กช1) ; แท็บผู้เรียนย้ายไป /students (ขั้น 4.5) */}
           <Route index element={<ContentTab />} />
           <Route path="quizzes" element={<QuizzesTab />} />
+          <Route path="assignments" element={<AssignmentsTab />} />
           <Route path="students" element={<StudentsTab />} />
           <Route path="settings" element={<SettingsTab />} />
         </Route>
@@ -163,6 +170,23 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
           element={
             <RequireAuth roles={['admin', 'teacher']}>
               <AttemptViewPage />
+            </RequireAuth>
+          }
+        />
+        {/* หน้างาน (ขั้น 6.4) — ไม่อยู่ใต้หัวรายวิชา ตาม board ; ผู้ดูแลระบบสร้างงานไม่ได้ (ดูอย่างเดียว) */}
+        <Route
+          path="/courses/:courseId/assignments/new"
+          element={
+            <RequireAuth roles={['teacher']}>
+              <NewAssignmentPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/courses/:courseId/assignments/:assignmentId"
+          element={
+            <RequireAuth roles={['admin', 'teacher']}>
+              <AssignmentPage />
             </RequireAuth>
           }
         />
