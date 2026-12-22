@@ -254,8 +254,14 @@ CONTENT_VIDEO_MAX_BYTES = 100 * 1024 * 1024
 
 # --- เพดานขนาดคำขอทั้งก้อน (กผ3 — common/request_size.py ขั้น D.2 ฉ) ---
 # = ไฟล์ใหญ่ที่สุดที่ระบบรับ (วิดีโอ 100 MB) + 1 MB เผื่อส่วนหัวของ multipart และช่องอื่นในฟอร์ม
-# เพิ่มชนิดไฟล์ที่ใหญ่กว่านี้ (เช่น งานที่ส่งในก้อน 6) → ใส่เพดานนั้นใน max() ด้วย
-MAX_REQUEST_BYTES = max(AVATAR_MAX_BYTES, CONTENT_MAX_BYTES, CONTENT_VIDEO_MAX_BYTES) + 1024 * 1024
+# เพิ่มชนิดไฟล์ที่ใหญ่กว่านี้ → ใส่เพดานนั้นใน max() ด้วย
+# งานที่ผู้เรียนส่ง: ไม่เกิน 5 ไฟล์ × 20 MB ในคำขอเดียว (งต1 + งภ1) — 5 = SUBMISSION_MAX ใน
+# assignments/file_types.py (import จาก app ในไฟล์ตั้งค่าไม่ได้ ; test_submission_rules.py ตรวจว่าตรงกัน)
+SUBMISSION_REQUEST_BYTES = 5 * CONTENT_MAX_BYTES
+MAX_REQUEST_BYTES = (
+    max(AVATAR_MAX_BYTES, CONTENT_MAX_BYTES, CONTENT_VIDEO_MAX_BYTES, SUBMISSION_REQUEST_BYTES)
+    + 1024 * 1024
+)
 # ตัวรับไฟล์: ตัวนับขนาด (หยุดรับเมื่อเกิน MAX_REQUEST_BYTES) ก่อน แล้วจึงตัวเก็บมาตรฐานของ Django
 # (ไฟล์เล็กเก็บในหน่วยความจำ ไฟล์ใหญ่เก็บลงไฟล์ชั่วคราว — ค่าเริ่มต้นของ Django ตามลำดับเดิม)
 FILE_UPLOAD_HANDLERS = [
