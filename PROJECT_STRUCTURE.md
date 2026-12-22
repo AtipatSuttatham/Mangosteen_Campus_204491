@@ -200,15 +200,18 @@ Mangosteen_Campus_204491/
 │   │       ├── test_quiz_permissions_api.py  test สิทธิ์ (ผู้ดูแลระบบดูอย่างเดียว, คนอื่น 404, วิชาที่ปิด)
 │   │       ├── test_models.py  test ตาราง (ค่าเริ่มต้น, constraint ทุกข้อ, ตัวหลอก / คำตอบซ้ำ, กำลังทำได้ครั้งละ 1, PROTECT, ชื่อไฟล์สุ่ม, ลบไฟล์ตามแถว)
 │   │       └── test_admin.py   test หน้า /admin/ ของทั้ง 7 ตาราง (เปิดได้, เพิ่ม / แก้ / ลบไม่ได้)
-│   ├── assignments/          app งานที่มอบหมาย (ก้อน 6 — ตาราง 6.2 + API ผู้สอน 6.3)
+│   ├── assignments/          app งานที่มอบหมาย (ก้อน 6 — ตาราง 6.2 + API ผู้สอน 6.3 + API ผู้เรียน 6.5 ก)
 │   │   ├── models.py         ตาราง Assignment (กำหนดส่ง / รับส่งช้า / คะแนนเต็ม / เคยเผยแพร่), AssignmentAttachment, Submission (1 แถวต่อคนต่องาน + คะแนน), SubmissionFile + กฎที่ฐานข้อมูลบังคับ
 │   │   ├── urls.py           ที่อยู่ …/assignments/… และ …/assignment-attachments/… (docs/api.md §13)
 │   │   ├── views.py          API ผู้สอน: รายการ / สร้าง / แก้ / เผยแพร่ / ลบงาน + แนบ / ลบไฟล์โจทย์
 │   │   ├── access.py         ตรวจสิทธิ์: ผู้สอนเจ้าของแก้ได้, ผู้ดูแลระบบดูอย่างเดียว, คนอื่น 404
 │   │   ├── serializers.py    ตรวจข้อมูลที่รับ + จัดรูปงาน / ไฟล์แนบที่ส่งออก
 │   │   ├── services.py       กติกา: ล็อกคะแนนเต็ม (งธ1), ห้ามเผยแพร่งานเปล่า (งผ1), ลบเฉพาะที่ไม่เคยเผยแพร่, ตัวเลขสรุป
-│   │   ├── file_types.py     ชนิดไฟล์โจทย์ที่รับ = ไฟล์เนื้อหา + .ipynb .c .java .csv (งฝ1) ; ไม่เกิน 10 ไฟล์ (งป1)
+│   │   ├── file_types.py     ชนิดไฟล์โจทย์ที่รับ = ไฟล์เนื้อหา + .ipynb .c .java .csv (งฝ1) ; ไม่เกิน 10 ไฟล์ (งป1) ; ไฟล์ที่ผู้เรียนส่ง SUBMISSION_RULES ≤ 5 ไฟล์ (6.5)
 │   │   ├── uploads.py        ตั้งชื่อไฟล์แบบสุ่ม: โจทย์ assignments/<course_id>/…, งานที่ส่ง submissions/<course_id>/…
+│   │   ├── student_services.py  กติกาการส่งของผู้เรียน (งถ2): ส่งได้ไหม / จะเป็นส่งช้าไหม + ตรวจ / เก็บไฟล์ + บันทึกการส่ง
+│   │   ├── student_serializers.py  ข้อมูลงานฉบับผู้เรียน (การส่งของฉัน, submit_block, would_be_late) + ตัวรับไฟล์ที่ส่ง
+│   │   ├── student_views.py  API ผู้เรียน: GET รายการ / รายละเอียด (views.py สลับมาให้) + POST …/submission/ (docs/api.md §14)
 │   │   ├── signals.py        ลบไฟล์โจทย์ / ไฟล์ที่ส่งตามเมื่อแถวถูกลบ หลังบันทึกเสร็จ
 │   │   ├── admin.py          หน้า /admin/ ดูตารางงานทั้ง 4 ได้อย่างเดียว
 │   │   ├── apps.py           ข้อมูลประจำ app (ผูก signals ตอนเริ่ม)
@@ -219,6 +222,9 @@ Mangosteen_Campus_204491/
 │   │       ├── test_admin.py   test หน้า /admin/ ของทั้ง 4 ตาราง (เปิดได้, เพิ่ม / แก้ / ลบไม่ได้)
 │   │       ├── test_assignment_api.py  test API งาน (สรุปตัวเลข, ตรวจช่อง, ล็อกคะแนนเต็ม, เผยแพร่, ลบ + AuditLog)
 │   │       ├── test_assignment_permissions_api.py  test สิทธิ์ครบทุกที่อยู่ที่แก้ข้อมูล
+│   │       ├── test_student_assignment_api.py  test รายการ / รายละเอียดของผู้เรียน (ใครเห็นอะไร, คะแนนก่อนตรวจ, สถานะการส่ง)
+│   │       ├── test_submission_api.py  test ส่ง / ส่งใหม่ ครบตาราง งถ2 + ไฟล์ทั้งชุด (งภ1) + ตรวจซ้ำหลังเก็บไฟล์ (กป1) + สิทธิ์
+│   │       ├── test_submission_rules.py  test ชนิด / จำนวนไฟล์ที่ผู้เรียนส่ง + เพดานขนาดคำขอ
 │   │       └── test_attachment_api.py  test ไฟล์โจทย์ (ชนิดที่รับ, จำนวน, ไฟล์ไม่ค้างเมื่อไม่สำเร็จ, ลบ)
 │   └── common/               app ของใช้ร่วมกันทุก app
 │       ├── models.py         TimeStampedModel — ต้นแบบที่เพิ่ม created_at / updated_at ให้ทุกตาราง

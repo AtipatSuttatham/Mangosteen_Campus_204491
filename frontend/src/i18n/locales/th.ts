@@ -1177,6 +1177,22 @@ export const th = {
     // งาน: นามสกุลที่แนบเป็นโจทย์ไม่ได้ (งฝ1 — แก้คู่กับ ATTACHMENT_RULES ใน backend/assignments/file_types.py)
     assignment_file_type_not_allowed:
       'ไฟล์ชนิดนี้แนบไม่ได้ เลือกได้เฉพาะเอกสาร (PDF, Word, PowerPoint, Excel, .txt, .zip) ไฟล์โค้ดและข้อมูล (.py, .ipynb, .c, .java, .csv) รูป (JPG, PNG, WebP, GIF) เสียง (MP3, M4A) หรือวิดีโอ (MP4, WebM)',
+    // ผู้เรียนส่งงาน (ขั้น 6.5 — docs/api.md §14 ; กติกา งถ2 / งต1 ใน docs/decisions/block-6.md)
+    // ผู้สอนยกเลิกเผยแพร่งานหลังผู้เรียนส่งแล้ว — ยังเห็นงานของตัวเอง แต่ส่งใหม่ไม่ได้
+    assignment_not_published: 'ผู้สอนปิดงานนี้แล้ว ส่งหรือส่งใหม่ไม่ได้ งานที่ส่งไว้ยังอยู่',
+    // ผู้สอนตรวจแล้ว — ส่งใหม่ไม่ได้ (งถ2)
+    submission_already_graded: 'ผู้สอนตรวจงานนี้แล้ว จึงส่งใหม่ไม่ได้',
+    // เลยกำหนดส่ง + งานตั้งปิดรับเมื่อเลยกำหนด (งถ2)
+    submission_closed: 'เลยกำหนดส่งแล้ว และงานนี้ไม่รับส่งช้า งานที่ส่งไว้ก่อนหน้ายังอยู่',
+    // เลยกำหนดระหว่างที่หน้าเปิดอยู่ — หน้าเว็บถามยืนยันส่งช้าแล้วส่งใหม่ (ปกติไม่เห็นข้อความนี้)
+    submission_late_confirm_required: 'เลยกำหนดส่งแล้ว ถ้าส่งตอนนี้จะเป็นส่งช้า กรุณายืนยันอีกครั้ง',
+    // กดส่งโดยไม่มีไฟล์
+    submission_files_required: 'เลือกไฟล์งานอย่างน้อย 1 ไฟล์',
+    // เกิน 5 ไฟล์ (งต1 — แก้คู่กับ SUBMISSION_MAX ใน backend/assignments/file_types.py)
+    submission_file_limit: 'ส่งได้ไม่เกิน 5 ไฟล์ต่อครั้ง ถ้ามีมากกว่านี้ให้รวมเป็น .zip',
+    // นามสกุลที่ส่งไม่ได้ (งต1 — แก้คู่กับ SUBMISSION_RULES ใน backend/assignments/file_types.py)
+    submission_file_type_not_allowed:
+      'ไฟล์ชนิดนี้ส่งไม่ได้ เลือกได้เฉพาะเอกสาร (PDF, Word, PowerPoint, Excel, .txt, .zip) ไฟล์โค้ดและข้อมูล (.py, .ipynb, .c, .java, .csv) หรือรูป (JPG, PNG, WebP, GIF) — ไม่รับเสียงและวิดีโอ',
     // ฝั่ง frontend: ติดต่อ backend ไม่ได้เลย (ไม่มีคำตอบกลับมา)
     network_error: 'ติดต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบการเชื่อมต่อ',
     // สำรอง: รหัสที่ยังไม่มีข้อความในไฟล์นี้

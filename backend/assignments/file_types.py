@@ -4,7 +4,7 @@
 
 ไฟล์ประกอบโจทย์ (ผู้สอน) = ไฟล์เนื้อหาทุกชนิดของก้อน 4 + โค้ด / ข้อมูล 4 ชนิดที่ผู้เรียนส่งได้ (งฝ1)
 — ไม่งั้นผู้เรียนส่ง .csv ได้ แต่ผู้สอนแจก .csv เป็นโจทย์ไม่ได้
-(ไฟล์ที่ผู้เรียนส่งมีรายการแคบกว่า — ไม่รับเสียง / วิดีโอ — เพิ่มที่ไฟล์นี้ในขั้น 6.5 โดยใช้ CODE_RULES ซ้ำ)
+ไฟล์ที่ผู้เรียนส่ง (ขั้น 6.5) = รายการแคบกว่า — ไม่รับเสียง / วิดีโอ (งต1)
 **แก้ที่นี่ต้องแก้ frontend/src/pages/courses/assignments/assignmentFileRules.ts + ข้อความใน th.ts ด้วย**
 """
 
@@ -29,3 +29,18 @@ CODE_RULES: dict[str, FileRule] = {
 ATTACHMENT_RULES: dict[str, FileRule] = {**RULES, **CODE_RULES}
 # แนบได้ไม่เกิน 10 ไฟล์ต่องาน (งป1 — กันพื้นที่เก็บไฟล์แผนฟรีเต็ม)
 ATTACHMENT_MAX = 10
+
+
+# ไฟล์ที่ผู้เรียนส่งได้ (งต1) — เอกสาร / โค้ด / รูป / zip ; ไม่รับเสียง / วิดีโอ เพราะผู้เรียนหลายคนส่งพร้อมกัน
+# พื้นที่แผนฟรีเต็มเร็ว ; ทุกชนิดเป็น kind "file" / "image" จึงได้เพดาน 20 MB (settings.CONTENT_MAX_BYTES)
+_SUBMISSION_FROM_CONTENT = (
+    *(".pdf", ".docx", ".pptx", ".xlsx", ".txt", ".py", ".zip"),
+    *(".jpg", ".jpeg", ".png", ".gif", ".webp"),
+)
+SUBMISSION_RULES: dict[str, FileRule] = {
+    **{extension: RULES[extension] for extension in _SUBMISSION_FROM_CONTENT},
+    **CODE_RULES,
+}
+# ส่งได้ไม่เกิน 5 ไฟล์ต่อครั้ง (งต1) — ทั้ง 5 ไฟล์มาในคำขอเดียว (งภ1)
+# **แก้ค่านี้ต้องดู settings.MAX_REQUEST_BYTES ด้วย** (ต้องรับ 5 × 20 MB ในคำขอเดียวได้)
+SUBMISSION_MAX = 5
