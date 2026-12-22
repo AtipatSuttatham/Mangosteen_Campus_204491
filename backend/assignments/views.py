@@ -9,6 +9,7 @@ API งานที่มอบหมายฝั่งผู้สอน (ข�
 - assignment-attachments/{id}/            DELETE ลบไฟล์แนบ
 
 สิทธิ์ผ่าน assignments/access.py: ดู = ผู้สอนเจ้าของ + ผู้ดูแลระบบ ; แก้ = ผู้สอนเจ้าของเท่านั้น
+GET ของผู้เรียน (2 ที่อยู่แรก) สลับไปฉบับผู้เรียนใน student_views.py (ขั้น 6.5 — แบบเดียวกับแบบทดสอบ)
 ทุกการแก้อยู่ใน transaction เดียว (ล็อกแถววิชา + แถวงาน) — จด AuditLog ไม่สำเร็จ = การลบถูกยกเลิก
 """
 
@@ -21,6 +22,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from academics.models import Course
+from accounts.models import User
 from assignments import services
 from assignments.access import get_assignment, get_attachment, get_course_for_assignment
 from assignments.serializers import (
@@ -29,6 +31,7 @@ from assignments.serializers import (
     AttachmentSerializer,
     AttachmentUploadSerializer,
 )
+from assignments.student_views import student_assignment_detail, student_assignment_list
 from content.services import remove_files_on_failure
 
 
@@ -52,6 +55,8 @@ class AssignmentListView(APIView):
     parser_classes = [JSONParser]
 
     def get(self, request: Request, pk: str) -> Response:
+        if request.user.role == User.Role.STUDENT:
+            return student_assignment_list(request, pk)
         course = get_course_for_assignment(request.user, pk)
         return Response(AssignmentSerializer(services.with_summary(course), many=True).data)
 
@@ -77,6 +82,8 @@ class AssignmentDetailView(APIView):
     parser_classes = [JSONParser]
 
     def get(self, request: Request, pk: str, assignment_id: int) -> Response:
+        if request.user.role == User.Role.STUDENT:
+            return student_assignment_detail(request, pk, assignment_id)
         course = get_course_for_assignment(request.user, pk)
         assignment = get_assignment(course, assignment_id)
         return assignment_response(course, assignment.pk)
