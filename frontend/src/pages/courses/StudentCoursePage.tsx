@@ -9,6 +9,7 @@
  *     บทเรียน · บทที่เผยแพร่ + แบบทดสอบท้ายบท (lesson/LessonModules)
  *     ┌            ✿  ยังไม่มีเนื้อหาในรายวิชานี้                        ┐  ← ยังไม่มีบทที่เผยแพร่
  *   แท็บแบบทดสอบ /courses/:courseId/quizzes (studentQuizzes/StudentQuizzesTab)
+ *   แท็บงาน      /courses/:courseId/assignments (studentAssignments/StudentAssignmentsTab — ขั้น 6.5 ข)
  *
  * - backend ตรวจทุกครั้งว่ากำลังเรียนอยู่และวิชาเผยแพร่แล้ว ; ไม่ผ่าน = 404 → "ไม่พบรายวิชา"
  *   (เหมือนไม่มีวิชา — ไม่บอกว่าวิชามีอยู่จริงไหม)
@@ -32,17 +33,20 @@ import { BackIcon } from './icons'
 import { LessonModules } from './lesson/LessonModules'
 import { FreshLinksContext, useFreshLinks } from './lesson/useFreshLinks'
 import { StudentCourseHeader } from './StudentCourseHeader'
+import { StudentAssignmentsTab } from './studentAssignments/StudentAssignmentsTab'
 import { StudentQuizzesTab } from './studentQuizzes/StudentQuizzesTab'
 
-/** แท็บของผู้เรียน: บทเรียน = /courses/:id (แท็บแรก) ; แบบทดสอบ = /courses/:id/quizzes */
-type StudentTab = 'lessons' | 'quizzes'
+/** แท็บของผู้เรียน: บทเรียน = /courses/:id (แท็บแรก) ; แบบทดสอบ = /courses/:id/quizzes ; งาน = /courses/:id/assignments */
+type StudentTab = 'lessons' | 'quizzes' | 'assignments'
+const OTHER_TABS: readonly string[] = ['quizzes', 'assignments'] satisfies StudentTab[]
 
 export default function StudentCoursePage() {
   const { t } = useTranslation()
   const id = parseCourseId(useParams().courseId) ?? ''
   // แท็บจากที่อยู่ย่อย — ที่อยู่ของผู้สอน (แท็บผู้เรียน / ตั้งค่า) ไม่มีสำหรับผู้เรียน → ไม่พบ
   const rest = (useMatch('/courses/:courseId/*')?.params['*'] ?? '').replace(/\/$/, '')
-  const tab: StudentTab | undefined = rest === '' ? 'lessons' : rest === 'quizzes' ? 'quizzes' : undefined
+  const tab: StudentTab | undefined =
+    rest === '' ? 'lessons' : OTHER_TABS.includes(rest) ? (rest as StudentTab) : undefined
   const validId = id !== '' && tab !== undefined
 
   const { data, error, isPending, refetch } = useQuery({
@@ -114,6 +118,8 @@ function CourseContent({ course, tab }: { course: StudentCourse; tab: StudentTab
       <StudentCourseHeader course={course} />
       {tab === 'quizzes' ? (
         <StudentQuizzesTab courseId={course.id} />
+      ) : tab === 'assignments' ? (
+        <StudentAssignmentsTab courseId={course.id} />
       ) : (
         <>
           {/* เกี่ยวกับรายวิชา — ผู้สอนไม่ได้เขียนคำอธิบายก็ไม่แสดงส่วนนี้ */}

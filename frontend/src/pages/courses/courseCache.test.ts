@@ -19,7 +19,10 @@ import {
   courseKey,
   MY_COURSES_KEY,
   refreshCourse,
+  refreshStudentAssignment,
   rosterKey,
+  studentAssignmentKey,
+  studentAssignmentsKey,
 } from './courseCache'
 
 /** แคชตัวอย่าง: มีข้อมูลทุกชุด (วิชา 5 + วิชาอื่น 6) */
@@ -113,5 +116,24 @@ describe('courseCache — หลังแก้อะไร ล้างอะ�
       'enrollment-candidates',
     ])
     expect(queryClient.getQueryState(courseKey('204212-1-2569'))?.isInvalidated).toBe(false)
+  })
+
+  it('ผู้เรียนส่งงาน → รายการงานของวิชา + หน้างานชิ้นนั้น ; ไม่แตะงานชิ้นอื่น / วิชาอื่น', async () => {
+    const queryClient = new QueryClient()
+    for (const key of [
+      studentAssignmentsKey('204111-1-2569'),
+      studentAssignmentKey('204111-1-2569', 7),
+      studentAssignmentKey('204111-1-2569', 8),
+      studentAssignmentsKey('204212-1-2569'),
+    ]) {
+      queryClient.setQueryData(key, [])
+    }
+    await refreshStudentAssignment(queryClient, '204111-1-2569', 7)
+    const stale = queryClient
+      .getQueryCache()
+      .getAll()
+      .filter((query) => query.state.isInvalidated)
+      .map((query) => query.queryKey)
+    expect(stale).toEqual([studentAssignmentsKey('204111-1-2569'), studentAssignmentKey('204111-1-2569', 7)])
   })
 })

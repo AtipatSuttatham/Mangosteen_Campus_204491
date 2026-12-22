@@ -19,9 +19,11 @@ import { lazyPage } from '../../lib/lazyPage'
 // แต่ละหน้าโหลดแยกไฟล์ (ขั้น D.2 ช — lib/lazyPage.ts) → ผู้เรียนไม่ต้องโหลดหน้าของผู้สอน และกลับกัน
 // ระหว่างรอ <Suspense> ใน AppShell แสดงตัวโหลด (งญ1)
 const AdminCoursesPage = lazyPage(() => import('./AdminCoursesPage'))
+const AssignmentPage = lazyPage(() => import('./assignments/AssignmentPage'))
 const CoursePage = lazyPage(() => import('./CoursePage'))
 const QuizPage = lazyPage(() => import('./quizzes/QuizPage'))
 const StudentCoursePage = lazyPage(() => import('./StudentCoursePage'))
+const StudentAssignmentPage = lazyPage(() => import('./studentAssignments/StudentAssignmentPage'))
 const StudentCoursesPage = lazyPage(() => import('./StudentCoursesPage'))
 const StudentQuizPage = lazyPage(() => import('./studentQuizzes/StudentQuizPage'))
 const TeacherCoursesPage = lazyPage(() => import('./TeacherCoursesPage'))
@@ -43,4 +45,10 @@ export function CourseRoute() {
 export function QuizRoute() {
   const { user } = useAuth()
   return user?.role === 'student' ? <StudentQuizPage /> : <QuizPage />
+}
+
+/** /courses/:courseId/assignments/:assignmentId — ผู้เรียน = หน้าส่งงาน (ขั้น 6.5 ข) ; ผู้สอน / ผู้ดูแลระบบ = หน้าแก้งาน (ขั้น 6.4) */
+export function AssignmentRoute() {
+  const { user } = useAuth()
+  return user?.role === 'student' ? <StudentAssignmentPage /> : <AssignmentPage />
 }

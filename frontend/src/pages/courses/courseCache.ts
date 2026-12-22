@@ -65,6 +65,14 @@ export const assignmentsKey = (courseId: string) => ['assignments', courseId] as
 /** งาน 1 ชิ้น (หน้าแก้ไขงาน) */
 export const assignmentKey = (courseId: string, assignmentId: number) =>
   ['assignment', courseId, assignmentId] as const
+/**
+ * งานของวิชา ฉบับผู้เรียน (แท็บงาน + เลขในแท็บ — ขั้น 6.5 ข)
+ * แยกจาก assignmentsKey เพราะคำตอบคนละรูปแบบ (ที่อยู่เดียวกัน backend สลับตามบทบาท — แบบ studentQuizzesKey)
+ */
+export const studentAssignmentsKey = (courseId: string) => ['student-assignments', courseId] as const
+/** งาน 1 ชิ้น + การส่งของฉัน ฉบับผู้เรียน (หน้าส่งงาน — ขั้น 6.5 ข) */
+export const studentAssignmentKey = (courseId: string, assignmentId: number) =>
+  ['student-assignment', courseId, assignmentId] as const
 
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
 
@@ -153,4 +161,19 @@ export function refreshStudentQuiz(
   quizId: number,
 ): Promise<void> {
   return invalidate(queryClient, [studentQuizzesKey(courseId), studentQuizKey(courseId, quizId)])
+}
+
+/**
+ * หลังผู้เรียนส่ง / ส่งใหม่ หรือส่งไม่ได้เพราะสถานะเปลี่ยน (ขั้น 6.5 ข): รายการงานของวิชา (กลุ่ม + ป้ายท้ายแถว)
+ * + หน้าส่งงานของชิ้นนั้น
+ */
+export function refreshStudentAssignment(
+  queryClient: QueryClient,
+  courseId: string,
+  assignmentId: number,
+): Promise<void> {
+  return invalidate(queryClient, [
+    studentAssignmentsKey(courseId),
+    studentAssignmentKey(courseId, assignmentId),
+  ])
 }

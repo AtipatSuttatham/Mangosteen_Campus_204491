@@ -35,8 +35,8 @@ type AssignmentRowProps = {
   onDelete: () => void
 }
 
-/** บล็อกวันที่กำหนดส่งหน้าแถว */
-function DueBlock({ dueAt }: { dueAt: string | null }) {
+/** บล็อกวันที่กำหนดส่งหน้าแถว (ใช้ซ้ำในแถวงานและกล่องกำหนดส่งของผู้เรียน — ขั้น 6.5 ข) */
+export function DueBlock({ dueAt }: { dueAt: string | null }) {
   const date = dueAt === null ? null : formatDayMonth(dueAt)
   return (
     <span
