@@ -53,7 +53,7 @@ import AppShell from './components/layout/AppShell'
 import { PageLoading } from './components/layout/PageLoading'
 import { RouteError } from './components/layout/RouteError'
 import { lazyPage } from './lib/lazyPage'
-import { CourseRoute, MyCoursesRoute, QuizRoute } from './pages/courses/CourseRoutes'
+import { AssignmentRoute, CourseRoute, MyCoursesRoute, QuizRoute } from './pages/courses/CourseRoutes'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 
@@ -65,7 +65,6 @@ const ContentTab = lazyPage(() => import('./pages/courses/content/ContentTab'))
 const QuizzesTab = lazyPage(() => import('./pages/courses/quizzes/QuizzesTab'))
 const AssignmentsTab = lazyPage(() => import('./pages/courses/assignments/AssignmentsTab'))
 const NewAssignmentPage = lazyPage(() => import('./pages/courses/assignments/NewAssignmentPage'))
-const AssignmentPage = lazyPage(() => import('./pages/courses/assignments/AssignmentPage'))
 const StudentsTab = lazyPage(() => import('./pages/courses/StudentsTab'))
 const SettingsTab = lazyPage(() => import('./pages/courses/SettingsTab'))
 const QuizQuestionsTab = lazyPage(() => import('./pages/courses/quizzes/QuizQuestionsTab'))
@@ -182,11 +181,13 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
             </RequireAuth>
           }
         />
+        {/* หน้างาน 1 ชิ้น — สลับตามบทบาทใน CourseRoutes: ผู้สอน / ผู้ดูแลระบบ = หน้าแก้งาน (ขั้น 6.4) ;
+          ผู้เรียน = หน้าส่งงาน (ขั้น 6.5 ข) */}
         <Route
           path="/courses/:courseId/assignments/:assignmentId"
           element={
-            <RequireAuth roles={['admin', 'teacher']}>
-              <AssignmentPage />
+            <RequireAuth roles={['admin', 'teacher', 'student']}>
+              <AssignmentRoute />
             </RequireAuth>
           }
         />

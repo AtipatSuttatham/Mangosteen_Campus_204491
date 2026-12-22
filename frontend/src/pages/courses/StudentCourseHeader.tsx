@@ -5,22 +5,23 @@
  *   จอใหญ่:  ┌ [204111] Python พื้นฐาน [ปิดรายวิชาแล้ว]                      ┐
  *            │          ปีการศึกษา 2569 ภาคเรียนที่ 1   ผู้สอน …             │
  *            │ ─────────────────────────────────────────────── │
- *            │ บทเรียน │ แบบทดสอบ 4                                         │  ← แท็บ (ขภ2)
+ *            │ บทเรียน │ แบบทดสอบ 4 │ งาน 3                                │  ← แท็บ (ขภ2 ; งานเพิ่มในขั้น 6.5 ข)
  *            └──────────────────────────────────────────────────┘
  *   มือถือ:  ป้าย + ชื่อ / แท็บ เรียงลงมา ไม่มีการ์ดครอบ (แบบหัวรายวิชาของผู้สอน)
  *
- * เลขบนแท็บแบบทดสอบมาจากรายการชุดเดียวกับที่แท็บใช้ (studentQuizzesKey) — แบบเดียวกับฝั่งผู้สอน (CourseHeader)
+ * เลขบนแท็บแบบทดสอบ / งานมาจากรายการชุดเดียวกับที่แท็บใช้ (studentQuizzesKey / studentAssignmentsKey) — แบบเดียวกับฝั่งผู้สอน (CourseHeader)
  * ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = ไม่แสดงเลข แท็บยังกดได้ตามปกติ
  */
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
 import type { StudentCourse } from '../../api/courses'
+import { fetchStudentAssignments } from '../../api/studentAssignments'
 import { fetchStudentQuizzes } from '../../api/studentQuizzes'
 import { CourseBadge, StatusBadge } from '../../components/ui'
 import { CountPill } from './courseBits'
 import { tabClass } from './tabClass'
-import { studentQuizzesKey } from './courseCache'
+import { studentAssignmentsKey, studentQuizzesKey } from './courseCache'
 import { LockIcon } from './icons'
 
 export function StudentCourseHeader({ course }: { course: StudentCourse }) {
@@ -30,6 +31,10 @@ export function StudentCourseHeader({ course }: { course: StudentCourse }) {
   const { data: quizzes } = useQuery({
     queryKey: studentQuizzesKey(course.id),
     queryFn: () => fetchStudentQuizzes(course.id),
+  })
+  const { data: assignments } = useQuery({
+    queryKey: studentAssignmentsKey(course.id),
+    queryFn: () => fetchStudentAssignments(course.id),
   })
 
   return (
@@ -74,6 +79,10 @@ export function StudentCourseHeader({ course }: { course: StudentCourse }) {
         <NavLink to={`/courses/${course.id}/quizzes`} className={tabClass}>
           {t('coursePage.tabQuizzes')}
           {quizzes && <CountPill>{quizzes.length.toLocaleString('th-TH')}</CountPill>}
+        </NavLink>
+        <NavLink to={`/courses/${course.id}/assignments`} className={tabClass}>
+          {t('coursePage.tabAssignments')}
+          {assignments && <CountPill>{assignments.length.toLocaleString('th-TH')}</CountPill>}
         </NavLink>
       </nav>
     </section>
