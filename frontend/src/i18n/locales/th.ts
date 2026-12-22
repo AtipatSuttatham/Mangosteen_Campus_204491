@@ -1871,6 +1871,47 @@ export const th = {
     viewResultLabel: 'ดูผลการทำครั้งที่ {{number}}',
   },
   // หน้าทำแบบทดสอบ (ขั้น 5.6 ข — board "ทำแบบทดสอบ" / "เตือนเวลา" / "ยืนยันส่ง" / "หมดเวลา")
+  // งานฝั่งผู้เรียน — แท็บงาน + หน้าส่งงาน (ขั้น 6.5 ข — board แถวก้อน 6 ชื่อขึ้นต้น C6Student / C6Submit / C6Graded)
+  studentAssignments: {
+    // กลุ่มในแท็บงาน
+    groupTodo: 'ต้องส่ง',
+    groupSubmitted: 'ส่งแล้ว รอตรวจ',
+    groupFinished: 'ตรวจแล้วหรือปิดรับแล้ว',
+    // ข้อมูลในแถว / หัวหน้างาน
+    noModule: 'ไม่อยู่ในบทใด',
+    moduleNumber: 'บทที่ {{number}}',
+    moduleNumberTitle: 'บทที่ {{number}} {{title}}',
+    points: '{{points}} คะแนน',
+    noDue: 'ไม่มีกำหนดส่ง',
+    // เวลาที่เหลือ / เลยมาแล้ว (คิดจากนาฬิกาเครื่อง ใช้แสดงอย่างเดียว)
+    daysLeft: 'เหลืออีก {{count}} วัน',
+    hoursLeft: 'เหลืออีก {{count}} ชั่วโมง',
+    minutesLeft: 'เหลืออีก {{count}} นาที',
+    daysOver: 'เลยกำหนดแล้ว {{count}} วัน',
+    hoursOver: 'เลยกำหนดแล้ว {{count}} ชั่วโมง',
+    minutesOver: 'เลยกำหนดแล้ว {{count}} นาที',
+    // ป้ายสถานะ
+    waiting: 'รอตรวจ',
+    submittedAt: 'ส่งเมื่อ {{date}}',
+    submittedLateAt: 'ส่งช้า เมื่อ {{date}}',
+    gotScore: 'ได้ {{score}}',
+    hasFeedback: 'มีข้อเสนอแนะจากผู้สอน',
+    notSubmitted: 'ไม่ได้ส่ง',
+    onTime: 'ส่งตรงเวลา',
+    late: 'ส่งช้า',
+    closedAt: 'ปิดรับเมื่อ {{date}}',
+    // สถานะใหญ่ในกล่องข้างของหน้าส่งงาน
+    statusNotYet: 'ยังไม่ส่ง',
+    statusWaiting: 'รอผู้สอนตรวจ',
+    statusGraded: 'ตรวจแล้ว',
+    statusMissed: 'ไม่ได้ส่ง',
+    gradedAt: 'ตรวจเมื่อ {{date}} เปลี่ยนไฟล์ไม่ได้แล้ว',
+    // เหตุผลที่ไฟล์ส่งไม่ได้ (ตรวจในหน้าเว็บ — รายการชนิดแก้คู่กับ assignmentFileRules.ts)
+    fileTypeRejected: 'ไม่รับไฟล์ {{extension}} ให้รวมเป็น .zip แล้วเลือกใหม่',
+    fileNoExtension: 'ไม่รับไฟล์ที่ไม่มีนามสกุล ให้รวมเป็น .zip แล้วเลือกใหม่',
+    fileEmpty: 'ไฟล์นี้ว่างเปล่า ให้เลือกไฟล์ใหม่',
+    fileTooLarge: 'ไฟล์ใหญ่เกิน 20 MB ให้ลดขนาดแล้วเลือกใหม่',
+  },
   take: {
     loading: 'กำลังเปิดแบบทดสอบ…',
     loadFailed: 'เปิดแบบทดสอบไม่สำเร็จ',

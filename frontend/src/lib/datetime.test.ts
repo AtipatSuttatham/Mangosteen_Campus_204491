@@ -1,5 +1,5 @@
 /**
- * test ของฟังก์ชันแสดงวันที่ formatDateTime และ formatLongDate
+ * test ของฟังก์ชันแสดงวันที่ formatDateTime, formatLongDate และ formatWeekday
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -7,6 +7,7 @@ import {
   formatDayMonth,
   formatLongDate,
   formatTime,
+  formatWeekday,
   fromThaiDateParts,
   toThaiDateParts,
 } from './datetime'
@@ -50,6 +51,13 @@ describe('formatLongDate', () => {
 
   it('ยึดวันตามเวลาไทย: 17:30 UTC วันเสาร์ = 00:30 วันอาทิตย์ในไทย', () => {
     expect(formatLongDate(new Date('2026-10-10T17:30:00Z'))).toBe('วันอาทิตย์ที่ 11 ตุลาคม 2569')
+  })
+})
+
+describe('formatWeekday', () => {
+  it('ชื่อวันตามเวลาไทย: 16:59 UTC วันเสาร์ 25 ก.ค. = 23:59 วันเสาร์ ; 17:30 UTC = 00:30 วันอาทิตย์', () => {
+    expect(formatWeekday(SAMPLE_UTC)).toBe('วันเสาร์')
+    expect(formatWeekday('2026-07-25T17:30:00Z')).toBe('วันอาทิตย์')
   })
 })
 

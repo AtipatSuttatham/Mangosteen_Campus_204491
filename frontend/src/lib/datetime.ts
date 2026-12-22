@@ -73,6 +73,15 @@ export function formatLongDate(value: Date | string): string {
   return `${parts.weekday}ที่ ${parts.day} ${parts.month} ${parts.year}`
 }
 
+/**
+ * ชื่อวันในสัปดาห์ เช่น "วันศุกร์" (ตามเวลาประเทศไทย) — กล่องกำหนดส่งของหน้าส่งงาน ("วันศุกร์ เวลา 23:59" — ขั้น 6.5 ข)
+ * @param value วันที่ (Date หรือข้อความรูปแบบ ISO)
+ */
+export function formatWeekday(value: Date | string): string {
+  const date = typeof value === 'string' ? new Date(value) : value
+  return longDateFormatter.formatToParts(date).find((part) => part.type === 'weekday')?.value ?? ''
+}
+
 // ---------- ช่องกรอกวันเวลาแบบแยกช่อง พ.ศ. (ขั้น 5.5 ก1 — ผู้ใช้เลือกแบบ คต1) ----------
 
 /**
