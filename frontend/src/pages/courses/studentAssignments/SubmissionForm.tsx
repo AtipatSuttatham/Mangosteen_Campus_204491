@@ -64,7 +64,8 @@ export function SubmissionForm({
   const { picked, phase, feedback, again } = state
   const busy = phase !== 'idle'
   const ready = sendable(picked)
-  const hasProblems = picked.some((item) => item.problem !== null)
+  // มีไฟล์สีแดง (หน้าเว็บตรวจไม่ผ่าน / เซิร์ฟเวอร์ไม่รับ) → บอกว่าไฟล์เหล่านั้นจะไม่ถูกส่ง
+  const hasProblems = ready.length < picked.length
   const late = assignment.would_be_late
 
   // วางไฟล์พลาดนอกกล่อง → กันเบราว์เซอร์เปิดไฟล์แทนหน้าเว็บ (ไฟล์ที่เลือกไว้จะหาย)

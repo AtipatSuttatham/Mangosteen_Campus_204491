@@ -2,6 +2,7 @@
  * แถวไฟล์ของหน้าส่งงาน (ขั้น 6.5 ข) — ตาม .ff ใน board แถวก้อน 6
  *
  *   DownloadRow  ไฟล์โจทย์ / งานที่ส่งแล้ว:  [📄] ชื่อไฟล์ (เปิดในแท็บใหม่)        180 KB  ดาวน์โหลด
+ *   (มือถือ: ขนาดไฟล์ย้ายไปใต้ชื่อ)
  *   PickedRow    ไฟล์ที่เพิ่งเลือก:         [📄] ชื่อไฟล์ / เหตุผลสีแดง (ถ้าส่งไม่ได้)  4 KB  ✕
  *
  * ลิงก์เป็นลิงก์ชั่วคราว (~1 ชั่วโมงตอน deploy) — หน้าส่งงานขอข้อมูลใหม่ก่อนหมดอายุ (LINK_FRESH_MS)
@@ -18,6 +19,8 @@ import { problemText } from './studentAssignmentLabels'
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const ROW = 'flex min-h-[54px] items-center gap-3 rounded-[10px] border py-1 pr-1.5 pl-3.5'
+// ขนาดไฟล์: จอใหญ่อยู่ขวาของชื่อ ; มือถืออยู่ใต้ชื่อ (ชื่อไฟล์ได้ความกว้างเต็ม ไม่ถูกตัดกลางคำ)
+const SIZE = 'shrink-0 text-[13.5px] whitespace-nowrap text-ink-muted max-lg:hidden'
 
 /** ไฟล์ที่บันทึกแล้ว: ชื่อเปิดดูในแท็บใหม่ + ปุ่มดาวน์โหลด */
 export function DownloadRow({ file }: { file: SubmissionFile }) {
@@ -27,18 +30,21 @@ export function DownloadRow({ file }: { file: SubmissionFile }) {
       <span className="flex shrink-0 text-brand">
         <ContentKindIcon kind={submissionKind(file.file_name)} />
       </span>
-      <a
-        href={file.file_link}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`min-w-0 grow rounded-[4px] py-1.5 text-[15px] font-medium wrap-anywhere text-ink no-underline hover:underline ${FOCUS}`}
-      >
-        {file.file_name}
-        <span className="sr-only"> {t('studentAssignments.opensNewTab')}</span>
-      </a>
-      <span className="shrink-0 text-[13.5px] whitespace-nowrap text-ink-muted">
-        {formatFileSize(file.file_size, t)}
-      </span>
+      <div className="min-w-0 grow py-1.5">
+        <a
+          href={file.file_link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`rounded-[4px] text-[15px] font-medium wrap-anywhere text-ink no-underline hover:underline ${FOCUS}`}
+        >
+          {file.file_name}
+          <span className="sr-only"> {t('studentAssignments.opensNewTab')}</span>
+        </a>
+        <span className="block text-[13px] text-ink-muted lg:hidden">
+          {formatFileSize(file.file_size, t)}
+        </span>
+      </div>
+      <span className={SIZE}>{formatFileSize(file.file_size, t)}</span>
       <a
         href={file.download_link}
         // ตอนพัฒนา (ลิงก์ในเครื่อง) ใช้ download ให้ได้ชื่อเดิม ; ตอน deploy B2 ใส่ชื่อเดิมให้เอง (กค1)
@@ -83,11 +89,12 @@ export function PickedRow({
       </span>
       <div className="min-w-0 grow py-1.5">
         <span className="block text-[15px] font-medium wrap-anywhere">{name}</span>
+        <span className="block text-[13px] text-ink-muted lg:hidden">
+          {formatFileSize(item.file.size, t)}
+        </span>
         {reason && <span className="block text-[13.5px] leading-[1.5] text-bad">{reason}</span>}
       </div>
-      <span className="shrink-0 text-[13.5px] whitespace-nowrap text-ink-muted">
-        {formatFileSize(item.file.size, t)}
-      </span>
+      <span className={SIZE}>{formatFileSize(item.file.size, t)}</span>
       {onRemove ? (
         <button
           type="button"

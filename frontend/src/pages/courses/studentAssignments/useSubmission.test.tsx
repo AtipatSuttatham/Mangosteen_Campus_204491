@@ -133,7 +133,7 @@ describe('useSubmission', () => {
     expect(submitAssignment.mock.calls[1]![2]).toMatchObject({ confirmLate: true })
   })
 
-  it('ไฟล์ที่เซิร์ฟเวอร์ไม่รับ (มี file_name) → แถวนั้นขึ้นเหตุผล ไฟล์ทั้งหมดยังอยู่ให้แก้แล้วส่งใหม่', async () => {
+  it('ไฟล์ที่เซิร์ฟเวอร์ไม่รับ (มี file_name) → แถวนั้นขึ้นเหตุผล ไฟล์ยังอยู่ ; กดส่งอีกครั้งส่งเฉพาะไฟล์ที่เหลือ', async () => {
     submitAssignment.mockRejectedValue(
       new ApiError(400, 'content_file_mismatch', {}, '', {
         code: 'content_file_mismatch',
@@ -149,6 +149,10 @@ describe('useSubmission', () => {
       code: 'content_file_mismatch',
       fileName: 'รายงาน.pdf',
     })
+    // ไฟล์สีแดงไม่ถูกส่ง (กติกาบน board) — ส่งซ้ำก็ล้มเหลวซ้ำ
+    submitAssignment.mockResolvedValue(makeStudentAssignment(7, { my_submission: makeSubmission() }))
+    await act(async () => result.current.submit())
+    expect(submitAssignment.mock.calls[1]![2].files.map((file) => file.name)).toEqual(['a.py'])
   })
 
   it('ผู้สอนตรวจไปแล้วระหว่างส่ง → ปิดฟอร์ม แจ้งเหตุผล', async () => {

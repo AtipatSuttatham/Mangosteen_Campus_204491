@@ -12,7 +12,7 @@ import {
   SUBMISSION_MAX,
   submissionKind,
 } from '../assignments/assignmentFileRules'
-import { addPicked, clearServerErrors, markServerError, removePicked, sendable } from './pickedFiles'
+import { addPicked, markServerError, removePicked, sendable } from './pickedFiles'
 import {
   dueDistanceText,
   groupAssignments,
@@ -90,7 +90,7 @@ describe('รายการไฟล์ที่เลือก', () => {
     expect(addPicked(four, [makeFile('5.py'), makeFile('x.rar')])).toHaveLength(6)
   })
 
-  it('เอาออก / จดไฟล์ที่เซิร์ฟเวอร์ไม่รับ (ชื่อซ้ำจดทุกไฟล์) / ล้างก่อนส่งใหม่', () => {
+  it('เอาออก / จดไฟล์ที่เซิร์ฟเวอร์ไม่รับ (ชื่อซ้ำจดทุกไฟล์) แล้วไม่ส่งไฟล์นั้นซ้ำ', () => {
     const items = addPicked([], [makeFile('a.pdf'), makeFile('a.pdf'), makeFile('b.py')])!
     const marked = markServerError(items, 'a.pdf', 'content_file_mismatch')
     expect(marked.map((item) => item.serverError)).toEqual([
@@ -98,7 +98,14 @@ describe('รายการไฟล์ที่เลือก', () => {
       'content_file_mismatch',
       null,
     ])
-    expect(clearServerErrors(marked).every((item) => item.serverError === null)).toBe(true)
+    expect(sendable(marked).map((item) => item.file.name)).toEqual(['b.py'])
+    // ส่งครั้งถัดไปเจอไฟล์อื่นไม่ผ่าน → เหตุผลของไฟล์ก่อนหน้ายังอยู่
+    const again = markServerError(marked, 'b.py', 'content_file_too_large')
+    expect(again.map((item) => item.serverError)).toEqual([
+      'content_file_mismatch',
+      'content_file_mismatch',
+      'content_file_too_large',
+    ])
     expect(removePicked(items, items[2]!.key)).toHaveLength(2)
   })
 })

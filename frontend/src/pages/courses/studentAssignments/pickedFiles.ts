@@ -24,9 +24,12 @@ export type PickedFile = {
 
 let nextKey = 0
 
-/** ไฟล์ที่จะถูกส่ง (ตรวจในหน้าเว็บผ่าน) */
+/**
+ * ไฟล์ที่จะถูกส่ง = ไม่มีข้อความสีแดง — ทั้งที่หน้าเว็บตรวจไม่ผ่าน และที่เซิร์ฟเวอร์ไม่รับในการส่งครั้งก่อน
+ * (กติกาบน board "ไฟล์ที่มีข้อความสีแดงจะไม่ถูกส่ง" ; ถ้าส่งไฟล์ที่เซิร์ฟเวอร์ไม่รับซ้ำ จะล้มเหลวซ้ำทุกครั้ง)
+ */
 export function sendable(items: PickedFile[]): PickedFile[] {
-  return items.filter((item) => item.problem === null)
+  return items.filter((item) => item.problem === null && item.serverError === null)
 }
 
 /**
@@ -49,17 +52,12 @@ export function removePicked(items: PickedFile[], key: string): PickedFile[] {
 }
 
 /**
- * จดว่าเซิร์ฟเวอร์ไม่รับไฟล์ไหน (error มี file_name) — แถวนั้นขึ้นเหตุผลสีแดง ผู้เรียนเอาออกแล้วส่งใหม่ได้
- * ชื่อซ้ำหลายไฟล์ → จดทุกไฟล์ชื่อนั้น (เซิร์ฟเวอร์บอกแค่ชื่อ) ; ล้างเหตุผลของการส่งครั้งก่อนทิ้ง
+ * จดว่าเซิร์ฟเวอร์ไม่รับไฟล์ไหน (error มี file_name) — แถวนั้นขึ้นเหตุผลสีแดงและจะไม่ถูกส่งครั้งถัดไป (sendable)
+ * ชื่อซ้ำหลายไฟล์ → จดทุกไฟล์ชื่อนั้น (เซิร์ฟเวอร์บอกแค่ชื่อ) ; เหตุผลของไฟล์อื่นจากครั้งก่อนคงไว้
+ * (เซิร์ฟเวอร์หยุดที่ไฟล์แรกที่ไม่ผ่าน — ส่งครั้งถัดไปอาจเจอไฟล์ที่ไม่ผ่านอีกไฟล์)
  */
 export function markServerError(items: PickedFile[], fileName: string | null, code: string): PickedFile[] {
-  return items.map((item) => ({
-    ...item,
-    serverError: fileName !== null && item.file.name === fileName ? code : null,
-  }))
-}
-
-/** ล้างเหตุผลจากเซิร์ฟเวอร์ทั้งหมด (ก่อนส่งครั้งใหม่) */
-export function clearServerErrors(items: PickedFile[]): PickedFile[] {
-  return items.map((item) => (item.serverError === null ? item : { ...item, serverError: null }))
+  return items.map((item) =>
+    fileName !== null && item.file.name === fileName ? { ...item, serverError: code } : item,
+  )
 }

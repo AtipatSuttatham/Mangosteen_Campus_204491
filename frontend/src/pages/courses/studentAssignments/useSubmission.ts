@@ -18,14 +18,7 @@ import { ApiError } from '../../../api/client'
 import { submitAssignment, type StudentAssignment, type SubmitBlock } from '../../../api/studentAssignments'
 import { UploadAbortedError } from '../../../api/upload'
 import { refreshStudentAssignment, studentAssignmentKey } from '../courseCache'
-import {
-  addPicked,
-  clearServerErrors,
-  markServerError,
-  removePicked,
-  sendable,
-  type PickedFile,
-} from './pickedFiles'
+import { addPicked, markServerError, removePicked, sendable, type PickedFile } from './pickedFiles'
 
 /** idle = ยังไม่ส่ง ; sending = กำลังส่งไฟล์ (หยุดได้) ; saving = ส่งครบแล้ว รอเซิร์ฟเวอร์บันทึก (หยุดไม่ได้แล้ว) */
 export type SubmitPhase = 'idle' | 'sending' | 'saving'
@@ -116,7 +109,6 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
     controllerRef.current = controller
     setAskingLate(false)
     setFeedback(null)
-    setPicked(clearServerErrors(picked))
     setPercent(0)
     setPhase('sending')
     try {
