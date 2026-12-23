@@ -5,6 +5,7 @@ API ตรวจงานฝั่งผู้สอน (ขั้น 6.6 — UC
 - assignments/{id}/submissions/                     GET รายชื่อผู้เรียนทั้งหมด + สถานะ + ตัวเลขบนปุ่มกรอง
 - assignments/{id}/submissions/{id ผู้เรียน}/        GET งานที่ผู้เรียน 1 คนส่ง (null = ยังไม่ส่ง)
 - assignments/{id}/submissions/{id ผู้เรียน}/grade/  PUT บันทึกคะแนน + ข้อเสนอแนะ (+ AuditLog grade)
+- submission-files/{id ไฟล์}/text/                  GET เนื้อไฟล์โค้ด / ข้อความ ไว้แสดงในหน้าตรวจ (งร1)
 
 สิทธิ์ผ่าน assignments/access.py: ดู = ผู้สอนเจ้าของ + ผู้ดูแลระบบ (วิชาที่ปิดแล้วยังดูได้) ; คนอื่น → 404
 ให้คะแนน = ผู้สอนเจ้าของเท่านั้น (ผู้ดูแลระบบ → 403 assignment_read_only ; วิชาปิด → 409 course_closed)
@@ -21,7 +22,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from assignments import grading_services
-from assignments.access import get_assignment, get_course_for_assignment, get_roster_student
+from assignments.access import (
+    get_assignment,
+    get_course_for_assignment,
+    get_roster_student,
+    get_submission_file,
+)
 from assignments.grading_serializers import (
     GradeSerializer,
     GradingStudentSerializer,
@@ -122,3 +128,20 @@ class GradeView(APIView):
         return Response(
             grading_payload(student, grading_services.submission_of(assignment, student))
         )
+
+
+class SubmissionFileTextView(APIView):
+    """
+    GET …/submission-files/{id}/text/ → {id, file_name, text}
+    ไม่ใช่ไฟล์ข้อความ / อ่านไม่ได้ → 409 file_preview_unavailable
+    ใหญ่เกิน 200 KB → 409 file_preview_too_large
+    สิทธิ์ "ดู" (ผู้สอนเจ้าของ + ผู้ดูแลระบบ) ; ผู้เรียนไม่ใช้ที่อยู่นี้ (เปิด / ดาวน์โหลดไฟล์ของตัวเองด้วยลิงก์ปกติ)
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, pk: str, file_id: int) -> Response:
+        course = get_course_for_assignment(request.user, pk)
+        file = get_submission_file(course, file_id)
+        text = grading_services.read_text_preview(file)
+        return Response({"id": file.pk, "file_name": file.file_name, "text": text})

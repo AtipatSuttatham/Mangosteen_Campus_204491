@@ -13,6 +13,9 @@
   ทุกครั้งที่คะแนน / ข้อเสนอแนะเปลี่ยนจด AuditLog grade ; บันทึกค่าเดิมซ้ำ = สำเร็จแต่ไม่จด (กติกา AuditLog ขั้น 2.3)
   ผู้เรียนส่งใหม่ระหว่างผู้สอนกำลังดู → 409 submission_changed (เทียบ submitted_at — ดู grading_serializers)
   ตรวจได้แม้ผู้สอนยกเลิกเผยแพร่งานแล้ว (งานที่ส่งยังอยู่ ผู้เรียนยังเห็นคะแนนของตัวเอง) ; วิชาที่ปิดแล้วตรวจไม่ได้
+- **อ่านไฟล์โค้ด / ข้อความมาแสดงในหน้าตรวจ** (read_text_preview — งร1): เซิร์ฟเวอร์อ่านเนื้อไฟล์แล้วส่งเป็นข้อความ
+  ไม่ให้เบราว์เซอร์ดึงไฟล์ตรงจากที่เก็บไฟล์ เพราะต้องตั้ง CORS ที่ Backblaze B2 เพิ่ม (ลืมแล้วหน้าตรวจพังบนเว็บจริง
+  โดยในเครื่องยังใช้ได้) ; จำกัด 200 KB — อ่านไม่เกินนั้นเข้าหน่วยความจำ (เครื่องฟรีมี RAM 512 MB)
 - รายชื่อส่งทั้งหมดในคำตอบเดียว ไม่แบ่งหน้า — ปุ่ม "ไปคนถัดไปที่รอตรวจ" ต้องรู้ลำดับของทุกคน และห้องหนึ่ง
   มีไม่กี่สิบถึงร้อยกว่าคน ; ใช้ 2 คำสั่ง SQL (รายชื่อ + การส่ง) ไม่ว่ามีกี่คน
 """
@@ -27,7 +30,7 @@ from rest_framework import serializers, status
 
 from academics.models import Course
 from accounts.models import User
-from assignments.models import Assignment, Submission
+from assignments.models import Assignment, Submission, SubmissionFile
 from audit.models import AuditAction
 from audit.services import log_action
 from common.exceptions import ApiError
@@ -179,3 +182,46 @@ def grade_submission(
         object_repr=f"{submission.student_id} — {assignment.title} ({course.code})",
         changes=changes,
     )
+
+
+# ---------- ดูไฟล์ในหน้า ----------
+
+# ไฟล์ข้อความที่ใหญ่กว่านี้ไม่แสดงในหน้า (ให้ดาวน์โหลดแทน) — โค้ดการบ้านปกติไม่กี่ KB ;
+# **แก้ค่านี้ต้องแก้ TEXT_PREVIEW_MAX_BYTES ใน frontend/src/pages/courses/grading/ ด้วย**
+TEXT_PREVIEW_MAX_BYTES = 200 * 1024
+
+
+def preview_unavailable() -> ApiError:
+    return ApiError(
+        "file_preview_unavailable",
+        "This file cannot be shown as text.",
+        status_code=status.HTTP_409_CONFLICT,
+    )
+
+
+def read_text_preview(file: SubmissionFile) -> str:
+    """
+    เนื้อไฟล์เป็นข้อความ UTF-8 (ตัด BOM) — เฉพาะชนิด text/ (.py / .txt / .c / .java / .csv)
+    - .ipynb ไม่แสดง (เป็น JSON ยาว อ่านเป็นข้อความไม่รู้เรื่อง — ให้ดาวน์โหลดเปิดด้วยโปรแกรมเอง ; block-6.md)
+    - ใหญ่เกิน → 409 file_preview_too_large
+    - ไม่ใช่ข้อความ / ไม่ใช่ UTF-8 (เช่น TIS-620) → 409 file_preview_unavailable
+    หน้าเว็บแสดงกล่อง "ดาวน์โหลดแทน" ทั้ง 2 กรณี
+    """
+    if not file.mime_type.startswith("text/"):
+        raise preview_unavailable()
+    if file.file_size > TEXT_PREVIEW_MAX_BYTES:
+        raise ApiError(
+            "file_preview_too_large",
+            f"Files larger than {TEXT_PREVIEW_MAX_BYTES} bytes are not shown as text.",
+            status_code=status.HTTP_409_CONFLICT,
+            extra={"max_bytes": TEXT_PREVIEW_MAX_BYTES},
+        )
+    with file.file_url.open("rb") as stored:
+        # อ่านเกินเพดาน 1 ไบต์ — เผื่อขนาดในตารางไม่ตรงกับไฟล์จริง ก็ยังไม่อ่านไฟล์ใหญ่ทั้งไฟล์
+        raw = stored.read(TEXT_PREVIEW_MAX_BYTES + 1)
+    if len(raw) > TEXT_PREVIEW_MAX_BYTES or b"\x00" in raw:
+        raise preview_unavailable()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise preview_unavailable() from None
