@@ -73,6 +73,15 @@ export const studentAssignmentsKey = (courseId: string) => ['student-assignments
 /** งาน 1 ชิ้น + การส่งของฉัน ฉบับผู้เรียน (หน้าส่งงาน — ขั้น 6.5 ข) */
 export const studentAssignmentKey = (courseId: string, assignmentId: number) =>
   ['student-assignment', courseId, assignmentId] as const
+/** รายชื่อผู้เรียน + สถานะการส่งของงาน 1 ชิ้น (หน้าตรวจ — ขั้น 6.6 ข) */
+export const gradingRosterKey = (courseId: string, assignmentId: number) =>
+  ['grading-roster', courseId, assignmentId] as const
+/** งานที่ผู้เรียน 1 คนส่ง (หน้าตรวจ — ขั้น 6.6 ข) */
+export const gradingDetailKey = (courseId: string, assignmentId: number, studentId: string) =>
+  ['grading-detail', courseId, assignmentId, studentId] as const
+/** เนื้อไฟล์โค้ด / ข้อความที่ส่ง (แสดงในหน้าตรวจ — งร1) ; ไฟล์ที่ส่งแล้วไม่เปลี่ยน (ส่งใหม่ = ไฟล์ใหม่ id ใหม่) */
+export const gradingFileTextKey = (courseId: string, fileId: number) =>
+  ['grading-file-text', courseId, fileId] as const
 
 // ---- หลังแก้ข้อมูล ต้องล้างอะไรบ้าง ----
 
@@ -175,5 +184,22 @@ export function refreshStudentAssignment(
   return invalidate(queryClient, [
     studentAssignmentsKey(courseId),
     studentAssignmentKey(courseId, assignmentId),
+  ])
+}
+
+/**
+ * หลังบันทึกคะแนน (ขั้น 6.6 ข): รายชื่อหน้าตรวจ (ป้าย / ตัวเลขบนปุ่มกรอง) + งานของทุกคนในงานนั้น
+ * + รายการงาน (ป้าย "รอตรวจ" ในแท็บงาน) + งานที่เปิดอยู่ (คะแนนเต็มล็อกหลังตรวจคนแรก — งธ1)
+ */
+export function refreshGrading(
+  queryClient: QueryClient,
+  courseId: string,
+  assignmentId: number,
+): Promise<void> {
+  return invalidate(queryClient, [
+    gradingRosterKey(courseId, assignmentId),
+    ['grading-detail', courseId, assignmentId],
+    assignmentsKey(courseId),
+    assignmentKey(courseId, assignmentId),
   ])
 }
