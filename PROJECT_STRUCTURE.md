@@ -386,7 +386,9 @@ Mangosteen_Campus_204491/
 │       │   │   │   ├── AssignmentRow.tsx          แถวงาน 1 ชิ้น: บล็อกวันที่กำหนดส่ง + ชื่อ + ป้าย + รายละเอียด + ปุ่ม
 │       │   │   │   ├── useAssignmentActions.ts    ปุ่มในแท็บงาน (กติกากลางอยู่ใน ../useTabActions.ts)
 │       │   │   │   ├── NewAssignmentPage.tsx      หน้าสร้างงาน …/assignments/new (เฉพาะผู้สอน)
-│       │   │   │   ├── AssignmentPage.tsx         หน้าแก้ไขงาน …/assignments/{assignmentId}: หัว (สถานะ / สรุป / ยกเลิกเผยแพร่) + ฟอร์ม
+│       │   │   │   ├── AssignmentPage.tsx         หน้างาน …/assignments/{assignmentId}: หัว (สถานะ / สรุป / ยกเลิกเผยแพร่) + แท็บย่อย งานที่ส่ง / โจทย์และการตั้งค่า (ขั้น 6.6 ข) + <Outlet>
+│       │   │   │   ├── AssignmentSettingsTab.tsx  แท็บ "โจทย์และการตั้งค่า" (แท็บเริ่มต้น — ฟอร์มแก้งาน ; ที่อยู่เดิมของหน้าแก้งาน)
+│       │   │   │   ├── assignmentPageContext.ts   ข้อมูลที่หน้างานส่งให้แท็บย่อย (useAssignmentPage — แบบ quizzes/useQuizPage.ts)
 │       │   │   │   ├── AssignmentPageShell.tsx    โครงที่ 2 หน้าข้างบนใช้ร่วม: ปุ่มกลับ + กำลังโหลด / ไม่พบ / โหลดไม่สำเร็จ
 │       │   │   │   ├── AssignmentForm.tsx         หน้าตาฟอร์ม 3 ส่วน (โจทย์ / ไฟล์ / คะแนนและกำหนดส่ง) + ปุ่มท้าย + ถามก่อนออกจากหน้า
 │       │   │   │   ├── useAssignmentForm.ts       ส่วนทำงานของฟอร์ม: ค่า, ตรวจ, บันทึก, หยุดส่งไฟล์
@@ -432,6 +434,18 @@ Mangosteen_Campus_204491/
 │       │   │   │   ├── useResultFilters.ts     ตัวกรอง / คำค้น / หน้า เก็บในที่อยู่ของหน้า (คพ1)
 │       │   │   │   ├── resultsLabels.test.ts   test กติกาข้างบน
 │       │   │   │   └── QuizResults.test.tsx    test แท็บผลการทำ + หน้า "ดู" (สถานะ, ไม่มีรอตรวจ, ลิงก์ดู, ตัวกรองในที่อยู่, ครั้งที่นับ, ครั้งที่กำลังทำกดไม่ได้, คำตอบ + เฉลย, 404)
+│       │   │   ├── grading/                หน้าตรวจให้คะแนน (ขั้น 6.6 ข — UC-13 ; board C6Grading* แถวก้อน 6 ; การตัดสินใจใน docs/decisions/block-6.md "หน้าตรวจ")
+│       │   │   │   ├── SubmissionsTab.tsx         แท็บ "งานที่ส่ง" …/assignments/{aid}/submissions[/{studentId}]: จอใหญ่ = รายชื่อ + งานของคนที่เลือก ; มือถือ = รายชื่อ → หน้าของคนนั้น
+│       │   │   │   ├── RosterList.tsx             ปุ่มกรอง 5 ปุ่ม + รายชื่อ (ลิงก์ ; คนที่เปิดอยู่ = aria-current)
+│       │   │   │   ├── GradingPanel.tsx           งานของผู้เรียน 1 คน: หัว + หมายเหตุ + ไฟล์ + แถบคะแนน / ยังไม่ส่ง / ดูอย่างเดียว ; ถามก่อนออกเมื่อพิมพ์ค้าง
+│       │   │   │   ├── FileViewer.tsx             แถบเลือกไฟล์ + ดาวน์โหลด ; โค้ด / ข้อความพร้อมเลขบรรทัด (เนื้อไฟล์จาก backend — งร1), รูป, PDF แท็บใหม่, อื่น ๆ ดาวน์โหลด
+│       │   │   │   ├── ScoreDock.tsx              แถบคะแนนตรึงล่าง (จอใหญ่ sticky ในการ์ด / มือถือ fixed ล่างจอ)
+│       │   │   │   ├── useGradeForm.ts            ส่วนทำงานของแถบคะแนน: ค่า, ตรวจ, บันทึก, 409 ผู้เรียนส่งใหม่
+│       │   │   │   ├── useIsDesktop.ts            จอ ≥ 1024px ไหม (วางปุ่มต่างกันตามขนาดจอ)
+│       │   │   │   ├── gradingLabels.ts           กติกา: ตัวกรอง, คนถัดไปที่รอตรวจ, บรรทัดใต้ชื่อ, ตรวจคะแนน, ชนิดการแสดงไฟล์
+│       │   │   │   ├── gradingLabels.test.ts      test กติกาข้างบน
+│       │   │   │   ├── SubmissionsTab.test.tsx    test หน้าตรวจ (กรอง, เลือกคนแรก, บันทึกและไปคนถัดไป, 409, ถามก่อนออก, ยังไม่ส่ง, ผู้ดูแลระบบ)
+│       │   │   │   └── testData.ts                ข้อมูลสมมติของ test
 │       │   │   ├── studentAssignments/     งานของผู้เรียน (ขั้น 6.5 ข — UC-17 ; ตาม board แถวก้อน 6 ; การตัดสินใจใน docs/decisions/block-6.md)
 │       │   │   │   ├── StudentAssignmentsTab.tsx  แท็บงาน /courses/{id}/assignments: 3 กลุ่ม ต้องส่ง / ส่งแล้ว รอตรวจ / ตรวจแล้วหรือปิดรับแล้ว
 │       │   │   │   ├── StudentAssignmentRow.tsx   แถวงาน 1 ชิ้น (ทั้งการ์ดเป็นลิงก์ + บล็อกวันที่ + ป้ายสถานะ)
@@ -533,6 +547,7 @@ Mangosteen_Campus_204491/
 │       │   ├── content.ts    API เนื้อหารายวิชา: ชนิด Module / Content + ดูรายการ, เพิ่ม / แก้ / ลบ / เลื่อน / เผยแพร่หน่วย, ลบ / เลื่อน / เผยแพร่เนื้อหา (ขั้น 4.5) + เขียนข้อความ / เพิ่มลิงก์ / แก้เนื้อหา / เปลี่ยนไฟล์ (ขั้น 4.6 ก — docs/api.md §10)
 │       │   ├── quizzes.ts    API แบบทดสอบฝั่งผู้สอน (docs/api.md §11): ชนิด QuizSummary / QuizDetail + รายการ / ดู / สร้าง / แก้ตั้งค่า / เผยแพร่ / ยกเลิก / ลบ (ขั้น 5.5 ก1 ; คำถามเพิ่มใน ก2)
 │       │   ├── assignments.ts  API งานฝั่งผู้สอน (docs/api.md §13): ชนิด Assignment / Attachment + สร้าง / แก้ / เผยแพร่ / ลบ + แนบ / ลบไฟล์โจทย์ (ขั้น 6.4)
+│       │   ├── grading.ts      API ตรวจงานของผู้สอน (docs/api.md §15 — ขั้น 6.6 ข): รายชื่อ + สถานะ / งานของผู้เรียน 1 คน / บันทึกคะแนน / เนื้อไฟล์ข้อความ
 │       │   ├── studentAssignments.ts  API งานฝั่งผู้เรียน (docs/api.md §13 — ขั้น 6.5 ข): ชนิด StudentAssignment / MySubmission + รายการ / ดู / ส่งงาน (XHR มีความคืบหน้า)
 │       │   ├── studentQuizzes.ts  API แบบทดสอบฝั่งผู้เรียน (docs/api.md §12): ชนิด StudentQuiz / AttemptSummary + รายการ / หน้าก่อนเริ่ม (ขั้น 5.6 ก) + เริ่มทำ / โหลดการทำ / บันทึกคำตอบ / ส่ง (ขั้น 5.6 ข) — ไม่มีเฉลย
 │       │   ├── quizResults.ts  API ผลการทำฝั่งผู้สอน (docs/api.md §11.7 — ขั้น 5.7 ข): รายชื่อ + สรุป, การทำทุกครั้งของผู้เรียน 1 คน, การทำ 1 ครั้งพร้อมเฉลย
@@ -613,7 +628,7 @@ Mangosteen_Campus_204491/
 │       │   ├── lazyPage.test.tsx  test: โหลดใหม่ครั้งเดียว / ไม่ซ้ำใน 60 วินาที, ตัวโหลดขึ้นหลัง 0.3 วินาที, กล่องเว็บมีรุ่นใหม่ + ปุ่ม
 │       │   ├── useStoredState.ts  useState ที่จำค่าใน localStorage (ห่อ try/catch — ใช้ไม่ได้ก็ใช้ค่าเริ่มต้น) (ขั้น 3.5)
 │       │   ├── useStoredState.test.tsx  test (อ่าน/เขียน, ข้อมูลเสีย, storage ใช้ไม่ได้)
-│       │   └── useLeaveGuard.ts  ถามยืนยันก่อนออกจากหน้าที่มีงานค้าง: useBlocker + beforeunload + requestLeave (ปุ่มออกจากระบบ) (ขั้น 2.7)
+│       │   └── useLeaveGuard.ts  ถามยืนยันก่อนออกจากหน้าที่มีงานค้าง: useBlocker + beforeunload + requestLeave (ปุ่มออกจากระบบ) (ขั้น 2.7) ; รับเงื่อนไขกันออกเพิ่มได้ (หน้าตรวจ — ขั้น 6.6 ข)
 │       └── test/
 │           └── setup.ts      ไฟล์เตรียมความพร้อมที่ Vitest รันก่อน test ทุกไฟล์
 │
