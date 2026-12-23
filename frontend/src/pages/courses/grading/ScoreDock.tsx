@@ -81,7 +81,9 @@ export function ScoreDock({
   const primary = (
     <Button
       aria-disabled={form.saving || undefined}
-      className={`${LOCKED} ${desktop ? '' : 'min-w-0 grow px-2.5'}`}
+      // มือถือ: ปุ่มกว้างเท่าที่เหลือในแถบล่าง — จอ 320px ข้อความยาวกว่าปุ่ม จึงให้ขึ้นบรรทัดใหม่ได้แทนการถูกตัด
+      // (! = ชนะ whitespace-nowrap ของปุ่มมาตรฐาน)
+      className={`${LOCKED} ${desktop ? '' : 'min-w-0 grow px-2.5 text-center leading-[1.3] whitespace-normal!'}`}
       onClick={onSaveAndNext}
     >
       {form.saving ? t('grading.saving') : t('grading.saveAndNext')}

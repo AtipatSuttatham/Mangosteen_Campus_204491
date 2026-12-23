@@ -30,6 +30,7 @@ import {
 import { Button, ConfirmDialog } from '../../../components/ui'
 import { formatDateTime } from '../../../lib/datetime'
 import { useLeaveGuard } from '../../../lib/useLeaveGuard'
+import { AssignmentIcon } from '../assignments/assignmentIcons'
 import { Notice, StateMessage, type NoticeValue } from '../courseBits'
 import { gradingDetailKey } from '../courseCache'
 import { LINK_FRESH_MS } from '../lesson/useFreshLinks'
@@ -209,7 +210,8 @@ function LoadedPanel({
       ) : (
         <>
           {submission.note.trim() && (
-            <div className="rounded-[10px] bg-canvas px-4 py-3 text-[15px] leading-[1.6]">
+            // มือถือไม่มีการ์ดครอบ (พื้นหน้าสีเดียวกับกล่อง) → กล่องพื้นขาวมีเส้นขอบ ; จอใหญ่อยู่ในการ์ดขาว → พื้นชมพูอ่อนตาม board
+            <div className="rounded-[10px] border border-line bg-surface px-4 py-3 text-[15px] leading-[1.6] lg:border-0 lg:bg-canvas">
               <b className="block font-semibold">{t('grading.noteHeading')}</b>
               <span className="wrap-anywhere whitespace-pre-line">{submission.note}</span>
             </div>
@@ -361,6 +363,12 @@ function NotSubmitted({
         : t('grading.notSubmittedClosed', { name })
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center lg:py-14">
+      <span
+        aria-hidden="true"
+        className="flex size-14 items-center justify-center rounded-full bg-canvas text-brand"
+      >
+        <AssignmentIcon />
+      </span>
       <h3 className="m-0 mt-1 font-display text-xl font-semibold">{t('grading.notSubmittedTitle')}</h3>
       <p className="m-0 max-w-[400px] text-[15px] leading-[1.6] text-ink-muted">{body}</p>
       {nextId ? (
