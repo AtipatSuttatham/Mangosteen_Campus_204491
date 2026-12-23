@@ -1,11 +1,12 @@
 """
 เส้นทางของ API งานที่มอบหมาย (ขั้น 6.3) — ต่ออยู่ใต้ /api/v1/courses/ (config/urls.py)
-รายละเอียด docs/api.md §13 (ผู้สอน) / §14 (ผู้เรียน — ขั้น 6.5) ; คำอธิบายแต่ละที่อยู่อยู่ใน
-assignments/views.py และ assignments/student_views.py
+รายละเอียด docs/api.md §13 (ผู้สอน) / §14 (ผู้เรียน — ขั้น 6.5) / §15 (ตรวจงาน — ขั้น 6.6) ;
+คำอธิบายแต่ละที่อยู่อยู่ใน assignments/views.py, student_views.py และ grading_views.py
 """
 
 from django.urls import path
 
+from assignments.grading_views import StudentSubmissionView, SubmissionListView
 from assignments.student_views import SubmissionView
 from assignments.views import (
     AssignmentActionView,
@@ -37,6 +38,17 @@ urlpatterns = [
         "<course_id:pk>/assignments/<int:assignment_id>/submission/",
         SubmissionView.as_view(),
         name="assignment-submission",
+    ),
+    # ---------- ผู้สอนตรวจงาน (ขั้น 6.6) ----------
+    path(
+        "<course_id:pk>/assignments/<int:assignment_id>/submissions/",
+        SubmissionListView.as_view(),
+        name="assignment-submissions",
+    ),
+    path(
+        "<course_id:pk>/assignments/<int:assignment_id>/submissions/<user_id:student_id>/",
+        StudentSubmissionView.as_view(),
+        name="assignment-student-submission",
     ),
     # ---------- ไฟล์ประกอบโจทย์ ----------
     path(
