@@ -6,7 +6,7 @@
 
 from django.urls import path
 
-from assignments.grading_views import StudentSubmissionView, SubmissionListView
+from assignments.grading_views import GradeView, StudentSubmissionView, SubmissionListView
 from assignments.student_views import SubmissionView
 from assignments.views import (
     AssignmentActionView,
@@ -49,6 +49,11 @@ urlpatterns = [
         "<course_id:pk>/assignments/<int:assignment_id>/submissions/<user_id:student_id>/",
         StudentSubmissionView.as_view(),
         name="assignment-student-submission",
+    ),
+    path(
+        "<course_id:pk>/assignments/<int:assignment_id>/submissions/<user_id:student_id>/grade/",
+        GradeView.as_view(),
+        name="assignment-grade",
     ),
     # ---------- ไฟล์ประกอบโจทย์ ----------
     path(

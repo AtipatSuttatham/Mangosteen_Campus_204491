@@ -1,6 +1,7 @@
 """
 ตัวแปลงข้อมูล (serializer) ของ API ตรวจงาน (ขั้น 6.6) — อ้างอิง docs/api.md §15
 
+ขาเข้า: GradeSerializer (บันทึกคะแนน)
 ขาออก: RosterRowSerializer (แถวในรายชื่อ — ไม่มีไฟล์ / หมายเหตุ ให้คำตอบเล็ก) และ
        GradingSubmissionSerializer (การส่ง 1 แถวแบบเต็ม — ผู้สอนเห็นคะแนน / ข้อเสนอแนะเสมอ)
 """
@@ -79,3 +80,22 @@ class GradingSubmissionSerializer(serializers.ModelSerializer):
     def get_graded_by_name(self, submission: Submission) -> str | None:
         grader = submission.graded_by
         return f"{grader.first_name} {grader.last_name}".strip() if grader else None
+
+
+# ข้อเสนอแนะยาวได้ไม่เกินนี้ — ยาวกว่าหมายเหตุของผู้เรียน (2,000) เพราะผู้สอนอาจอธิบายโค้ดหลายจุด
+FEEDBACK_MAX_LENGTH = 5000
+
+
+class GradeSerializer(serializers.Serializer):
+    """
+    PUT …/grade/ {score, feedback?, submitted_at}
+    - score: 0 ขึ้นไป ทศนิยมไม่เกิน 2 ตำแหน่ง (ไม่เกินคะแนนเต็ม — ตรวจหลังล็อกใน grading_services)
+    - feedback: ไม่บังคับ ; ข้อความธรรมดา (หน้าผู้เรียนแสดงแบบขึ้นบรรทัดได้ ไม่ใช่ Markdown)
+    - submitted_at: ค่าที่หน้าเว็บได้ตอนเปิดงาน — ใช้ตรวจว่าผู้เรียนส่งใหม่ระหว่างนั้นไหม
+    """
+
+    score = serializers.DecimalField(max_digits=7, decimal_places=2, min_value=0)
+    feedback = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=FEEDBACK_MAX_LENGTH
+    )
+    submitted_at = serializers.DateTimeField()

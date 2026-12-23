@@ -9,17 +9,28 @@
 - **สถานะของแถว**: pending (ส่งแล้ว รอตรวจ) / graded (ตรวจแล้ว) / not_submitted (ยังไม่ส่ง)
   "ส่งช้า" ไม่ใช่สถานะแยก แต่เป็นเครื่องหมายบนการส่ง (is_late) — ตัวกรอง "ส่งช้า" จึงนับซ้อนกับรอตรวจ / ตรวจแล้ว
   (board C6Grading: รอตรวจ 26 + ตรวจแล้ว 12 + ยังไม่ส่ง 4 = ทั้งหมด 42 ; ส่งช้า 3 อยู่ในนั้นแล้ว)
+- **บันทึกคะแนน** (grade_submission): 0 ถึงคะแนนเต็ม ทศนิยมไม่เกิน 2 ตำแหน่ง ; แก้ภายหลังได้เสมอ (ผู้เรียนเห็นทันที)
+  ทุกครั้งที่คะแนน / ข้อเสนอแนะเปลี่ยนจด AuditLog grade ; บันทึกค่าเดิมซ้ำ = สำเร็จแต่ไม่จด (กติกา AuditLog ขั้น 2.3)
+  ผู้เรียนส่งใหม่ระหว่างผู้สอนกำลังดู → 409 submission_changed (เทียบ submitted_at — ดู grading_serializers)
+  ตรวจได้แม้ผู้สอนยกเลิกเผยแพร่งานแล้ว (งานที่ส่งยังอยู่ ผู้เรียนยังเห็นคะแนนของตัวเอง) ; วิชาที่ปิดแล้วตรวจไม่ได้
 - รายชื่อส่งทั้งหมดในคำตอบเดียว ไม่แบ่งหน้า — ปุ่ม "ไปคนถัดไปที่รอตรวจ" ต้องรู้ลำดับของทุกคน และห้องหนึ่ง
   มีไม่กี่สิบถึงร้อยกว่าคน ; ใช้ 2 คำสั่ง SQL (รายชื่อ + การส่ง) ไม่ว่ามีกี่คน
 """
 
 from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
 
 from django.db.models import QuerySet
+from django.utils import timezone
+from rest_framework import serializers, status
 
 from academics.models import Course
 from accounts.models import User
 from assignments.models import Assignment, Submission
+from audit.models import AuditAction
+from audit.services import log_action
+from common.exceptions import ApiError
 from enrollment.models import Enrollment
 
 # สถานะของผู้เรียน 1 แถวในหน้าตรวจ (หน้าเว็บใช้ค่าเดียวกันเป็นชื่อตัวกรอง)
@@ -85,3 +96,86 @@ def submission_of(
         # of=self: ล็อกเฉพาะแถวการส่ง ไม่ล็อกแถวผู้ตรวจที่ join มา
         submissions = submissions.select_for_update(of=("self",))
     return submissions.select_related("graded_by").prefetch_related("files").first()
+
+
+# ---------- บันทึกคะแนน ----------
+
+
+def score_text(score: Decimal | None) -> str | None:
+    """คะแนนเป็นข้อความทศนิยม 2 ตำแหน่ง (เช่น "9.50") — รูปแบบเดียวกับ API ใช้ใน AuditLog ให้อ่านตรงกัน"""
+    return None if score is None else f"{score:.2f}"
+
+
+def ensure_score_in_range(assignment: Assignment, score: Decimal) -> None:
+    """
+    คะแนนไม่เกินคะแนนเต็ม → 400 {"score": ["submission_score_over_max"]}
+    ตรวจหลังล็อกแถวงาน เพราะคะแนนเต็มยังแก้ได้จนกว่าจะตรวจคนแรก (งธ1) ; ไม่ติดลบตรวจใน serializer แล้ว
+    """
+    if score > assignment.max_score:
+        raise serializers.ValidationError(
+            {
+                "score": [
+                    serializers.ErrorDetail(
+                        "score must not exceed max_score.", code="submission_score_over_max"
+                    )
+                ]
+            }
+        )
+
+
+def ensure_same_submission(submission: Submission, seen_submitted_at: datetime) -> None:
+    """
+    งานที่ผู้สอนเปิดดูยังเป็นชุดเดียวกับตอนนี้ไหม (submitted_at เปลี่ยนทุกครั้งที่ผู้เรียนส่งใหม่)
+    ไม่ตรง → 409 submission_changed — หน้าเว็บโหลดงานชุดใหม่ให้ดูก่อน คะแนนที่พิมพ์ไว้ยังอยู่ในช่อง
+    """
+    if submission.submitted_at != seen_submitted_at:
+        raise ApiError(
+            "submission_changed",
+            "The student resubmitted after this page was loaded.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
+def grade_submission(
+    user: User,
+    course: Course,
+    assignment: Assignment,
+    submission: Submission,
+    *,
+    score: Decimal,
+    feedback: str,
+    seen_submitted_at: datetime,
+) -> None:
+    """
+    บันทึกคะแนน + ข้อเสนอแนะ — เรียกหลังล็อกวิชา → งาน → การส่ง (ลำดับเดียวกับการส่งงาน จึงไม่ล็อกสวนกัน
+    และการส่งใหม่ที่ล็อกแถวเดียวกันอยู่จะไม่แทรกกลางการตรวจ)
+    ครั้งแรก: สถานะเป็น "ตรวจแล้ว" → ผู้เรียนส่งใหม่ไม่ได้อีก (งถ2) และคะแนนเต็มของงานล็อก (งธ1)
+    """
+    ensure_same_submission(submission, seen_submitted_at)
+    ensure_score_in_range(assignment, score)
+    first_time = submission.status != Submission.Status.GRADED
+    before = {"score": score_text(submission.score), "feedback": submission.feedback}
+    after = {"score": score_text(score), "feedback": feedback}
+    changes = {
+        name: [before[name], value] for name, value in after.items() if before[name] != value
+    }
+    if not first_time and not changes:
+        return
+    if first_time:
+        changes["status"] = [Submission.Status.SUBMITTED.value, Submission.Status.GRADED.value]
+    submission.status = Submission.Status.GRADED
+    submission.score = score
+    submission.feedback = feedback
+    submission.graded_by = user
+    submission.graded_at = timezone.now()
+    submission.save(
+        update_fields=["status", "score", "feedback", "graded_by", "graded_at", "updated_at"]
+    )
+    log_action(
+        actor=user,
+        action=AuditAction.GRADE,
+        target=submission,
+        # ระบุทั้งผู้เรียน งาน และวิชา — หน้าประวัติการใช้งานอ่านเข้าใจได้โดยไม่ต้องตามรหัสแถว
+        object_repr=f"{submission.student_id} — {assignment.title} ({course.code})",
+        changes=changes,
+    )

@@ -4,12 +4,17 @@ API ตรวจงานฝั่งผู้สอน (ขั้น 6.6 — UC
 ที่อยู่ทั้งหมดอยู่ใต้ /api/v1/courses/{id วิชา}/ :
 - assignments/{id}/submissions/                     GET รายชื่อผู้เรียนทั้งหมด + สถานะ + ตัวเลขบนปุ่มกรอง
 - assignments/{id}/submissions/{id ผู้เรียน}/        GET งานที่ผู้เรียน 1 คนส่ง (null = ยังไม่ส่ง)
+- assignments/{id}/submissions/{id ผู้เรียน}/grade/  PUT บันทึกคะแนน + ข้อเสนอแนะ (+ AuditLog grade)
 
 สิทธิ์ผ่าน assignments/access.py: ดู = ผู้สอนเจ้าของ + ผู้ดูแลระบบ (วิชาที่ปิดแล้วยังดูได้) ; คนอื่น → 404
+ให้คะแนน = ผู้สอนเจ้าของเท่านั้น (ผู้ดูแลระบบ → 403 assignment_read_only ; วิชาปิด → 409 course_closed)
 """
 
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound
+from rest_framework.parsers import JSONParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -18,6 +23,7 @@ from rest_framework.views import APIView
 from assignments import grading_services
 from assignments.access import get_assignment, get_course_for_assignment, get_roster_student
 from assignments.grading_serializers import (
+    GradeSerializer,
     GradingStudentSerializer,
     GradingSubmissionSerializer,
     RosterRowSerializer,
@@ -78,3 +84,41 @@ class StudentSubmissionView(APIView):
         student = get_roster_student(course, student_id)
         submission = grading_services.submission_of(assignment, student)
         return Response(grading_payload(student, submission))
+
+
+class GradeView(APIView):
+    """
+    PUT …/assignments/{id}/submissions/{student_id}/grade/ {score, feedback?, submitted_at}
+    → 200 ข้อมูลชุดเดียวกับ GET ของผู้เรียนคนนั้น (คะแนนล่าสุด)
+    ไม่ผ่าน → 400 {"score": ["submission_score_over_max" / "min_value" / "max_decimal_places"]} ;
+              403 assignment_read_only ; 404 ยังไม่ส่ง / ไม่อยู่ในรายชื่อ ;
+              409 course_closed / submission_changed
+    """
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser]
+
+    def put(self, request: Request, pk: str, assignment_id: int, student_id: str) -> Response:
+        serializer = GradeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        with transaction.atomic():
+            course = get_course_for_assignment(request.user, pk, write=True)
+            assignment = get_assignment(course, assignment_id, lock=True)
+            student = get_roster_student(course, student_id)
+            submission = grading_services.submission_of(assignment, student, lock=True)
+            if submission is None:
+                # หน้าเว็บไม่แสดงช่องคะแนนให้คนที่ยังไม่ส่ง (งท1: ให้ 0 คนที่ไม่ส่งทำในก้อน 7)
+                raise NotFound()
+            grading_services.grade_submission(
+                request.user,
+                course,
+                assignment,
+                submission,
+                score=data["score"],
+                feedback=data["feedback"],
+                seen_submitted_at=data["submitted_at"],
+            )
+        return Response(
+            grading_payload(student, grading_services.submission_of(assignment, student))
+        )
