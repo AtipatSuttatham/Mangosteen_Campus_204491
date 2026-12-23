@@ -833,6 +833,7 @@ Course
 | **สมัครใช้งานเอง + ยืนยันอีเมล / ลืมรหัสผ่าน** | `User.is_email_verified` + ตาราง `EmailVerificationToken` | 🟢 ต่ำ |
 | **แจ้งเตือนรายบุคคล / สถานะอ่านประกาศ / ปักหมุด** | ตาราง `Notification`, `AnnouncementRead` ; `Announcement.is_pinned` | 🟢 ต่ำ |
 | **หักคะแนนส่งช้าอัตโนมัติ / เส้นตายเด็ดขาด** | `Assignment.penalty_percent_per_day`, `penalty_max_percent`, `accept_until` ; `Submission.raw_score` / `final_score` | 🟢 ต่ำ |
+| **คืนงานให้ผู้เรียนส่งใหม่หลังตรวจแล้ว** (งล1 ขั้น 6.6 — MVP: ผู้เรียนแจ้งผู้สอน ผู้สอนแก้คะแนนเอง) | ปุ่ม "คืนงาน" ตั้ง `status` กลับเป็น `submitted` + ล้างคะแนน + AuditLog ; ต้องคิดเรื่องส่งช้าหลังคืนงาน | 🟢 ต่ำ |
 | **เก็บประวัติการส่งงานทุกครั้ง** | `Submission.attempt_number` + `is_latest` (เลิก unique `(assignment, student)`) | 🟡 กลาง |
 | **ข้อจำกัดไฟล์ต่องาน** | `Assignment.allowed_file_types`, `max_file_size_mb`, `max_files` | 🟢 ต่ำ |
 | **ตั้งเวลาปล่อยเนื้อหา** | `Content.available_from` | 🟢 ต่ำ |

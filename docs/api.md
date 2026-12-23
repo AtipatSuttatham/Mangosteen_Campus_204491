@@ -179,6 +179,11 @@ raise ApiError("quiz_time_over", status_code=409)
 | `submission_files_required` | 400 | ผู้เรียน: ส่งโดยไม่มีไฟล์ (§14.3) | 6 |
 | `submission_file_limit` | 400 | ผู้เรียน: เกิน 5 ไฟล์ต่อครั้ง (งต1) + `max_files` (§14.3) | 6 |
 | `submission_file_type_not_allowed` | 400 | ผู้เรียน: นามสกุลที่ส่งไม่ได้ (งต1) + `file_name` (§14.3) | 6 |
+| `submission_changed` | 409 | ผู้สอน: บันทึกคะแนนหลังผู้เรียนส่งงานใหม่ (`submitted_at` ไม่ตรงกับที่หน้าเว็บเห็น) (§15) | 6 |
+| `file_preview_unavailable` | 409 | ผู้สอน: ไฟล์ที่ส่งแสดงเป็นข้อความไม่ได้ (ไม่ใช่ `text/` หรือไม่ใช่ UTF-8) (§15) | 6 |
+| `file_preview_too_large` | 409 | ผู้สอน: ไฟล์ข้อความใหญ่เกิน 200 KB + `max_bytes` (§15) | 6 |
+
+รหัสรายช่อง (ใน `fields`) ของขั้น 6.6: `submission_score_over_max` (คะแนนเกินคะแนนเต็ม) ; `max_decimal_places` (รหัสของ DRF — ทศนิยมเกิน 2 ตำแหน่ง)
 
 > token ใช้ไม่ได้ทุกแบบ (หมดอายุ / ลายเซ็นผิด / ถูกยกเลิก / บัญชีถูกระงับระหว่างใช้งาน / ออกก่อนเปลี่ยนรหัสผ่าน) ตอบ `authentication_failed` (401) รหัสเดียว — รหัสย่อยของ Simple JWT (`token_not_valid`, `user_inactive` ฯลฯ) ถูกรวมใน `api_exception_handler`
 
@@ -715,7 +720,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 ### 13.4 สิ่งที่จดลง AuditLog
 
-จดเฉพาะการลบงาน (แบบเดียวกับแบบทดสอบ)
+จดการลบงาน (แบบเดียวกับแบบทดสอบ) ; การให้คะแนน (`grade`) อยู่ใน §15
 
 | การกระทำ | `action` | `object_repr` | `changes` |
 |---|---|---|---|
@@ -756,3 +761,36 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - **ส่งทั้งชุดในคำขอเดียว** (งภ1): ไฟล์ใดไม่ผ่าน → ไม่บันทึกทั้งชุด (งานชุดเดิมยังอยู่) ; error ของไฟล์ 1 ไฟล์ (`submission_file_type_not_allowed` / `content_file_empty` / `content_file_too_large` / `content_file_mismatch`) มี `file_name` บอกว่าไฟล์ไหน
 - เพดานขนาดคำขอ (`settings.MAX_REQUEST_BYTES`) รับ 5 × 20 MB ได้ ; เก็บไฟล์ก่อนล็อก → ล็อกวิชา + งาน + การส่ง แล้วตรวจกติกาซ้ำ (กป1 — ผู้สอนอาจตรวจเสร็จ / เพิ่งเลยกำหนดระหว่างที่ไฟล์กำลังส่ง) → ไม่ผ่านลบไฟล์ที่เพิ่งเก็บ ; ส่งใหม่สำเร็จ → ไฟล์ชุดเดิมลบหลังบันทึกเสร็จ ; เก็บไม่ได้ → 503 `file_upload_failed`
 - ไม่จด AuditLog (การส่งงานไม่อยู่ในรายการ `action` ของ AuditLog)
+
+## 15. ตรวจงาน — ผู้สอน (ก้อน 6 — UC-13)
+
+ขั้น 6.6 — การตัดสินใจอยู่ใน `docs/decisions/block-6.md` หัวข้อ "หน้าตรวจ (ขั้น 6.6)" (งร1 / งล1 / งศ1) ; โค้ดใน `assignments/grading_*.py`
+
+- **สิทธิ์** (`assignments/access.py`): ดู = ผู้สอนเจ้าของ + ผู้ดูแลระบบ (วิชาที่ปิดแล้วยังดูได้) ; ให้คะแนน = ผู้สอนเจ้าของเท่านั้น (ผู้ดูแลระบบ → 403 `assignment_read_only` ; วิชาปิด → 409 `course_closed`) ; คนอื่น → 404
+- **รายชื่อ = ผู้เรียนที่กำลังเรียน** เรียงตามรหัสนักศึกษา — คนที่ถอนแล้วไม่อยู่ในรายชื่อ (เปิด / ให้คะแนนไม่ได้ → 404) แต่การส่งและคะแนนเดิมยังเก็บไว้
+
+### 15.1 ที่อยู่ (ทั้งหมดขึ้นต้นด้วย `/api/v1/courses/{id}/`)
+
+| ที่อยู่ | ส่ง | ได้ | error |
+|---|---|---|---|
+| `GET assignments/{assignment_id}/submissions/` | – | 200 `{summary, results: [roster_row], server_now}` — **ไม่แบ่งหน้า** | 404 |
+| `GET assignments/{assignment_id}/submissions/{student_id}/` | – | 200 `grading_detail` | 404 (ไม่อยู่ในรายชื่อ) |
+| `PUT assignments/{assignment_id}/submissions/{student_id}/grade/` | `{score, feedback?, submitted_at}` | 200 `grading_detail` (ค่าล่าสุด) | 400 / 403 / 404 (ยังไม่ส่ง) / 409 — ด้านล่าง |
+| `GET submission-files/{file_id}/text/` | – | 200 `{id, file_name, text}` | 404 ; 409 `file_preview_unavailable` / `file_preview_too_large` |
+
+**บันทึกคะแนน**
+- `score` 0 ถึง `max_score` ทศนิยมไม่เกิน 2 ตำแหน่ง → 400 `fields.score`: `submission_score_over_max` / `min_value` / `max_decimal_places` ; `feedback` ≤ 5,000 ตัว ข้อความธรรมดา (ไม่ใช่ Markdown)
+- `submitted_at` = ค่าที่ได้จาก `grading_detail` ตอนเปิดงาน — ผู้เรียนส่งใหม่ระหว่างนั้น (ค่าไม่ตรง) → 409 `submission_changed` ไม่บันทึก
+- ครั้งแรก: `status` เป็น `graded` → ผู้เรียนเห็นคะแนนทันที, ส่งใหม่ไม่ได้ (งถ2), คะแนนเต็มของงานล็อก (งธ1) ; แก้ภายหลังได้เสมอ ; ไม่มีการคืนงานให้ส่งใหม่ (งล1)
+- จด AuditLog `grade` ทุกครั้งที่ค่าเปลี่ยน — `changes` เฉพาะช่องที่เปลี่ยน (`score` เป็นข้อความ "9.50", `feedback`) + `status` ตอนตรวจครั้งแรก ; `object_repr` = `"รหัสนักศึกษา — ชื่องาน (รหัสวิชา)"` ; บันทึกค่าเดิมซ้ำ = 200 ไม่จด
+- ล็อก วิชา → งาน → การส่ง (ลำดับเดียวกับการส่งงาน §14.3) ; งานที่ยกเลิกเผยแพร่แล้วยังตรวจได้ ; คนที่ยังไม่ส่งให้คะแนนไม่ได้ (งท1 — ให้ 0 ในก้อน 7)
+
+**ดูไฟล์ในหน้า** (งร1 — เซิร์ฟเวอร์อ่านไฟล์ให้ เพื่อไม่ต้องตั้ง CORS ที่ที่เก็บไฟล์) : เฉพาะชนิด `text/` (`.py .txt .c .java .csv`) ≤ 200 KB ที่เป็น UTF-8 (ตัด BOM) ; `.ipynb` ดาวน์โหลดอย่างเดียว ; รูปเปิดด้วย `file_link` ; ไฟล์อื่นเปิดแท็บใหม่ / ดาวน์โหลด
+
+### 15.2 รูปแบบข้อมูล
+
+- `summary` = `{all, pending, graded, late, not_submitted}` — `late` นับซ้อนกับ `pending` / `graded` (ทั้งหมด = รอตรวจ + ตรวจแล้ว + ยังไม่ส่ง)
+- `roster_row` = `{student, status, submission}` — `status` = `pending` / `graded` / `not_submitted` ; `submission` = `null` หรือ `{id, status, submitted_at, is_late, score, graded_at}` (แบบย่อ ไม่มีไฟล์)
+- `student` = `{id, first_name, last_name, student_or_staff_id}` (`id` = รหัสนักศึกษา — PK)
+- `grading_detail` = `{student, submission, server_now}` — `submission` = `null` (ยังไม่ส่ง) หรือ `{id, status, submitted_at, is_late, note, files: [submission_file], score, feedback, graded_at, graded_by_name}`
+- `server_now` = เวลาเซิร์ฟเวอร์ — หน้าเว็บคิด "เลยกำหนดส่งแล้ว x วัน" จากค่านี้
