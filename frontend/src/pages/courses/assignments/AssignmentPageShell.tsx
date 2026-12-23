@@ -18,6 +18,7 @@ export function AssignmentPageShell({
   courseId,
   course,
   isAdmin,
+  hideTopOnMobile = false,
   state,
   error,
   onRetry,
@@ -27,6 +28,8 @@ export function AssignmentPageShell({
   courseId: string
   course: Course | undefined
   isAdmin: boolean
+  /** มือถือที่เปิดงานของผู้เรียน 1 คนในหน้าตรวจ: ซ่อนแถบส้ม + ปุ่มกลับแท็บงาน (หน้านั้นมีปุ่ม "‹ งานที่ส่ง" ของตัวเอง) */
+  hideTopOnMobile?: boolean
   state: LoadState
   error?: unknown
   onRetry: () => void
@@ -35,12 +38,17 @@ export function AssignmentPageShell({
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-3.5 lg:gap-[18px]">
-      {isAdmin && state !== 'notFound' && <ManagingBanner>{t('coursePage.managingBanner')}</ManagingBanner>}
+      {isAdmin && state !== 'notFound' && (
+        <div className={hideTopOnMobile ? 'max-lg:hidden' : ''}>
+          <ManagingBanner>{t('coursePage.managingBanner')}</ManagingBanner>
+        </div>
+      )}
       <Link
         to={courseId ? `/courses/${courseId}/assignments` : '/courses'}
         className={
           '-ml-1.5 inline-flex min-h-11 w-fit items-center gap-1 rounded-control px-1.5 text-[14.5px] font-semibold ' +
-          'text-brand no-underline hover:bg-track focus-visible:outline-2 focus-visible:outline-accent'
+          'text-brand no-underline hover:bg-track focus-visible:outline-2 focus-visible:outline-accent ' +
+          (hideTopOnMobile ? 'max-lg:hidden' : '')
         }
       >
         <BackIcon />

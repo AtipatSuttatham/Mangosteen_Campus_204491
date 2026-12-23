@@ -47,7 +47,10 @@ export function QuizRoute() {
   return user?.role === 'student' ? <StudentQuizPage /> : <QuizPage />
 }
 
-/** /courses/:courseId/assignments/:assignmentId — ผู้เรียน = หน้าส่งงาน (ขั้น 6.5 ข) ; ผู้สอน / ผู้ดูแลระบบ = หน้าแก้งาน (ขั้น 6.4) */
+/**
+ * /courses/:courseId/assignments/:assignmentId — ผู้เรียน = หน้าส่งงาน (ขั้น 6.5 ข) ;
+ * ผู้สอน / ผู้ดูแลระบบ = หน้างานที่มีแท็บย่อย โจทย์และการตั้งค่า (ขั้น 6.4) / งานที่ส่ง (ขั้น 6.6) ใน <Outlet />
+ */
 export function AssignmentRoute() {
   const { user } = useAuth()
   return user?.role === 'student' ? <StudentAssignmentPage /> : <AssignmentPage />
