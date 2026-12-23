@@ -14,7 +14,9 @@ import * as coursesApi from '../../../api/courses'
 import * as authContext from '../../../auth/AuthContext'
 import { makeModule } from '../content/testData'
 import { makeCourse } from '../testUtils'
+import * as gradingApi from '../../../api/grading'
 import AssignmentPage from './AssignmentPage'
+import AssignmentSettingsTab from './AssignmentSettingsTab'
 import NewAssignmentPage from './NewAssignmentPage'
 import { makeAssignment, makeAttachment } from './testData'
 
@@ -39,6 +41,10 @@ vi.mock('../../../api/assignments', async (importOriginal) => ({
   uploadAttachment: vi.fn(),
   deleteAttachment: vi.fn(),
 }))
+vi.mock('../../../api/grading', async (importOriginal) => ({
+  ...(await importOriginal<typeof gradingApi>()),
+  fetchRoster: vi.fn(),
+}))
 const useAuth = vi.mocked(authContext.useAuth)
 const fetchCourse = vi.mocked(coursesApi.fetchCourse)
 const api = vi.mocked(assignmentsApi)
@@ -52,7 +58,12 @@ function renderPage(path: string) {
     [
       { path: '/courses/:courseId/assignments', element: <p>แท็บงาน</p> },
       { path: '/courses/:courseId/assignments/new', element: <NewAssignmentPage /> },
-      { path: '/courses/:courseId/assignments/:assignmentId', element: <AssignmentPage /> },
+      {
+        path: '/courses/:courseId/assignments/:assignmentId',
+        element: <AssignmentPage />,
+        // แท็บเริ่มต้นของหน้างาน = โจทย์และการตั้งค่า (ขั้น 6.6 ข — เหมือน router.tsx)
+        children: [{ index: true, element: <AssignmentSettingsTab /> }],
+      },
     ],
     { initialEntries: [`/courses/204111-1-2569/assignments/${path}`] },
   )
@@ -69,6 +80,11 @@ beforeEach(() => {
   setRole('teacher')
   fetchCourse.mockResolvedValue(makeCourse())
   vi.mocked(contentApi.fetchModules).mockResolvedValue([makeModule(21)])
+  vi.mocked(gradingApi.fetchRoster).mockResolvedValue({
+    summary: { all: 0, pending: 0, graded: 0, late: 0, not_submitted: 0 },
+    results: [],
+    server_now: '2026-12-20T03:00:00Z',
+  })
 })
 
 describe('หน้าสร้างงาน', () => {

@@ -247,7 +247,7 @@
 | 6.3 | API ผู้สอน: สร้าง / แก้ / เผยแพร่ / ลบงาน + ไฟล์แนบโจทย์ | ✅ | [#122](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/122) |
 | 6.4 | หน้าจอผู้สอน: แท็บ "งาน" + สร้าง / แก้งาน | ✅ | [#123](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/123) |
 | 6.5 | ผู้เรียน: API + แท็บ "งาน" + หน้าส่งงาน (ส่งใหม่ / ส่งช้า) — แบ่ง 2 PR (งฟ1): ก = API, ข = หน้าจอ | ✅ | [#124](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/124), [#125](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/125) |
-| 6.6 | ตรวจงาน: API + หน้าตรวจให้คะแนน (ดูไฟล์ในหน้า) + AuditLog `grade` — แบ่ง 2 PR (งศ1): ก = API, ข = หน้าตรวจ | 🔄 | [#126](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/126) (ก) |
+| 6.6 | ตรวจงาน: API + หน้าตรวจให้คะแนน (ดูไฟล์ในหน้า) + AuditLog `grade` — แบ่ง 2 PR (งศ1): ก = API, ข = หน้าตรวจ | ✅ | [#126](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/126) (ก), [#127](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/127) (ข) |
 | 6.7 | ทดสอบรวม 3 บทบาทใน Chrome + เก็บงาน + เอกสาร | ⬜ | |
 
 #### ก้อน D — deploy ครั้งแรก (D.3–D.4 ทำหลังก้อน 7 ก่อนก้อน 8 — งฐ1 ; การตัดสินใจอยู่ใน [`docs/decisions/deploy.md`](docs/decisions/deploy.md))

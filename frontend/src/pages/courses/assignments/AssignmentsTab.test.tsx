@@ -106,6 +106,16 @@ describe('รายการงาน', () => {
 })
 
 describe('ปุ่มในแถว', () => {
+  it('ปุ่ม "ตรวจงาน" เฉพาะงานที่มีงานรอตรวจ → แท็บงานที่ส่ง กรองรอตรวจ (ขั้น 6.6 ข)', async () => {
+    renderTab()
+    const published = await row('โปรแกรมเลขคู่')
+    expect(within(published).getByRole('link', { name: 'ตรวจงาน โปรแกรมเลขคู่' })).toHaveAttribute(
+      'href',
+      '/courses/204111-1-2569/assignments/1/submissions?filter=pending',
+    )
+    expect(within(await row('งานร่าง')).queryByRole('link', { name: /ตรวจงาน/ })).not.toBeInTheDocument()
+  })
+
   it('เผยแพร่ไม่สำเร็จ (งานเปล่า) → แถบแดงบอกเหตุผล', async () => {
     api.runAssignmentAction.mockRejectedValue(new ApiError(409, 'assignment_empty'))
     const { user } = renderTab()
