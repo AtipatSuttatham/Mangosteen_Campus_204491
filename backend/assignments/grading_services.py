@@ -187,7 +187,7 @@ def grade_submission(
 # ---------- ดูไฟล์ในหน้า ----------
 
 # ไฟล์ข้อความที่ใหญ่กว่านี้ไม่แสดงในหน้า (ให้ดาวน์โหลดแทน) — โค้ดการบ้านปกติไม่กี่ KB ;
-# **แก้ค่านี้ต้องแก้ TEXT_PREVIEW_MAX_BYTES ใน frontend/src/pages/courses/grading/ ด้วย**
+# **แก้ค่านี้ต้องแก้ข้อความ file_preview_too_large ("200 KB") ใน frontend/src/i18n/locales/th.ts ด้วย**
 TEXT_PREVIEW_MAX_BYTES = 200 * 1024
 
 

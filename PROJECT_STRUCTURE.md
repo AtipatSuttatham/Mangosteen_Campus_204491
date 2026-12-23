@@ -200,9 +200,9 @@ Mangosteen_Campus_204491/
 │   │       ├── test_quiz_permissions_api.py  test สิทธิ์ (ผู้ดูแลระบบดูอย่างเดียว, คนอื่น 404, วิชาที่ปิด)
 │   │       ├── test_models.py  test ตาราง (ค่าเริ่มต้น, constraint ทุกข้อ, ตัวหลอก / คำตอบซ้ำ, กำลังทำได้ครั้งละ 1, PROTECT, ชื่อไฟล์สุ่ม, ลบไฟล์ตามแถว)
 │   │       └── test_admin.py   test หน้า /admin/ ของทั้ง 7 ตาราง (เปิดได้, เพิ่ม / แก้ / ลบไม่ได้)
-│   ├── assignments/          app งานที่มอบหมาย (ก้อน 6 — ตาราง 6.2 + API ผู้สอน 6.3 + API ผู้เรียน 6.5 ก)
+│   ├── assignments/          app งานที่มอบหมาย (ก้อน 6 — ตาราง 6.2 + API ผู้สอน 6.3 + API ผู้เรียน 6.5 ก + API ตรวจงาน 6.6 ก)
 │   │   ├── models.py         ตาราง Assignment (กำหนดส่ง / รับส่งช้า / คะแนนเต็ม / เคยเผยแพร่), AssignmentAttachment, Submission (1 แถวต่อคนต่องาน + คะแนน), SubmissionFile + กฎที่ฐานข้อมูลบังคับ
-│   │   ├── urls.py           ที่อยู่ …/assignments/… และ …/assignment-attachments/… (docs/api.md §13)
+│   │   ├── urls.py           ที่อยู่ …/assignments/…, …/assignment-attachments/… และ …/submission-files/… (docs/api.md §13–§15)
 │   │   ├── views.py          API ผู้สอน: รายการ / สร้าง / แก้ / เผยแพร่ / ลบงาน + แนบ / ลบไฟล์โจทย์
 │   │   ├── access.py         ตรวจสิทธิ์: ผู้สอนเจ้าของแก้ได้, ผู้ดูแลระบบดูอย่างเดียว, คนอื่น 404
 │   │   ├── serializers.py    ตรวจข้อมูลที่รับ + จัดรูปงาน / ไฟล์แนบที่ส่งออก
@@ -212,6 +212,9 @@ Mangosteen_Campus_204491/
 │   │   ├── student_services.py  กติกาการส่งของผู้เรียน (งถ2): ส่งได้ไหม / จะเป็นส่งช้าไหม + ตรวจ / เก็บไฟล์ + บันทึกการส่ง
 │   │   ├── student_serializers.py  ข้อมูลงานฉบับผู้เรียน (การส่งของฉัน, submit_block, would_be_late) + ตัวรับไฟล์ที่ส่ง
 │   │   ├── student_views.py  API ผู้เรียน: GET รายการ / รายละเอียด (views.py สลับมาให้) + POST …/submission/ (docs/api.md §14)
+│   │   ├── grading_services.py  กติกาตรวจงาน (6.6): รายชื่อ + ตัวเลขบนปุ่มกรอง, บันทึกคะแนน (0–คะแนนเต็ม, submission_changed, AuditLog grade), อ่านไฟล์ข้อความ ≤ 200 KB (งร1)
+│   │   ├── grading_serializers.py  ข้อมูลหน้าตรวจ (แถวในรายชื่อ, การส่งแบบเต็ม) + ตัวรับคะแนน
+│   │   ├── grading_views.py  API ตรวจงาน: GET …/submissions/, …/submissions/{id ผู้เรียน}/, PUT …/grade/, GET submission-files/{id}/text/ (docs/api.md §15)
 │   │   ├── signals.py        ลบไฟล์โจทย์ / ไฟล์ที่ส่งตามเมื่อแถวถูกลบ หลังบันทึกเสร็จ
 │   │   ├── admin.py          หน้า /admin/ ดูตารางงานทั้ง 4 ได้อย่างเดียว
 │   │   ├── apps.py           ข้อมูลประจำ app (ผูก signals ตอนเริ่ม)
@@ -225,6 +228,9 @@ Mangosteen_Campus_204491/
 │   │       ├── test_student_assignment_api.py  test รายการ / รายละเอียดของผู้เรียน (ใครเห็นอะไร, คะแนนก่อนตรวจ, สถานะการส่ง)
 │   │       ├── test_submission_api.py  test ส่ง / ส่งใหม่ ครบตาราง งถ2 + ไฟล์ทั้งชุด (งภ1) + ตรวจซ้ำหลังเก็บไฟล์ (กป1) + สิทธิ์
 │   │       ├── test_submission_rules.py  test ชนิด / จำนวนไฟล์ที่ผู้เรียนส่ง + เพดานขนาดคำขอ
+│   │       ├── test_grading_list_api.py  test รายชื่อหน้าตรวจ (เรียงรหัส, ถอนแล้วไม่อยู่, ส่งช้านับซ้อน, จำนวนคำสั่งคงที่) + งานของผู้เรียน 1 คน
+│   │       ├── test_grade_api.py  test บันทึกคะแนน (ช่วงคะแนน, แก้ภายหลัง + AuditLog grade, ส่งใหม่ระหว่างตรวจ, สิทธิ์, วิชาปิด)
+│   │       ├── test_file_preview_api.py  test อ่านไฟล์ข้อความในหน้าตรวจ (UTF-8 / BOM, .ipynb ไม่แสดง, TIS-620, เพดาน 200 KB, สิทธิ์)
 │   │       └── test_attachment_api.py  test ไฟล์โจทย์ (ชนิดที่รับ, จำนวน, ไฟล์ไม่ค้างเมื่อไม่สำเร็จ, ลบ)
 │   └── common/               app ของใช้ร่วมกันทุก app
 │       ├── models.py         TimeStampedModel — ต้นแบบที่เพิ่ม created_at / updated_at ให้ทุกตาราง
