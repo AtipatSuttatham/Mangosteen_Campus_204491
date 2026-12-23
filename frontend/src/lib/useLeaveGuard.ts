@@ -14,7 +14,7 @@
  *   {leave.asking && <ConfirmDialog … onConfirm={leave.proceed} onCancel={leave.stay} />}
  */
 import { useCallback, useEffect, useState } from 'react'
-import { useBlocker } from 'react-router'
+import { useBlocker, type BlockerFunction } from 'react-router'
 
 /** ตัวเฝ้าที่ทำงานอยู่ตอนนี้ (มีได้ทีละหน้า) — รับ "สิ่งที่จะทำถ้าผู้ใช้ยืนยันว่าออก" */
 let activeGuard: ((leave: () => void) => void) | null = null
@@ -28,10 +28,15 @@ export function requestLeave(leave: () => void): void {
   else leave()
 }
 
-/** ถามยืนยันก่อนออกจากหน้า ขณะที่ active เป็นจริง */
-export function useLeaveGuard(active: boolean) {
+/**
+ * ถามยืนยันก่อนออกจากหน้า ขณะที่ active เป็นจริง
+ * shouldBlock (ไม่บังคับ — ขั้น 6.6 ข): ตัดสินตอนกำลังเปลี่ยนหน้าว่าจะถามไหม แทนการใช้ active ตรง ๆ
+ *   ใช้เมื่อ (1) บางการเปลี่ยนที่อยู่ไม่ทำให้ข้อมูลหาย เช่น เปลี่ยนตัวกรองใน ?filter= ของหน้าตรวจ และ
+ *   (2) ต้องปล่อยให้เปลี่ยนหน้าทันทีหลังบันทึกเสร็จ (อ่านค่าจาก ref ได้ก่อน React วาดหน้าใหม่)
+ */
+export function useLeaveGuard(active: boolean, shouldBlock?: BlockerFunction) {
   // 🅱 การเปลี่ยนหน้าภายในเว็บ
-  const blocker = useBlocker(active)
+  const blocker = useBlocker(shouldBlock ?? active)
   // 🅲 สิ่งที่รอทำหลังผู้ใช้ยืนยัน (จากปุ่มออกจากระบบ)
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null)
 
