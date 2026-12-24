@@ -264,7 +264,7 @@ Mangosteen_Campus_204491/
 │   ├── index.html            หน้า HTML หลัก — React วาดหน้าจอทั้งหมดลงใน <div id="root">
 │   ├── package.json          รายการแพ็กเกจ + คำสั่งที่ใช้บ่อย (ดูตารางคำสั่งด้านล่าง) + ล็อกรุ่น pnpm
 │   ├── pnpm-lock.yaml        ล็อกเวอร์ชันแพ็กเกจทุกตัว — pnpm สร้างให้ ห้ามแก้มือ
-│   ├── vite.config.ts        ตั้งค่า Vite: พอร์ต 5180, ส่งต่อ /api ไป backend (8008), Tailwind, ตั้งค่า Vitest
+│   ├── vite.config.ts        ตั้งค่า Vite: พอร์ต 5180, ส่งต่อ /api ไป backend (8008), Tailwind, ตั้งค่า Vitest (ตอน test อ่านโฟลเดอร์ ../docs ได้ — pageMap.test.ts)
 │   ├── eslint.config.js      ตั้งค่า ESLint (ตรวจคุณภาพโค้ด TypeScript/React)
 │   ├── .prettierrc.json      ตั้งค่า Prettier (จัดรูปแบบโค้ด): ไม่ใส่ ; , เครื่องหมายคำพูดเดี่ยว, บรรทัดไม่เกิน 110 ตัวอักษร
 │   ├── .prettierignore       ไฟล์ที่ Prettier ข้าม (dist, pnpm-lock.yaml, public)
@@ -279,6 +279,7 @@ Mangosteen_Campus_204491/
 │       ├── router.tsx        แผนที่ของหน้าทั้งหมด appRoutes (/login, /, /profile, /users, /users/import, /courses (+ แท็บ quizzes), /courses/:id/quizzes/:quizId (ผู้สอน: /questions | settings | results + หน้า "ดู" …/results/:studentId ; ผู้เรียน: หน้าก่อนเริ่มทำ), /dev/...) + ยามหน้าประตู ; ที่อยู่อื่น → หน้าแรก ; createAppRouter() ; หน้าส่วนใหญ่โหลดแยกไฟล์ด้วย lazyPage() + Suspense / errorElement (ขั้น D.2 ช)
 │       ├── index.css         CSS หลัก: โหลด Tailwind + ธีมของระบบ (@theme: สี, ฟอนต์, มุมโค้ง, ภาพเคลื่อนไหวเมนูลิ้นชัก — ตรงกับ canvas)
 │       ├── theme.test.ts     ตรวจว่าสีขอบช่องกรอกในธีมต่างจากพื้นอย่างน้อย 3:1 (งบ1)
+│       ├── pageMap.test.ts   ตรวจว่าทุกหน้าใน appRoutes มีแถวใน docs/page-map.md และทุกแถวยังมีหน้าจริง (งห1 — อ่าน .md ด้วย ?raw)
 │       ├── auth/             ระบบเข้าสู่ระบบฝั่งหน้าเว็บ (docs/api.md §6.3)
 │       │   ├── session.ts    ที่เก็บ access token (ในหน่วยความจำ) + ตัวแลกบัตรครั้งเดียวต่อรอบ (กันหลายแท็บด้วย Web Locks)
 │       │   ├── AuthContext.ts  ข้อมูลกลาง (สถานะ / ผู้ใช้ / login / logout / updateUser / acceptSession) + hook useAuth()
@@ -647,6 +648,8 @@ Mangosteen_Campus_204491/
     ├── api.md                มาตรฐาน API: ที่อยู่ /api/v1/, รูปแบบ error กลาง, ตารางรหัส error, CORS
     ├── architecture.md       สถาปัตยกรรม: โค้ดแต่ละชั้นทำงานร่วมกันอย่างไร (แผนภาพ Mermaid), ตัวอย่างเดินทางครบวง,
     │                         การเข้าสู่ระบบ, เส้นทางของ error, ตาราง "อยากแก้เรื่องนี้ต้องไปที่ไหน"
+    ├── page-map.md           แผนที่หน้าเว็บ: 1 ที่อยู่หน้า = 1 แถว → หน้าของแต่ละบทบาท / โฟลเดอร์และไฟล์หลัก / API → app ใน backend / หมวดข้อความ
+    │                         (งห1) — frontend/src/pageMap.test.ts แดงถ้าแถวไม่ตรงกับ router.tsx
     ├── deployment.md         ขั้นตอน deploy ทำจริง: ส่วนที่ 1 สมัครบริการ + เตรียมค่าลับ (D.3 — Supabase → B2 → Render → UptimeRobot) ; ส่วนที่ 2 deploy / ดูแลระบบ (D.4)
     ├── report-notes.md       วัตถุดิบสำหรับเขียนรายงานฉบับสมบูรณ์ รายก้อน (ทำอะไร / ต้องเขียนอะไรในรายงาน / การทดสอบ)
     │                         — เติมทุกครั้งที่ปิดก้อน

@@ -19,6 +19,7 @@
    - [`docs/database-fields.md`](docs/database-fields.md) — quick reference ราย field
    - [`docs/database-erd.md`](docs/database-erd.md) — ERD (Mermaid)
    - [`docs/architecture.md`](docs/architecture.md) — โค้ดแต่ละชั้นทำงานร่วมกันอย่างไร (อัปเดตเมื่อเพิ่ม app / ชั้นใหม่)
+   - [`docs/page-map.md`](docs/page-map.md) — แผนที่หน้าเว็บ: แก้หน้านี้ต้องแก้ไฟล์ไหน — **เพิ่ม / ย้ายหน้าต้องแก้แถวใน PR เดียวกัน** (`pageMap.test.ts` แดงถ้าลืม — งห1)
    - [`docs/report-notes.md`](docs/report-notes.md) — วัตถุดิบสำหรับรายงานฉบับสมบูรณ์ — **เติมใน PR เก็บงานท้ายทุกก้อน**
    - [`docs/api.md`](docs/api.md) — **มาตรฐาน API**: ที่อยู่ `/api/v1/`, รูปแบบ error กลาง `{code, detail, fields}`, ตารางรหัส error, CORS — **อ่านก่อนสร้าง/เรียก API ทุกครั้ง**
 
