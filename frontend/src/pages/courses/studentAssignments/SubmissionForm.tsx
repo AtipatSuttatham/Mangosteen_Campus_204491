@@ -15,7 +15,9 @@
  *
  * ส่วนทำงานอยู่ใน useSubmission.ts — ไฟล์นี้แค่แสดงผลและส่งเหตุการณ์กลับ
  * โฟกัส (กติกาโฟกัส กภ1 / กฮ1): เริ่มส่ง → หัวกล่องความคืบหน้า ; หยุด → หัวฟอร์ม ;
- * เซิร์ฟเวอร์ไม่รับไฟล์ → ปุ่ม ✕ ของไฟล์นั้น (เอาออกได้ทันที)
+ * เซิร์ฟเวอร์ไม่รับไฟล์ → ปุ่ม ✕ ของไฟล์นั้น (เอาออกได้ทันที) ;
+ * กด ✕ เอาไฟล์ออก → ปุ่มเลือกไฟล์ (ปุ่ม ✕ หายไปพร้อมแถว ถ้าไม่ย้ายโฟกัส Chrome จะทิ้งไปต้นหน้า —
+ * แบบเดียวกับไฟล์ประกอบโจทย์ของผู้สอนใน AttachmentsField.tsx ; พบตอนทดสอบขั้น 6.7)
  */
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -60,6 +62,7 @@ export function SubmissionForm({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const progressRef = useRef<HTMLParagraphElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const chooseRef = useRef<HTMLButtonElement>(null)
   const [dragging, setDragging] = useState(false)
   const { picked, phase, feedback, again } = state
   const busy = phase !== 'idle'
@@ -128,7 +131,14 @@ export function SubmissionForm({
             <PickedRow
               key={item.key}
               item={item}
-              onRemove={busy ? undefined : () => state.remove(item.key)}
+              onRemove={
+                busy
+                  ? undefined
+                  : () => {
+                      state.remove(item.key)
+                      chooseRef.current?.focus()
+                    }
+              }
             />
           ))}
         </ul>
@@ -152,6 +162,7 @@ export function SubmissionForm({
             }}
           />
           <button
+            ref={chooseRef}
             type="button"
             aria-describedby={state.tooMany ? `${ids}-hint ${ids}-too-many` : `${ids}-hint`}
             onClick={() => inputRef.current?.click()}

@@ -84,7 +84,10 @@ export function GradingPanel({
       </PanelCard>
     )
   }
-  if (query.isError) {
+  // มีข้อมูลแล้วแต่การโหลดซ้ำเบื้องหลังล้มเหลว (ขอลิงก์ใหม่ทุก ~50 นาที / กลับมาที่แท็บ / ล้างแคชหลังบันทึก)
+  // → แสดงข้อมูลเดิมต่อ ไม่สลับเป็นกล่อง error — ไม่งั้นคะแนนและข้อเสนอแนะที่พิมพ์ค้างไว้หายไปพร้อมแถบคะแนน
+  // (React Query เก็บ data เดิมไว้แม้ isError เป็น true ; พบตอนตรวจโค้ดขั้น 6.7)
+  if (query.data === undefined) {
     const notFound = query.error instanceof ApiError && query.error.status === 404
     return (
       <PanelCard>

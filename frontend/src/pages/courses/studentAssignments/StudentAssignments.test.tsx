@@ -156,6 +156,17 @@ describe('หน้าส่งงาน', () => {
     expect(screen.getByRole('link', { name: 'ดาวน์โหลด calculate_gpa.py' })).toBeInTheDocument()
   })
 
+  it('กด ✕ เอาไฟล์ออก → โฟกัสไปปุ่มเลือกไฟล์ ไม่หลุดไปต้นหน้า (กติกาโฟกัส — พบตอนทดสอบขั้น 6.7)', async () => {
+    fetchStudentAssignment.mockResolvedValue(makeStudentAssignment(5))
+    const { user } = renderAt(`/courses/${COURSE_ID}/assignments/5`)
+    await screen.findByRole('heading', { level: 1 })
+    await user.upload(fileInput(), [makeFile('a.py'), makeFile('b.py')])
+
+    await user.click(screen.getByRole('button', { name: 'เอาไฟล์ a.py ออก' }))
+    expect(screen.queryByText('a.py')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /ลากไฟล์มาวาง/ })).toHaveFocus()
+  })
+
   it('เปลี่ยนไฟล์ที่ส่ง: เลือกชุดใหม่ทั้งชุด ; "เก็บงานเดิมไว้" กลับไปเห็นชุดเดิม (งย1)', async () => {
     fetchStudentAssignment.mockResolvedValue(makeStudentAssignment(5, { my_submission: makeSubmission() }))
     const { user } = renderAt(`/courses/${COURSE_ID}/assignments/5`)
