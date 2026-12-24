@@ -83,7 +83,7 @@ function renderTab(path: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  return { user: userEvent.setup(), router }
+  return { user: userEvent.setup(), router, queryClient }
 }
 
 /** จำลองจอกว้าง ≥ 1024px (jsdom ไม่มี matchMedia) */
@@ -195,6 +195,41 @@ describe('ให้คะแนน', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/ส่งงานใหม่/)
     expect(screen.getByLabelText('คะแนน')).toHaveValue('8')
     await waitFor(() => expect(api.fetchGradingDetail).toHaveBeenCalledTimes(2))
+  })
+
+  it('โหลดงานซ้ำเบื้องหลังล้มเหลว → หน้าตรวจยังอยู่ คะแนนที่พิมพ์ไม่หาย (พบตอนตรวจโค้ดขั้น 6.7)', async () => {
+    const { user, queryClient } = renderTab('submissions/670510002')
+    await user.type(await screen.findByLabelText('คะแนน'), '8')
+    api.fetchGradingDetail.mockRejectedValue(new ApiError(503, 'unknown'))
+    api.fetchRoster.mockRejectedValue(new ApiError(503, 'unknown'))
+    await queryClient.refetchQueries()
+    // รอจนแคชเป็นสถานะ error จริง (ข้อมูลเดิมยังอยู่) แล้วหน้าวาดใหม่ตามนั้น
+    await waitFor(() =>
+      expect(queryClient.getQueryCache().findAll({ queryKey: ['grading-detail'] })[0]!.state.status).toBe(
+        'error',
+      ),
+    )
+    expect(screen.queryByText('โหลดงานที่ส่งไม่สำเร็จ')).not.toBeInTheDocument()
+    expect(screen.queryByText('โหลดรายชื่อไม่สำเร็จ')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('คะแนน')).toHaveValue('8')
+  })
+
+  it('ผู้เรียนส่งใหม่แล้วหน้าโหลดซ้ำเงียบ ๆ → บันทึกยังส่ง submitted_at ของชุดที่เปิดดู ได้ 409 ก่อน ; บันทึกอีกครั้งใช้ชุดใหม่', async () => {
+    const { user, queryClient } = renderTab('submissions/670510002')
+    await user.type(await screen.findByLabelText('คะแนน'), '8')
+    const resubmitted = detailOf('670510002', makeGradingSubmission({ submitted_at: '2026-11-27T09:00:00Z' }))
+    api.fetchGradingDetail.mockResolvedValue(resubmitted)
+    await queryClient.refetchQueries({ queryKey: ['grading-detail'] })
+
+    api.saveGrade.mockRejectedValueOnce(new ApiError(409, 'submission_changed'))
+    await user.click(screen.getByRole('button', { name: 'บันทึกโดยยังไม่ไปคนถัดไป' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ส่งงานใหม่/)
+    expect(api.saveGrade.mock.calls[0]![3].submitted_at).toBe('2026-11-26T14:30:00Z')
+
+    api.saveGrade.mockResolvedValueOnce(resubmitted)
+    await user.click(screen.getByRole('button', { name: 'บันทึกโดยยังไม่ไปคนถัดไป' }))
+    await waitFor(() => expect(api.saveGrade).toHaveBeenCalledTimes(2))
+    expect(api.saveGrade.mock.calls[1]![3].submitted_at).toBe('2026-11-27T09:00:00Z')
   })
 
   it('พิมพ์คะแนนค้างแล้วกดกลับรายชื่อ → ถามก่อน ; อยู่ต่อ = ค่ายังอยู่', async () => {

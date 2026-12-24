@@ -6,6 +6,11 @@
  *     → ส่งพร้อม submitted_at ที่เห็น → สำเร็จ: ใส่ข้อมูลล่าสุดลงแคช + ล้างแคชรายชื่อ / แท็บงาน
  *     → ผู้เรียนส่งใหม่ระหว่างนั้น (409 submission_changed): โหลดงานชุดใหม่ คะแนนที่พิมพ์ยังอยู่ในช่อง
  *
+ * submitted_at ที่ส่งไป = ของชุดที่ผู้สอน "เปิดดูอยู่" (seenAtRef) ไม่ใช่ค่าล่าสุดจาก props —
+ * หน้าโหลดงานซ้ำเบื้องหลังได้ (ขอลิงก์ใหม่ทุก ~50 นาที / ล้างแคช) ถ้าผู้เรียนส่งใหม่พอดี ไฟล์บนจอจะเปลี่ยนเงียบ ๆ
+ * ถ้าส่งค่าล่าสุดไป เซิร์ฟเวอร์จะรับคะแนนของงานที่ผู้สอนอาจยังไม่ได้อ่าน ; ส่งค่าเดิม → ได้ 409 → ขึ้นข้อความ
+ * "ผู้เรียนส่งงานใหม่" ให้ดูก่อน แล้วค่อยรับชุดใหม่เป็นชุดที่เห็น (พบตอนตรวจโค้ดขั้น 6.7)
+ *
  * ค่าในช่องเริ่มจากคะแนนที่บันทึกไว้ (ตรวจแล้ว = แก้ได้) ; หน้าเรียกใช้ใส่ key = รหัสผู้เรียน ให้เปลี่ยนคนแล้วเริ่มใหม่
  * dirtyRef ให้ตัวกันออกจากหน้าอ่านค่าล่าสุดได้ทันทีหลังบันทึก (ก่อน React วาดหน้าใหม่) — ไม่งั้น
  * "บันทึกและไปคนถัดไป" จะถูกถาม "ออกโดยไม่บันทึก?" ทั้งที่เพิ่งบันทึก
@@ -51,6 +56,8 @@ export function useGradeForm({
 
   const dirty = !sameScore(score, submission.score) || feedback.trim() !== submission.feedback
   const dirtyRef = useRef(dirty)
+  /** submitted_at ของชุดที่ผู้สอนเห็นตอนเปิดหน้า / ตอนรับทราบการส่งใหม่ล่าสุด — ดูหัวไฟล์ */
+  const seenAtRef = useRef(submission.submitted_at)
   useEffect(() => {
     dirtyRef.current = dirty
   }, [dirty])
@@ -81,11 +88,12 @@ export function useGradeForm({
       const detail = await saveGrade(courseId, assignmentId, studentId, {
         score: score.trim(),
         feedback: feedback.trim(),
-        submitted_at: submission.submitted_at,
+        submitted_at: seenAtRef.current,
       })
       queryClient.setQueryData(gradingDetailKey(courseId, assignmentId, studentId), detail)
       // ค่าในช่องตรงกับที่บันทึกแล้ว — ปล่อยให้เปลี่ยนหน้าได้ทันที
       dirtyRef.current = false
+      seenAtRef.current = detail.submission?.submitted_at ?? seenAtRef.current
       setScore(scoreInputValue(detail.submission?.score ?? null))
       setFeedback(detail.submission?.feedback ?? '')
       setJustSaved(true)
@@ -97,7 +105,12 @@ export function useGradeForm({
       else setErrorCode(error?.code ?? 'unknown')
       // ผู้เรียนส่งใหม่ / สถานะเปลี่ยน → ดึงงานชุดล่าสุดมาให้ดูก่อน (ค่าที่พิมพ์ยังอยู่)
       if (error?.code === 'submission_changed' || error?.status === 404) {
-        void refreshGrading(queryClient, courseId, assignmentId)
+        await refreshGrading(queryClient, courseId, assignmentId)
+        // ข้อความแจ้งขึ้นแล้ว + จอแสดงชุดล่าสุดแล้ว → ถือว่าผู้สอนเห็นชุดนี้ ; บันทึกครั้งถัดไปใช้ค่านี้
+        const latest = queryClient.getQueryData<GradingDetail>(
+          gradingDetailKey(courseId, assignmentId, studentId),
+        )
+        if (latest?.submission) seenAtRef.current = latest.submission.submitted_at
       }
       return { kind: 'failed' }
     } finally {

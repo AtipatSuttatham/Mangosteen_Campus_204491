@@ -64,7 +64,8 @@ export default function SubmissionsTab() {
       </Card>
     )
   }
-  if (rosterQuery.isError || !roster) {
+  // มีรายชื่อแล้วแต่โหลดซ้ำเบื้องหลังล้มเหลว → แสดงรายชื่อเดิมต่อ (หน้าตรวจด้านในยังอยู่ ค่าที่พิมพ์ไม่หาย) — เหตุผลเดียวกับ GradingPanel
+  if (!roster) {
     return (
       <Card>
         <StateMessage>
