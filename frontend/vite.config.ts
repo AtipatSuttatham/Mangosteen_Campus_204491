@@ -36,6 +36,9 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+    // ตอนรัน test เท่านั้น: ให้อ่านไฟล์ในโฟลเดอร์ ../docs ได้ (pageMap.test.ts อ่าน docs/page-map.md — งห1)
+    // ปกติ Vite ไม่ยอมให้อ่านไฟล์นอกโฟลเดอร์ frontend ; อนุญาตทั้งโฟลเดอร์ (ไม่ใช่ไฟล์เดียว) เพราะ Vite เทียบที่อยู่ที่มี ?raw ต่อท้ายด้วย ; ไม่เปิดตอน pnpm dev
+    fs: process.env.VITEST ? { allow: ['.', '../docs'] } : undefined,
   },
 
   // --- Vitest (pnpm test) ---

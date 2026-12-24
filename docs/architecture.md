@@ -238,12 +238,21 @@ flowchart LR
 | เพิ่ม API ใหม่ | `<app>/urls.py` → `views.py` → `serializers.py` / `services.py` + test ใน `<app>/tests/` | ฟังก์ชันใน `api/<เรื่อง>.ts` + ชนิดข้อมูล |
 | เพิ่ม / แก้ตาราง | `<app>/models.py` → `uv run python manage.py makemigrations` + `admin.py` (ดูอย่างเดียว) | ชนิดข้อมูลใน `api/*.ts` |
 | สิทธิ์ใครทำอะไรได้ | `academics/access.py`, `content/access.py` | ซ่อนปุ่ม/เมนูให้ตรง (`navigation.ts`, `guards.tsx`) — แต่ backend ต้องตรวจเสมอ |
-| เพิ่มหน้าใหม่ | — | `pages/...` + `router.tsx` (ใช้ `lazyPage(() => import(...))` แบบหน้าอื่น) + เมนูใน `navigation.ts` + ข้อความ `th.ts` |
+| เพิ่มหน้าใหม่ | — | `pages/...` + `router.tsx` (ใช้ `lazyPage(() => import(...))` แบบหน้าอื่น ; สลับตามบทบาทใน `pages/courses/CourseRoutes.tsx`) + เมนูใน `navigation.ts` + ข้อความ `th.ts` + **แถวใน [`page-map.md`](page-map.md)** (`pageMap.test.ts` แดงถ้าลืม) |
+| แก้หน้าที่มีอยู่ | ดู [`page-map.md`](page-map.md) — แต่ละหน้าใช้โฟลเดอร์ / API / app ไหน | 〃 |
 | ข้อความบนจอ | — | `i18n/locales/th.ts` เท่านั้น |
 | สี / ฟอนต์ / มุมโค้ง | — | `index.css` (`@theme`) — ห้ามใส่ hex ในหน้าจอ |
 | ชิ้นส่วนหน้าจอกลาง | — | `components/ui/` + ตัวอย่างใน `/dev/components` |
+| เมนูด้านข้าง / เมนูมือถือ | — | `components/layout/navigation.ts` (รายการเมนู + บทบาทที่เห็น), `AppShell.tsx`, `NavMenu.tsx`, `MobileDrawer.tsx` |
+| ตัวโหลดระหว่างเปิดหน้า / กล่อง "เว็บมีรุ่นใหม่" | — | `components/layout/PageLoading.tsx`, `RouteError.tsx`, `lib/lazyPage.ts` |
+| เรียก API / แลกบัตร / ส่งไฟล์ | — | `api/client.ts` (`apiFetch`), `api/upload.ts` (XHR — ความคืบหน้า / ยกเลิก) |
+| รหัส error ใหม่ | `ApiError` ที่จุดที่ส่ง + ตารางใน [`api.md`](api.md) | หมวด `errors` ใน `th.ts` (แปลผ่าน `api/errors.ts`) — **แก้ครบ 3 ที่** |
+| วันที่ / เวลา (พ.ศ.) | เก็บ UTC | `lib/datetime.ts` (`formatDateTime`) ; ช่องกรอก `components/ui/DateTimeField.tsx` |
+| แคช / ถามก่อนออกจากหน้า | — | `pages/courses/courseCache.ts` (ชื่อแคชที่เดียว) ; `lib/useLeaveGuard.ts` |
 | ชนิด / ขนาดไฟล์เนื้อหา | `content/file_types.py` + เพดานใน `config/settings.py` | **`pages/courses/content/fileRules.ts` ต้องแก้คู่กัน** |
 | ชนิด / จำนวนไฟล์โจทย์ของงาน | `assignments/file_types.py` (ต่อยอดจากตารางของเนื้อหา) | `pages/courses/assignments/assignmentFileRules.ts` + ข้อความใน `th.ts` (`assignments.fileRules`, `assignment_file_type_not_allowed`, `assignment_attachment_limit`) |
+| ชนิดไฟล์ประกอบโจทย์แบบทดสอบ | ใช้ตารางของเนื้อหา `content/file_types.py` (ผ่าน `assessments/question_services.py`) | **`pages/courses/quizzes/quizFileRules.ts` ต้องตรงกัน** |
+| รูปแบบรหัสรายวิชา `รหัสวิชา-ภาค-ปี` | `academics/course_ids.py` | **`lib/courseId.ts` (`parseCourseId`) ต้องแก้คู่กัน** |
 | กติกาลิงก์ YouTube | `content/youtube.py` | **`youtubeVideoId()` ใน `content/contentLabels.ts` ต้องแก้คู่กัน** |
 | จดประวัติ | เรียก `log_action()` ใน `services.py` / `views.py` ภายใน transaction | — |
 | ตั้งค่าระบบ / ที่เก็บไฟล์ | `config/settings.py` + `.env` | `vite.config.ts` (พอร์ต / proxy) |

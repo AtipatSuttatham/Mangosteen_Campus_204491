@@ -15,7 +15,7 @@
 | ยูสเคสที่ทำแล้ว | UC-01, 02, 04, 07, 08, 09, 10, 11, 13, 15, 16, 17 (12 จาก 19 — UC-10 / 16 ยังขาดเติมคำ + อัตนัยแบบสั้น ; UC-13 ทำส่วนชิ้นงานแล้ว ส่วนตรวจอัตนัยอยู่ในก้อน 5 ส่วนที่ 2) |
 | ตารางที่ทำแล้ว | 17 จาก 21 — `User`, `AuditLog`, `Course`, `Enrollment`, `Module`, `Content`, `Quiz`, `Question`, `QuestionMedia`, `Choice`, `MatchingPair`, `QuizAttempt`, `Answer`, `Assignment`, `AssignmentAttachment`, `Submission`, `SubmissionFile` (ไม่นับตาราง cache ของ Django ที่ใช้เก็บตัวนับ — D.2 ก) |
 | จำนวน PR ที่ merge | 127 (PR #1–#127) + PR ขั้น 6.7 |
-| test อัตโนมัติ | **2,213 test** — backend **1,269** (pytest ; 89 ไฟล์ในโฟลเดอร์ `tests/` รวมไฟล์ตั้งค่า / ตัวช่วย) · frontend **944** (vitest, 75 ไฟล์) — รันทุก PR ใน CI |
+| test อัตโนมัติ | **2,217 test** — backend **1,269** (pytest ; 89 ไฟล์ในโฟลเดอร์ `tests/` รวมไฟล์ตั้งค่า / ตัวช่วย) · frontend **948** (vitest, 76 ไฟล์) — รันทุก PR ใน CI |
 | จำนวนไฟล์ใน repo | **652 ไฟล์** — frontend 347 · backend 237 (migration 16) · sample-files 38 · docs 16 · ไฟล์ที่ root 13 · CI 1 |
 | ชนิดไฟล์ | `.py` 234 · `.tsx` 210 · `.ts` 126 · `.md` 24 · อื่น ๆ (ไฟล์ตัวอย่าง / ตั้งค่า / ไฟล์ล็อกแพ็กเกจ / โลโก้ / Dockerfile) 58 |
 | จำนวนบรรทัดที่เขียนเอง | **ราว 83,900 บรรทัด** — frontend (`frontend/src`) ~53,900 · backend (Python) ~30,000 ; เอกสาร `.md` อีก ~6,000 (ไม่นับไฟล์ล็อกแพ็กเกจที่เครื่องมือสร้างเอง) |
