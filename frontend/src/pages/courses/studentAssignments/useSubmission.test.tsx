@@ -155,6 +155,26 @@ describe('useSubmission', () => {
     expect(submitAssignment.mock.calls[1]![2].files.map((file) => file.name)).toEqual(['a.py'])
   })
 
+  it('เอาไฟล์ที่เซิร์ฟเวอร์ไม่รับออกแล้ว → ข้อความ "ไฟล์ … ส่งไม่ได้" หายด้วย ; เอาไฟล์อื่นออก ข้อความยังอยู่', async () => {
+    submitAssignment.mockRejectedValue(
+      new ApiError(400, 'content_file_mismatch', {}, '', {
+        code: 'content_file_mismatch',
+        file_name: 'รายงาน.pdf',
+      }),
+    )
+    const { result } = setup(makeStudentAssignment(7))
+    act(() => result.current.add([makeFile('a.py'), makeFile('b.py'), makeFile('รายงาน.pdf')]))
+    await act(async () => result.current.submit())
+    expect(result.current.feedback).toMatchObject({ kind: 'error', fileName: 'รายงาน.pdf' })
+
+    act(() => result.current.remove(result.current.picked[0]!.key))
+    expect(result.current.feedback).toMatchObject({ kind: 'error', fileName: 'รายงาน.pdf' })
+
+    const rejected = result.current.picked.find((item) => item.serverError !== null)!
+    act(() => result.current.remove(rejected.key))
+    expect(result.current.feedback).toBeNull()
+  })
+
   it('ผู้สอนตรวจไปแล้วระหว่างส่ง → ปิดฟอร์ม แจ้งเหตุผล', async () => {
     submitAssignment.mockRejectedValue(new ApiError(409, 'submission_already_graded'))
     const { result } = setup(makeStudentAssignment(7, { my_submission: makeSubmission() }))

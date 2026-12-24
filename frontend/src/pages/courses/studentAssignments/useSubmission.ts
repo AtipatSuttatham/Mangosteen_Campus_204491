@@ -100,7 +100,17 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
   function remove(key: string) {
     if (busy) return
     setTooMany(false)
-    setPicked(removePicked(picked, key))
+    const next = removePicked(picked, key)
+    setPicked(next)
+    // เอาไฟล์ที่เซิร์ฟเวอร์ไม่รับออกครบแล้ว → ล้างข้อความ "ไฟล์ … ส่งไม่ได้" ด้วย
+    // (ไม่งั้นข้อความแดงค้างอ้างถึงไฟล์ที่ไม่อยู่ในรายการแล้ว — พบตอนทดสอบขั้น 6.7)
+    if (
+      feedback?.kind === 'error' &&
+      feedback.fileName !== null &&
+      !next.some((item) => item.serverError !== null && item.file.name === feedback.fileName)
+    ) {
+      setFeedback(null)
+    }
   }
 
   async function send(confirmLate: boolean) {
