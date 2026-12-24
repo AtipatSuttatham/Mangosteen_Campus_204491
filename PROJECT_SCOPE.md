@@ -250,7 +250,7 @@
 | 6.6 | ตรวจงาน: API + หน้าตรวจให้คะแนน (ดูไฟล์ในหน้า) + AuditLog `grade` — แบ่ง 2 PR (งศ1): ก = API, ข = หน้าตรวจ | ✅ | [#126](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/126) (ก), [#127](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/127) (ข) |
 | 6.7 | ทดสอบรวม 3 บทบาทใน Chrome ผ่านหน้าเว็บจริง รอเลยกำหนดส่งจริง (งว1) — ไม่พบบั๊ก + เก็บงาน: `docs/report-notes.md` เติมก้อน 6 / PK / D.1–D.2 (งษ1) + เรื่องของก้อน 6 ที่ต้องทดสอบบนเว็บจริงใน `deploy.md` | ✅ | [#128](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/128) |
 | 6.7 ข | ทดสอบเพิ่มใน Chrome (จัดการงานหลังมีคนส่ง / ไฟล์ที่รับไม่ได้ / มือถือ / แป้นพิมพ์ / คนนอกวิชา) + ตรวจโค้ดทั้งก้อน (งส1) — แก้ 4 จุด: โฟกัสหลังเอาไฟล์ออก, ข้อความแดงค้าง, คะแนนที่พิมพ์หายเมื่อโหลดซ้ำล้มเหลว, บันทึกคะแนนงานที่ยังไม่ได้เห็น | ✅ | [#129](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/129) |
-| 6.8 | แผนที่หน้าเว็บ [`docs/page-map.md`](docs/page-map.md) (งห1 — งานเอกสารข้ามก้อน ทำหลังปิดก้อน 6): 1 หน้า = 1 แถว → โฟลเดอร์ / API / app ใน backend ; `pageMap.test.ts` กันแถวไม่ตรงกับ router ; ย้ายเรื่องที่ใช้ร่วมกันไปตาราง `architecture.md` §7 | ✅ | PR_LINK |
+| 6.8 | แผนที่หน้าเว็บ [`docs/page-map.md`](docs/page-map.md) (งห1 — งานเอกสารข้ามก้อน ทำหลังปิดก้อน 6): 1 หน้า = 1 แถว → โฟลเดอร์ / API / app ใน backend ; `pageMap.test.ts` กันแถวไม่ตรงกับ router ; ย้ายเรื่องที่ใช้ร่วมกันไปตาราง `architecture.md` §7 | ✅ | [#131](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/131) |
 
 #### ก้อน D — deploy ครั้งแรก (D.3–D.4 ทำหลังก้อน 7 ก่อนก้อน 8 — งฐ1 ; การตัดสินใจอยู่ใน [`docs/decisions/deploy.md`](docs/decisions/deploy.md))
 
