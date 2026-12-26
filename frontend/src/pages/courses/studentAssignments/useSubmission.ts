@@ -9,6 +9,9 @@
  * เวลาเป็นของเซิร์ฟเวอร์: ถามยืนยันส่งช้าตาม would_be_late ที่เซิร์ฟเวอร์บอก ; เปิดหน้าไว้ก่อนกำหนดแล้วกดส่งหลังกำหนด
  * เซิร์ฟเวอร์ตอบ 409 submission_late_confirm_required → ถามยืนยันแล้วส่งชุดเดิมซ้ำพร้อม confirm_late
  *
+ * เน็ตหลุดก่อนได้คำตอบ → ถามเซิร์ฟเวอร์ก่อนว่างานเข้าหรือยัง (findSentWork.ts) ; เข้าแล้ว = ส่งสำเร็จตามปกติ ;
+ * ยังไม่รู้ผล → จำรอบนั้นไว้ (unconfirmed) กดส่งอีกครั้งจะเช็กก่อนส่งซ้ำ — กันงานที่ส่งทันแล้วกลายเป็นส่งช้า
+ *
  * ส่งไม่ได้เพราะสถานะเปลี่ยนระหว่างนั้น (ผู้สอนตรวจแล้ว / ปิดรับ / ยกเลิกเผยแพร่ / วิชาปิด) → ปิดฟอร์ม
  * แจ้งเหตุผล + โหลดงานใหม่ ; ไฟล์ใดไม่ผ่าน (error มี file_name) → แถวนั้นขึ้นเหตุผลสีแดง ไม่มีอะไรถูกบันทึก (งภ1)
  */
@@ -18,10 +21,14 @@ import { ApiError } from '../../../api/client'
 import { submitAssignment, type StudentAssignment, type SubmitBlock } from '../../../api/studentAssignments'
 import { UploadAbortedError } from '../../../api/upload'
 import { refreshStudentAssignment, studentAssignmentKey } from '../courseCache'
+import { CHECK_ONCE, DELAYS_AFTER_SENT, findSentWork, isSentWork, type SentWork } from './findSentWork'
 import { addPicked, markServerError, removePicked, sendable, type PickedFile } from './pickedFiles'
 
-/** idle = ยังไม่ส่ง ; sending = กำลังส่งไฟล์ (หยุดได้) ; saving = ส่งครบแล้ว รอเซิร์ฟเวอร์บันทึก (หยุดไม่ได้แล้ว) */
-export type SubmitPhase = 'idle' | 'sending' | 'saving'
+/**
+ * idle = ยังไม่ส่ง ; sending = กำลังส่งไฟล์ (หยุดได้) ; saving = ส่งครบแล้ว รอเซิร์ฟเวอร์บันทึก (หยุดไม่ได้แล้ว) ;
+ * checking = เน็ตหลุด กำลังถามเซิร์ฟเวอร์ว่างานเข้าหรือยัง
+ */
+export type SubmitPhase = 'idle' | 'sending' | 'saving' | 'checking'
 
 /** ผลล่าสุดที่แสดงในส่วนส่งงาน */
 export type SubmitFeedback =
@@ -29,6 +36,8 @@ export type SubmitFeedback =
   | { kind: 'done'; again: boolean }
   /** ผู้เรียนกดหยุดก่อนไฟล์ไปครบ — ไม่มีอะไรถูกบันทึก */
   | { kind: 'stopped'; again: boolean }
+  /** ไฟล์ไปครบแล้วแต่เน็ตหลุด และยังถามเซิร์ฟเวอร์ไม่ได้ว่างานเข้าหรือยัง */
+  | { kind: 'unconfirmed' }
   /** ส่งไม่สำเร็จ: code = รหัส error ; fileName = ไฟล์ที่ไม่ผ่าน (ถ้าเซิร์ฟเวอร์บอก) */
   | { kind: 'error'; code: string; fileName: string | null }
 
@@ -62,6 +71,8 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
   /** หน้าต่างยืนยันส่งช้าเปิดอยู่ */
   const [askingLate, setAskingLate] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
+  /** รอบที่ส่งแล้วเน็ตหลุดและยังไม่พบในระบบ — ล้างเมื่อผู้เรียนแก้ไฟล์ / หมายเหตุ (กลายเป็นงานชุดใหม่) */
+  const [unconfirmed, setUnconfirmed] = useState<SentWork | null>(null)
 
   // ฟอร์มเปิดเมื่อยังส่งได้ และ (ยังไม่เคยส่ง หรือกดเปลี่ยนไฟล์) — สถานะเปลี่ยนเป็นส่งไม่ได้ (ผู้สอนตรวจแล้ว ฯลฯ)
   // ฟอร์มปิดเองตามข้อมูลล่าสุด
@@ -71,10 +82,39 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
   const busy = phase !== 'idle'
 
   function resetForm(nextNote: string) {
+    setUnconfirmed(null)
     setEditing(false)
     setPicked([])
     setNote(nextNote)
     setTooMany(false)
+  }
+
+  // เน็ตกลับมาแล้ว useQuery โหลดงานใหม่เอง — ถ้าพบงานรอบที่ยังไม่รู้ผล ให้ขึ้นว่าส่งสำเร็จ แทนข้อความผิดพลาดที่ค้างอยู่
+  // (ปรับ state ระหว่าง render ตามที่เอกสาร React แนะนำ — ใช้ effect จะเห็นข้อความเก่าแวบหนึ่ง)
+  if (unconfirmed !== null && !busy && isSentWork(submission, unconfirmed)) {
+    resetForm(submission?.note ?? '')
+    setAskingLate(false)
+    setFeedback({ kind: 'done', again: unconfirmed.again })
+  }
+
+  /** ผู้เรียนแก้ไฟล์ / หมายเหตุหลังเน็ตหลุด = งานชุดใหม่ → ไม่ต้องเช็กรอบเก่า และไม่ปิดฟอร์มถ้างานรอบเก่าโผล่มา */
+  function dropUnconfirmed() {
+    if (unconfirmed === null) return
+    setUnconfirmed(null)
+    setEditing(true)
+  }
+
+  function changeNote(value: string) {
+    dropUnconfirmed()
+    setNote(value)
+  }
+
+  /** ส่งสำเร็จ: ข้อมูลล่าสุดลงแคช + ปิดฟอร์ม */
+  function finish(result: StudentAssignment, wasAgain: boolean) {
+    queryClient.setQueryData(studentAssignmentKey(courseId, assignment.id), result)
+    resetForm(result.my_submission?.note ?? '')
+    setFeedback({ kind: 'done', again: wasAgain })
+    void refreshStudentAssignment(queryClient, courseId, assignment.id)
   }
 
   function startEditing() {
@@ -94,12 +134,16 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
     if (busy || files.length === 0) return
     const next = addPicked(picked, files)
     setTooMany(next === null)
-    if (next) setPicked(next)
+    if (next) {
+      dropUnconfirmed()
+      setPicked(next)
+    }
   }
 
   function remove(key: string) {
     if (busy) return
     setTooMany(false)
+    dropUnconfirmed()
     const next = removePicked(picked, key)
     setPicked(next)
     // เอาไฟล์ที่เซิร์ฟเวอร์ไม่รับออกครบแล้ว → ล้างข้อความ "ไฟล์ … ส่งไม่ได้" ด้วย
@@ -117,6 +161,9 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
     const files = sendable(picked).map((item) => item.file)
     const controller = new AbortController()
     controllerRef.current = controller
+    const sent: SentWork = { before: submission?.submitted_at ?? null, files, again }
+    let allSent = false
+    setUnconfirmed(null)
     setAskingLate(false)
     setFeedback(null)
     setPercent(0)
@@ -130,21 +177,38 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
           signal: controller.signal,
           onProgress: ({ loaded, total }) => setPercent(total > 0 ? Math.round((loaded / total) * 100) : 0),
           onSent: () => {
+            allSent = true
             setPercent(100)
             setPhase('saving')
           },
         },
       )
-      queryClient.setQueryData(studentAssignmentKey(courseId, assignment.id), result)
-      resetForm(result.my_submission?.note ?? '')
-      setFeedback({ kind: 'done', again })
-      void refreshStudentAssignment(queryClient, courseId, assignment.id)
+      finish(result, again)
     } catch (caught) {
       if (caught instanceof UploadAbortedError) {
         setFeedback({ kind: 'stopped', again })
         return
       }
       const code = caught instanceof ApiError ? caught.code : 'unknown'
+      // network_error = ไม่ได้คำตอบ ; server_error = proxy ของ host ตอบแทน (เช่น 502) — งานอาจเข้าแล้วทั้งคู่
+      if (code === 'network_error' || code === 'server_error') {
+        setPhase('checking')
+        const found = await findSentWork(
+          courseId,
+          assignment.id,
+          sent,
+          allSent ? DELAYS_AFTER_SENT : CHECK_ONCE,
+        )
+        if (found.kind === 'saved') {
+          finish(found.assignment, again)
+          return
+        }
+        setUnconfirmed(sent)
+        if (allSent && found.kind === 'unreachable') {
+          setFeedback({ kind: 'unconfirmed' })
+          return
+        }
+      }
       if (code === 'submission_late_confirm_required') {
         // กำหนดส่งผ่านไประหว่างเปิดหน้าไว้ → ถามยืนยัน แล้วส่งชุดเดิมซ้ำ (ข้อมูลใหม่บอกว่าเลยกำหนดแล้ว)
         setAskingLate(true)
@@ -165,11 +229,34 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
     }
   }
 
+  /** กด "ส่งงาน" ซ้ำหลังเน็ตหลุด: เช็กรอบก่อนให้รู้ผลก่อน แล้วค่อยส่งซ้ำเฉพาะเมื่องานยังไม่เข้า */
+  async function checkThenSend(sent: SentWork) {
+    setFeedback(null)
+    setPhase('checking')
+    const found = await findSentWork(courseId, assignment.id, sent, CHECK_ONCE)
+    setPhase('idle')
+    if (found.kind === 'saved') {
+      finish(found.assignment, sent.again)
+    } else if (found.kind === 'unreachable') {
+      setFeedback({ kind: 'unconfirmed' })
+    } else if (found.assignment.would_be_late) {
+      // เพิ่งเลยกำหนดระหว่างเน็ตหลุด → ถามยืนยันส่งช้าตามปกติ (โหลดใหม่ให้หน้าจอบอกว่าเลยกำหนดแล้วด้วย)
+      setAskingLate(true)
+      void refreshStudentAssignment(queryClient, courseId, assignment.id)
+    } else {
+      await send(false)
+    }
+  }
+
   /** กด "ส่งงาน" */
   function submit() {
     if (busy) return
     if (sendable(picked).length === 0) {
       setFeedback({ kind: 'error', code: 'submission_files_required', fileName: null })
+      return
+    }
+    if (unconfirmed !== null) {
+      void checkThenSend(unconfirmed)
       return
     }
     if (assignment.would_be_late) {
@@ -200,7 +287,7 @@ export function useSubmission(courseId: string, assignment: StudentAssignment) {
     again,
     picked,
     note,
-    setNote,
+    setNote: changeNote,
     tooMany,
     phase,
     percent,

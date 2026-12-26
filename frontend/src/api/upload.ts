@@ -6,6 +6,7 @@
  *
  * ทำงานแบบเดียวกับ apiFetch ทุกอย่างที่เหลือ:
  *   - ต่อที่อยู่เป็น /api/v1/... ส่ง cookie ไปด้วย แนบ access token
+ *   - บัตรใกล้หมดอายุ → แลกบัตรใหม่ก่อนเริ่มส่ง (ไม่ต้องส่งไฟล์ใหญ่ 2 รอบ และเวลาส่งงานไม่เลื่อนไปนับจากรอบหลัง)
  *   - ได้ 401 (บัตรหมดอายุ) → แลกบัตรใหม่ 1 ครั้งแล้วส่งไฟล์ซ้ำ (ความคืบหน้าเริ่มนับใหม่) ;
  *     แลกไม่ได้ → แจ้ง "ถูกให้ออกจากระบบกลางคัน"
  *   - error ทุกกรณีเป็น ApiError รูปแบบเดียวกัน (ใช้ readResponse ตัวเดียวกับ apiFetch)
@@ -16,7 +17,12 @@
  *
  * ใช้ใน: เปลี่ยนไฟล์ในหน้าต่างแก้ไขเนื้อหา (ขั้น 4.6 ก) และอัปโหลดหลายไฟล์ (ขั้น 4.6 ข)
  */
-import { getAccessToken, notifySessionExpired, refreshSession } from '../auth/session'
+import {
+  accessTokenExpiresWithin,
+  getAccessToken,
+  notifySessionExpired,
+  refreshSession,
+} from '../auth/session'
 import { API_BASE, ApiError, readResponse } from './client'
 
 /** ความคืบหน้า: ส่งไปแล้วกี่ไบต์ จากทั้งหมดกี่ไบต์ */
@@ -89,6 +95,12 @@ function sendOnce(
 }
 
 /**
+ * บัตรเหลืออายุไม่ถึงเท่านี้ → แลกใหม่ก่อนส่งไฟล์ (บัตรมีอายุ 15 นาที — ACCESS_TOKEN_LIFETIME ใน settings.py)
+ * เผื่อไว้ 5 นาที เพราะ proxy ของ host บางเจ้ารับไฟล์ให้ครบก่อนค่อยส่งต่อ เซิร์ฟเวอร์จึงอาจตรวจบัตรช้ากว่าตอนเริ่มส่ง
+ */
+const RENEW_BEFORE_MS = 5 * 60_000
+
+/**
  * ส่งไฟล์ (FormData) ไปที่ backend แบบ POST พร้อมรายงานความคืบหน้า
  * @param path ที่อยู่หลัง /api/v1 เช่น '/courses/204111-1-2569/contents/12/file/'
  * @returns ข้อมูล JSON ที่ backend ตอบ
@@ -99,6 +111,10 @@ export async function uploadWithProgress<T>(
   form: FormData,
   options: UploadOptions = {},
 ): Promise<T> {
+  if (accessTokenExpiresWithin(RENEW_BEFORE_MS)) {
+    // แลกไม่สำเร็จ (null / เน็ตหลุด) ไม่ต้องจัดการตรงนี้ — ส่งต่อไป แล้ว 401 / network_error ด้านล่างจัดการเหมือนเดิม
+    await refreshSession().catch(() => null)
+  }
   let result = await sendOnce(path, form, options)
 
   // บัตรรายวันหมดอายุ → แลกใหม่ 1 ครั้ง แล้วส่งไฟล์เดิมซ้ำ
