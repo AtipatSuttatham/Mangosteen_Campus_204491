@@ -114,7 +114,9 @@ def my_submission(
     """การส่งของผู้เรียนคนนี้ (มีได้ 1 แถว) ; lock=True ล็อกแถว (กันการตรวจของผู้สอนสวนกับการส่งใหม่)"""
     submissions = Submission.objects.filter(assignment=assignment, student=student)
     if lock:
-        submissions = submissions.select_for_update()
+        # of=self: ล็อกเฉพาะแถวการส่ง — Submission เรียงตามงาน / ผู้เรียน (Meta.ordering) Django จึง join
+        # 2 ตารางนั้นมาด้วย ถ้าไม่ระบุ of จะล็อกแถวงานและแถวผู้ใช้ไปด้วยโดยไม่จำเป็น
+        submissions = submissions.select_for_update(of=("self",))
     return submissions.first()
 
 

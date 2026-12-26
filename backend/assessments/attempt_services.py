@@ -66,10 +66,16 @@ def finish_attempt(attempt: QuizAttempt, *, auto: bool, now: datetime | None = N
 
 
 def close_overdue(attempts: QuerySet[QuizAttempt]) -> None:
-    """ปิดทุกการทำในชุดนี้ที่ยังกำลังทำแต่เลย due_at แล้ว (ล็อกแถวก่อน — กันปิดซ้อนกับคำขออื่น)"""
+    """
+    ปิดทุกการทำในชุดนี้ที่ยังกำลังทำแต่เลย due_at แล้ว (ล็อกแถวก่อน — กันปิดซ้อนกับคำขออื่น)
+
+    of=self: ล็อกเฉพาะแถวการทำ — QuizAttempt เรียงตามแบบทดสอบ / ผู้เรียน (Meta.ordering) Django จึง join
+    2 ตารางนั้นมาด้วย ; ถ้าไม่ระบุ of จะล็อกแถวแบบทดสอบที่ทุกคนใช้ร่วมกัน ทำให้ผู้สอนที่เปิดหน้าผลกับ
+    ผู้เรียนที่เปิดแท็บแบบทดสอบรอกันเป็นวง (deadlock) แล้วบางคำขอได้ 500 (common/tests/test_row_locks.py)
+    """
     overdue = attempts.filter(
         status=QuizAttempt.Status.IN_PROGRESS, due_at__isnull=False, due_at__lte=timezone.now()
-    ).select_for_update()
+    ).select_for_update(of=("self",))
     for attempt in overdue:
         finish_attempt(attempt, auto=True)
 

@@ -265,6 +265,7 @@
 | D.2 ฉ | จำกัดขนาดคำขอก่อนรับไฟล์ (กผ3) — `common/request_size.py` ดู Content-Length + นับไบต์ระหว่างรับ → 413 `request_too_large` ; test เนื้อหาถูกลบระหว่างเปลี่ยนไฟล์ ; ข้อความไทยของรหัส 413 / 415 | ✅ | [#109](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/109) |
 | D.2 ช | แบ่งไฟล์หน้าเว็บตามหน้า (ห1): ไฟล์หลัก 1,139 → 395 kB ; ตัวโหลดหลัง 0.3 วินาที (งญ1) ; ไฟล์หน้าเก่าหลัง deploy → โหลดใหม่ 1 ครั้ง แล้วกล่อง "เว็บมีรุ่นใหม่" (งฎ1) ; `docs/deployment.md` ส่วนที่ 1 ขั้นตอนสมัครบริการสำหรับ D.3 | ✅ | [#110](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/110) |
 | D.2 ซ | ตรวจฐานข้อมูลก่อน deploy: ฐานข้อมูลบังคับ `User.role` / รูปแบบรหัสผู้ใช้ / `AuditLog.action` (`database.md` §11 v2.21) + ขั้นตอนปิด Data API ของ Supabase ใน `docs/deployment.md` | ✅ | [#133](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/133) |
+| D.2 ฌ | แก้ deadlock: เปิดหน้าพร้อมกันหลังแบบทดสอบหมดเวลาแล้วบางคำขอได้ 500 — ล็อกเฉพาะแถวการทำ / แถวการส่ง + `common/tests/test_row_locks.py` | ✅ | [#134](https://github.com/AtipatSuttatham/Mangosteen_Campus_204491/pull/134) |
 | D.3 | **ผู้ใช้สมัครบริการและใส่ค่าลับเอง** (Render, Supabase, B2, UptimeRobot) ตามขั้นตอนที่ Claude เขียนให้ — Claude ไม่สร้างบัญชี / ไม่พิมพ์ค่าลับแทน | ⬜ | |
 | D.4 | deploy จริง + ทดสอบบนเว็บจริงด้วย Chrome (รวมเรื่องที่ทดสอบในเครื่องไม่ได้) + สคริปต์สำรองข้อมูล + `docs/deployment.md` | ⬜ | |
 
