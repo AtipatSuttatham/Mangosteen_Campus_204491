@@ -4,6 +4,7 @@
 
 ข้อตกลงที่ใช้ทุกฟังก์ชัน:
 - ทุกการแก้ต้องผ่าน services.ensure_not_locked() — มีผู้เรียนทำแล้ว คำถาม / ตัวเลือก / สื่อแก้ไม่ได้
+- บันทึก / ลบข้อแล้วตรวจ services.ensure_published_points() — ชุดที่เผยแพร่อยู่คะแนนเต็มต้องไม่ต่ำกว่า 1
 - ตอนนี้รับ 3 ชนิด: ปรนัย (mcq) / ถูก-ผิด (true_false) / จับคู่ (matching) — เติมคำ + อัตนัยแบบสั้น
   ทำใน "ก้อน 5 ส่วนที่ 2" (คซ1) ; ตารางรองรับแล้ว
 - **บันทึกทั้งข้อในคำขอเดียว (คฐ1)**: ข้อมูลข้อ + ตัวเลือก / คู่ทั้งชุด + ไฟล์รูปของแต่ละแถว
@@ -28,7 +29,7 @@ from django.db.models.fields.files import FieldFile
 from rest_framework import serializers, status
 
 from assessments.models import Choice, MatchingPair, Question, QuestionMedia, Quiz
-from assessments.services import ensure_not_locked
+from assessments.services import ensure_not_locked, ensure_published_points
 from common.exceptions import ApiError
 from content.file_types import RULES, FileInfo, inspect_upload
 from content.services import Direction, move, next_order, save_upload
@@ -159,6 +160,7 @@ def save_question(
         write_true_false(question, data["answer"])
     else:
         write_pairs(question, data["pairs"], existing, images)
+    ensure_published_points(quiz)
     return question
 
 
@@ -347,6 +349,7 @@ def delete_question(quiz: Quiz, question: Question) -> None:
     """ลบข้อ (ตัวเลือก / คู่ / สื่อ + ไฟล์หายตาม) แล้วจัดลำดับข้อที่เหลือใหม่ 0, 1, 2, …"""
     ensure_not_locked(quiz)
     question.delete()
+    ensure_published_points(quiz)
     renumber(list(quiz.questions.order_by("order", "id")))
 
 

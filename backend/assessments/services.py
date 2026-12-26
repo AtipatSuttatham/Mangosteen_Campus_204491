@@ -8,14 +8,17 @@
   ชื่อ คำอธิบาย และช่วงเปิด-ปิด — ช่องอื่น (เวลาทำ / จำนวนครั้ง / สุ่ม / แสดงผล / บท) และคำถามทั้งหมด
   แก้ไม่ได้ → 409 quiz_locked ; เหตุผล: กันคะแนนที่ตรวจไปแล้วไม่ตรงกับแบบทดสอบที่เปลี่ยน
   (ส่งค่าเดิมของช่องที่ล็อกมาด้วยได้ — ฟอร์มตั้งค่าส่งทุกช่องพร้อมกัน — ล็อกเฉพาะเมื่อค่าเปลี่ยนจริง)
-- เผยแพร่ได้เมื่อมีคำถาม ≥ 1 ข้อ (quiz_has_no_questions) และคะแนนเต็มรวม > 0 (quiz_no_points — คฏ2:
-  คะแนนต่อข้อเป็น 0 ได้ แต่ทั้งชุดต้องมีคะแนน กันสมุดคะแนนก้อน 7 หารด้วยศูนย์)
+- เผยแพร่ได้เมื่อมีคำถาม ≥ 1 ข้อ (quiz_has_no_questions) และคะแนนเต็มรวม ≥ 1 (quiz_no_points — คฏ2:
+  คะแนนต่อข้อเป็น 0 หรือ 0.5 ได้ แต่ทั้งชุดต้องมีอย่างน้อย 1 คะแนน กันสมุดคะแนนก้อน 7 หารด้วยศูนย์)
+  **ระหว่างเผยแพร่อยู่ก็ต้องคงกติกานี้** — แก้ / ลบข้อจนต่ำกว่า 1 → 409 quiz_total_points_min
+  (ensure_published_points เรียกจาก question_services) ไม่งั้นเผยแพร่ก่อนแล้วค่อยแก้เป็น 0 ได้
 - published_at = เวลาเผยแพร่ครั้งแรก ตั้งครั้งเดียว ไม่ล้างตอนยกเลิก → ลบได้เฉพาะที่ไม่เคยเผยแพร่
   (quiz_was_published) — เผยแพร่แล้วผู้เรียนอาจเห็น / ทำไปแล้ว
 - AuditLog จดเฉพาะการลบ (block-5.md "AuditLog") พร้อมรหัสวิชาในชื่อ เช่น "แบบทดสอบท้ายบทที่ 3 (204111)"
   เพราะหลังลบแล้วสืบกลับไม่ได้ว่าเป็นของวิชาไหน (แบบเดียวกับ content/services.py)
 """
 
+from decimal import Decimal
 from typing import Any
 
 from django.db.models import Count, DecimalField, OuterRef, QuerySet, Subquery, Sum, Value
@@ -29,6 +32,11 @@ from assessments.models import Question, Quiz
 from audit.models import AuditAction
 from audit.services import log_action
 from common.exceptions import ApiError
+
+# คะแนนเต็มขั้นต่ำของแบบทดสอบที่เผยแพร่ (ผู้ใช้เลือก 2026-12-27 — block-5.md)
+# แก้ตรงนี้ต้องแก้ MIN_TOTAL_POINTS ใน frontend/src/pages/courses/quizzes/quizLabels.ts
+# และข้อความใน th.ts ด้วย
+MIN_TOTAL_POINTS = Decimal("1")
 
 # ช่องที่แก้ได้แม้มีผู้เรียนทำแล้ว (block-5.md "เผยแพร่ / ลบ / แก้")
 EDITABLE_WHEN_LOCKED = ("title", "description", "available_from", "available_until")
@@ -115,21 +123,39 @@ def update_quiz(quiz: Quiz, data: dict[str, Any]) -> None:
         quiz.save(update_fields=[*changed, "updated_at"])
 
 
+def total_points(quiz: Quiz) -> Decimal:
+    """คะแนนเต็มตอนนี้ = ผลรวมคะแนนทุกข้อ (ไม่มีคำถาม = 0)"""
+    return quiz.questions.aggregate(points=Sum("points"))["points"] or Decimal("0")
+
+
+def ensure_published_points(quiz: Quiz) -> None:
+    """
+    แบบทดสอบที่เผยแพร่อยู่ต้องมีคะแนนเต็ม ≥ MIN_TOTAL_POINTS → ไม่งั้น 409 quiz_total_points_min
+    เรียก **หลัง** แก้ / ลบคำถามภายใน transaction เดียวกัน (error = ย้อนการแก้ทั้งหมด) ;
+    ฉบับที่ยังไม่เผยแพร่ไม่ตรวจ — ผู้สอนกำลังร่างอยู่ ตรวจตอนกดเผยแพร่
+    """
+    if quiz.is_published and total_points(quiz) < MIN_TOTAL_POINTS:
+        raise ApiError(
+            "quiz_total_points_min",
+            "A published quiz must be worth at least 1 point in total.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
 def publish_quiz(quiz: Quiz) -> None:
     """เผยแพร่ (เป็นอยู่แล้ว = ไม่ทำอะไร) ; ครั้งแรกตั้ง published_at"""
     if quiz.is_published:
         return
-    totals = quiz.questions.aggregate(points=Sum("points"))
     if not quiz.questions.exists():
         raise ApiError(
             "quiz_has_no_questions",
             "Add at least one question before publishing.",
             status_code=status.HTTP_409_CONFLICT,
         )
-    if not totals["points"]:
+    if total_points(quiz) < MIN_TOTAL_POINTS:
         raise ApiError(
             "quiz_no_points",
-            "The quiz must be worth more than 0 points in total before publishing.",
+            "The quiz must be worth at least 1 point in total before publishing.",
             status_code=status.HTTP_409_CONFLICT,
         )
     quiz.is_published = True

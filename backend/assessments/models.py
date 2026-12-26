@@ -140,7 +140,7 @@ class Question(TimeStampedModel):
     # ลำดับในแบบทดสอบ (ไม่ unique — จัดลำดับใหม่ทั้งรายการใน transaction เดียว ตาม §1)
     order = models.PositiveIntegerField("order", default=0)
     # คะแนนของข้อนี้ — ทศนิยม 2 ตำแหน่ง ค่าเริ่มต้น 1 ; จับคู่ / เติมคำแบ่งเท่ากันทุกคู่ / ช่อง
-    # 0 ได้ = ข้อฝึกหัดที่ไม่คิดคะแนน (คฏ2) — แต่ทั้งชุดต้องมีคะแนนเต็ม > 0 จึงเผยแพร่ได้ (ตรวจในชั้น API
+    # 0 ได้ = ข้อฝึกหัดที่ไม่คิดคะแนน (คฏ2) — แต่ทั้งชุดต้องมีคะแนนเต็ม ≥ 1 จึงเผยแพร่ได้ (ตรวจในชั้น API
     # assessments/services.py เพราะต้องรวมหลายแถว) กันสมุดคะแนนก้อน 7 หารด้วยศูนย์
     points = models.DecimalField("points", max_digits=6, decimal_places=2, default=1)
 

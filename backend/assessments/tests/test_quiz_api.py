@@ -303,11 +303,16 @@ def test_publish_needs_a_question(teacher_client: APIClient, course: Course) -> 
     assert (quiz.is_published, quiz.published_at) == (False, None)
 
 
-def test_publish_needs_total_points_above_zero(teacher_client: APIClient, course: Course) -> None:
-    """คฏ2: ข้อ 0 คะแนน (ข้อฝึกหัด) มีได้ แต่ทั้งชุดต้องมีคะแนนเต็ม > 0 (กันสมุดคะแนนหารด้วยศูนย์)"""
+def test_publish_needs_at_least_one_point_in_total(
+    teacher_client: APIClient, course: Course
+) -> None:
+    """
+    คฏ2: ข้อ 0 คะแนน (ข้อฝึกหัด) / 0.5 มีได้ แต่ทั้งชุดต้องมีคะแนนเต็ม ≥ 1
+    (ผู้ใช้เลือก 2026-12-27 — กันสมุดคะแนนหารด้วยศูนย์)
+    """
     quiz = make_quiz(course)
     make_question(quiz, "0")
-    make_question(quiz, "0")
+    make_question(quiz, "0.5")
 
     response = teacher_client.post(quizzes_url(course, f"{quiz.pk}/publish/"))
     assert response.status_code == 409
@@ -316,7 +321,7 @@ def test_publish_needs_total_points_above_zero(teacher_client: APIClient, course
     make_question(quiz, "0.5")
     response = teacher_client.post(quizzes_url(course, f"{quiz.pk}/publish/"))
     assert response.status_code == 200
-    assert response.data["total_points"] == "0.50"
+    assert response.data["total_points"] == "1.00"
 
 
 # ---------- ลบ ----------
