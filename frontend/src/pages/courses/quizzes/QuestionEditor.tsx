@@ -158,7 +158,7 @@ export function QuestionEditor({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(initiallySaved)
   /** ระบบเพิ่งบันทึกข้อใหม่ให้ตอนแนบไฟล์ (คท3) → กล่องเขียว "บันทึกข้อนี้ให้แล้ว เป็นข้อ N" */
-  const [autoSavedNumber, setAutoSavedNumber] = useState<number | null>(null)
+  const [autoSaved, setAutoSaved] = useState(false)
   /** แนบไฟล์สำเร็จตอนข้อเดิมยังแก้ค้าง → กล่องส้มบอกว่าการแก้อื่นยังไม่บันทึก (ชื่อไฟล์) */
   const [attachedWhileDirty, setAttachedWhileDirty] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -222,7 +222,7 @@ export function QuestionEditor({
   function update(next: QuestionForm, clear: (current: QuestionErrors) => QuestionErrors) {
     setForm(next)
     setSaved(false)
-    setAutoSavedNumber(null)
+    setAutoSaved(false)
     setAttachedWhileDirty(null)
     setFormError(undefined)
     setErrors(clear)
@@ -278,7 +278,7 @@ export function QuestionEditor({
     event.preventDefault()
     if (disabled || !checkForm(true)) return
     if (await persist()) {
-      setAutoSavedNumber(null)
+      setAutoSaved(false)
       setSaved(true)
     }
   }
@@ -342,7 +342,7 @@ export function QuestionEditor({
   async function saveBeforeAttach(): Promise<QuizQuestion | null> {
     if (disabled) return null
     const result = await persist()
-    if (result) setAutoSavedNumber(result.order)
+    if (result) setAutoSaved(true)
     return result
   }
 
@@ -366,13 +366,15 @@ export function QuestionEditor({
       className="flex flex-col gap-5 rounded-card border border-line bg-surface px-4 py-[18px] lg:px-6 lg:py-6"
       aria-labelledby={`${ids.text}-heading`}
     >
-      {autoSavedNumber !== null && (
+      {/* เลขข้อใช้ number (เลขเดียวกับหัวข้อ "ข้อ N") ไม่ใช้ question.order — order จาก backend เริ่มที่ 0
+          และอาจข้ามเลขหลังลบข้อ (เคยขึ้น "เป็นข้อ 0" — ขั้น 5.11) */}
+      {autoSaved && question && (
         <p
           role="status"
           className="m-0 flex items-center gap-2 rounded-[10px] bg-ok-soft px-3.5 py-2.5 text-sm font-semibold text-ok"
         >
           <CheckIcon />
-          {t('quizzes.autoSaved', { number: autoSavedNumber })}
+          {t('quizzes.autoSaved', { number })}
         </p>
       )}
       <div className="flex items-center gap-2.5">
