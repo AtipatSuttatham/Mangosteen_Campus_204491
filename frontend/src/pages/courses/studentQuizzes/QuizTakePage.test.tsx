@@ -155,6 +155,35 @@ describe('หน้าทำแบบทดสอบ', () => {
     expect(router.state.location.pathname).toBe('/courses/204111-1-2569/quizzes/1/attempts/41')
   })
 
+  it('มีข้อที่บันทึกพลาด → กดส่งแล้วส่งซ้ำก่อน ; ยังไม่ได้ = ไม่ส่งแบบทดสอบ + บอกเหตุผล ; ได้แล้วจึงส่ง (ขั้น 5.13)', async () => {
+    fetchAttempt.mockResolvedValue(makeFullAttempt(41))
+    submitAttempt.mockResolvedValue(makeResultAttempt(41))
+    saveAnswer.mockRejectedValue(new ApiError(0, 'network_error'))
+    const { user } = renderAt()
+    const first = (await screen.findByRole('heading', { name: 'ข้อ 1' })).closest('section')!
+    await user.click(within(first).getByRole('radio', { name: 'ตัวเลือก 1' }))
+    await within(first).findByText('ยังบันทึกไม่ได้')
+
+    // เน็ตยังหลุด: ลองซ้ำแล้วไม่ได้ → ห้ามส่ง (ส่งแล้วแก้ไม่ได้ ข้อนั้นจะได้ 0)
+    await user.click(screen.getAllByRole('button', { name: 'ส่งคำตอบ' })[0]!)
+    const dialog = await screen.findByRole('alertdialog', { name: 'ส่งคำตอบตอนนี้?' })
+    await user.click(within(dialog).getByRole('button', { name: 'ส่งคำตอบ' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'ยังไม่ได้ส่ง เพราะบางข้อยังบันทึกไม่ได้',
+    )
+    expect(saveAnswer).toHaveBeenCalledTimes(2)
+    expect(submitAttempt).not.toHaveBeenCalled()
+
+    // เน็ตกลับมา: กดส่งอีกครั้ง → คำตอบถึงก่อน แล้วจึงส่ง
+    saveAnswer.mockResolvedValue(undefined)
+    await user.click(within(dialog).getByRole('button', { name: 'ส่งคำตอบ' }))
+    expect(await screen.findByText('ส่งคำตอบแล้ว')).toBeInTheDocument()
+    expect(saveAnswer).toHaveBeenLastCalledWith('204111-1-2569', 41, 1, { choice: 11 })
+    expect(saveAnswer.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+      submitAttempt.mock.invocationCallOrder[0]!,
+    )
+  })
+
   it('"ไปที่ข้อ N" ในหน้าต่างยืนยัน → ปิดหน้าต่าง + โฟกัสหัวข้อของข้อนั้น', async () => {
     fetchAttempt.mockResolvedValue(makeFullAttempt(41))
     const { user } = renderAt()

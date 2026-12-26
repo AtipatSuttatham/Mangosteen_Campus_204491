@@ -9,6 +9,8 @@
  * - คนละข้อส่งพร้อมกันได้ (แต่ละข้อเป็นแถวแยกกันใน backend)
  * - ส่งไม่สำเร็จ (เน็ตหลุด / เซิร์ฟเวอร์มีปัญหา) → "ยังบันทึกไม่ได้" + ปุ่มลองอีกครั้ง (ไม่วนส่งเอง — ผู้เรียนเห็นปัญหา)
  * - 409 quiz_time_over / quiz_attempt_submitted = การทำนี้ปิดไปแล้ว → แจ้งหน้า (onClosed) ให้พาออก
+ * - saveAll() รอคำขอที่ค้าง แล้วลองส่งข้อที่พลาดซ้ำ 1 ครั้ง — ใช้ก่อนส่งแบบทดสอบ (ขั้น 5.13)
+ *   (เน็ตกลับมาแล้วแต่ไม่มีใครส่งคำตอบที่พลาดซ้ำ ข้อนั้นจะกลายเป็น "ไม่ได้ตอบ" ได้ 0 ทั้งที่ผู้เรียนตอบไว้)
  * - flush() รอคำขอที่ค้างอยู่ทุกข้อ — ใช้ก่อนส่งคำตอบ (คำตอบสุดท้ายต้องถึงก่อนตรวจ)
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -36,6 +38,8 @@ export function useAnswerSaver({ courseId, attemptId, initial, onClosed }: Optio
   const answersRef = useRef(answers)
   const inflightRef = useRef(new Map<string, Promise<void>>())
   const queuedRef = useRef(new Set<string>())
+  /** ข้อที่คำตอบล่าสุดยังบันทึกไม่ได้ (อ่านได้ทันทีหลังรอเสร็จ — states ต้องรอ React วาดใหม่) */
+  const failedRef = useRef(new Set<string>())
   const onClosedRef = useRef(onClosed)
   useLayoutEffect(() => {
     onClosedRef.current = onClosed
@@ -53,6 +57,7 @@ export function useAnswerSaver({ courseId, attemptId, initial, onClosed }: Optio
           return
         }
         setState(key, 'saving')
+        failedRef.current.delete(key)
         const finish = (caught: unknown) => {
           inflightRef.current.delete(key)
           // ระหว่างรอ ผู้เรียนเปลี่ยนคำตอบอีก → ส่งคำตอบล่าสุด (ผลของคำขอเก่าไม่สำคัญแล้ว)
@@ -65,6 +70,7 @@ export function useAnswerSaver({ courseId, attemptId, initial, onClosed }: Optio
             return
           }
           setState(key, 'error')
+          failedRef.current.add(key)
           if (
             caught instanceof ApiError &&
             (caught.code === 'quiz_time_over' || caught.code === 'quiz_attempt_submitted')
@@ -104,7 +110,19 @@ export function useAnswerSaver({ courseId, attemptId, initial, onClosed }: Optio
     }
   }, [])
 
+  /**
+   * ทำให้คำตอบทุกข้อถึง backend ก่อนส่ง: รอที่ค้างอยู่ → ข้อที่พลาดลองอีก 1 ครั้ง
+   * คืน true = ครบทุกข้อ ; false = ยังมีข้อที่บันทึกไม่ได้ (ห้ามส่งต่อ — ส่งแล้วแก้ไม่ได้)
+   */
+  const saveAll = useCallback(async (): Promise<boolean> => {
+    await flush()
+    if (failedRef.current.size === 0) return true
+    for (const key of [...failedRef.current]) send(key)
+    await flush()
+    return failedRef.current.size === 0
+  }, [flush, send])
+
   const pending = useMemo(() => Object.values(states).some((state) => state !== 'saved'), [states])
 
-  return { answers, states, setAnswer, retry, flush, pending }
+  return { answers, states, setAnswer, retry, flush, saveAll, pending }
 }

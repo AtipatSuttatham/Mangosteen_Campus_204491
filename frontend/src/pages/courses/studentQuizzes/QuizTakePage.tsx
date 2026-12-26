@@ -279,8 +279,12 @@ function TakeScreen({ courseId, attempt, receivedAt, courseName, maxAttempts, on
     setSubmitting(true)
     setSubmitError(null)
     try {
-      // คำตอบสุดท้ายต้องถึง backend ก่อนตรวจ
-      await saver.flush()
+      // คำตอบทุกข้อต้องถึง backend ก่อนตรวจ — ข้อที่เคยบันทึกพลาดลองส่งซ้ำให้ ยังไม่ได้ = ยังไม่ส่ง
+      if (!(await saver.saveAll())) {
+        setSubmitError(t('take.submitUnsaved'))
+        setSubmitting(false)
+        return
+      }
       const result = await submitAttempt(courseId, attempt.id)
       setSubmitOpen(false)
       onFinished(result.status === 'auto_submitted' ? 'time_up' : 'submitted', result)

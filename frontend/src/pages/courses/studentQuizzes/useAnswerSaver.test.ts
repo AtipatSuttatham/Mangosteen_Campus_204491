@@ -89,6 +89,37 @@ describe('useAnswerSaver', () => {
     await waitFor(() => expect(onClosed).toHaveBeenCalledWith('quiz_time_over'))
   })
 
+  it('saveAll: ข้อที่เคยพลาดถูกส่งซ้ำ 1 ครั้ง สำเร็จ = true ; ข้อที่บันทึกแล้วไม่ส่งซ้ำ (ขั้น 5.13)', async () => {
+    saveAnswer.mockRejectedValueOnce(new ApiError(0, 'network_error')).mockResolvedValue(undefined)
+    const { result } = setup()
+    act(() => result.current.setAnswer(1, { choice: 12 }))
+    await waitFor(() => expect(result.current.states['1']).toBe('error'))
+    act(() => result.current.setAnswer(2, { choice: 21 }))
+    await waitFor(() => expect(result.current.states['2']).toBe('saved'))
+
+    let done: boolean | undefined
+    await act(async () => {
+      done = await result.current.saveAll()
+    })
+    expect(done).toBe(true)
+    expect(saveAnswer).toHaveBeenCalledTimes(3)
+    expect(saveAnswer).toHaveBeenLastCalledWith('204111-1-2569', 9, 1, { choice: 12 })
+    expect(result.current.states['1']).toBe('saved')
+  })
+
+  it('saveAll: ส่งซ้ำแล้วยังไม่ได้ = false ไม่วนส่งต่อเอง', async () => {
+    saveAnswer.mockRejectedValue(new ApiError(0, 'network_error'))
+    const { result } = setup()
+    act(() => result.current.setAnswer(1, { choice: 12 }))
+    let done: boolean | undefined
+    await act(async () => {
+      done = await result.current.saveAll()
+    })
+    expect(done).toBe(false)
+    expect(saveAnswer).toHaveBeenCalledTimes(2)
+    expect(result.current.states['1']).toBe('error')
+  })
+
   it('ล้างคำตอบส่ง null ; flush รอจนคำขอที่ค้าง (รวมที่รอส่งต่อ) เสร็จหมด', async () => {
     const first = deferred()
     saveAnswer.mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined)
