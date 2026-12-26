@@ -15,7 +15,7 @@
  *
  * ส่วนทำงานอยู่ใน useSubmission.ts — ไฟล์นี้แค่แสดงผลและส่งเหตุการณ์กลับ
  * โฟกัส (กติกาโฟกัส กภ1 / กฮ1): เริ่มส่ง → หัวกล่องความคืบหน้า ; หยุด → หัวฟอร์ม ;
- * เซิร์ฟเวอร์ไม่รับไฟล์ → ปุ่ม ✕ ของไฟล์นั้น (เอาออกได้ทันที) ;
+ * เซิร์ฟเวอร์ไม่รับไฟล์ → ปุ่ม ✕ ของไฟล์นั้น (เอาออกได้ทันที) ; เน็ตหลุด → หัวฟอร์ม (กล่องความคืบหน้าหายไป) ;
  * กด ✕ เอาไฟล์ออก → ปุ่มเลือกไฟล์ (ปุ่ม ✕ หายไปพร้อมแถว ถ้าไม่ย้ายโฟกัส Chrome จะทิ้งไปต้นหน้า —
  * แบบเดียวกับไฟล์ประกอบโจทย์ของผู้สอนใน AttachmentsField.tsx ; พบตอนทดสอบขั้น 6.7)
  */
@@ -84,12 +84,14 @@ export function SubmissionForm({
 
   // เริ่มส่ง: ปุ่มส่งหายไป → พาโฟกัสไปหัวกล่องความคืบหน้า
   useEffect(() => {
-    if (phase === 'sending') progressRef.current?.focus()
+    if (phase === 'sending' || phase === 'checking') progressRef.current?.focus()
   }, [phase])
 
   // หยุดส่ง: ปุ่มหยุดหายไป → หัวฟอร์ม ; เซิร์ฟเวอร์ไม่รับไฟล์ → ปุ่ม ✕ ของไฟล์นั้น
   useEffect(() => {
-    if (feedback?.kind === 'stopped') headingRef.current?.focus()
+    const connectionLost =
+      feedback?.kind === 'unconfirmed' || (feedback?.kind === 'error' && feedback.code === 'network_error')
+    if (feedback?.kind === 'stopped' || connectionLost) headingRef.current?.focus()
     if (feedback?.kind === 'error' && feedback.fileName !== null) {
       listRef.current?.querySelector<HTMLElement>('[data-invalid=true] button')?.focus()
     }
@@ -247,6 +249,9 @@ export function SubmissionForm({
           }}
         />
       )}
+      {feedback?.kind === 'unconfirmed' && (
+        <Notice notice={{ tone: 'bad', text: t('studentAssignments.unconfirmed') }} />
+      )}
       {feedback?.kind === 'stopped' && (
         <Notice
           notice={{
@@ -265,11 +270,14 @@ export function SubmissionForm({
               role="status"
               className="m-0 text-[15px] font-semibold focus:outline-none"
             >
-              {phase === 'saving'
-                ? t('studentAssignments.saving')
-                : t('studentAssignments.sending', { count: ready.length })}
+              {phase === 'checking'
+                ? t('studentAssignments.checking')
+                : phase === 'saving'
+                  ? t('studentAssignments.saving')
+                  : t('studentAssignments.sending', { count: ready.length })}
             </p>
-            <span className="ml-auto text-sm text-ink-muted">{state.percent}%</span>
+            {/* ตอนกำลังตรวจไม่แสดง 100% — ผู้เรียนจะเข้าใจว่าส่งสำเร็จแล้ว ทั้งที่ยังไม่รู้ผล */}
+            {phase !== 'checking' && <span className="ml-auto text-sm text-ink-muted">{state.percent}%</span>}
           </div>
           <div
             role="progressbar"
@@ -282,7 +290,9 @@ export function SubmissionForm({
             <div className="h-full rounded-full bg-brand" style={{ width: `${state.percent}%` }} />
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-3">
-            <span className="text-sm leading-[1.6] text-ink-muted">{t('studentAssignments.dontClose')}</span>
+            <span className="text-sm leading-[1.6] text-ink-muted">
+              {t(phase === 'checking' ? 'studentAssignments.checkingHint' : 'studentAssignments.dontClose')}
+            </span>
             {phase === 'sending' && (
               <Button variant="secondary" className="ml-auto" onClick={state.stop}>
                 {t('studentAssignments.stop')}
