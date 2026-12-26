@@ -61,6 +61,30 @@ type DialogProps = {
   children: ReactNode
 }
 
+/**
+ * ล็อกการเลื่อนของหน้าด้านหลัง — นับจำนวนหน้าต่างที่เปิดอยู่ คืนค่าเดิมเมื่อปิดครบทุกชั้น (ขั้น 5.13)
+ * อย่าเปลี่ยนเป็นให้แต่ละหน้าต่างจำค่าเดิมของตัวเอง: ปิด 2 ชั้นพร้อมกัน (เช่น "ปิดโดยไม่บันทึก") React ล้างชั้นล่างก่อน
+ * ชั้นบนจึงคืนค่า "hidden" ที่จำไว้ทีหลัง → หน้าเว็บเลื่อนไม่ได้จนกว่าจะรีเฟรช (พบตอนทดสอบในเบราว์เซอร์)
+ */
+let openDialogs = 0
+let pageStyle = { overflow: '', paddingRight: '' }
+
+function lockPageScroll(): () => void {
+  if (openDialogs === 0) {
+    pageStyle = { overflow: document.body.style.overflow, paddingRight: document.body.style.paddingRight }
+    // ล็อกการเลื่อนแล้วแถบเลื่อนของหน้าหายไป → เติมช่องว่างเท่าความกว้างแถบเลื่อนแทน
+    // หน้าด้านหลังจึงไม่ขยับ (ขั้น 3.6 รอบ 3)
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`
+    document.body.style.overflow = 'hidden'
+  }
+  openDialogs += 1
+  return () => {
+    openDialogs -= 1
+    if (openDialogs === 0) Object.assign(document.body.style, pageStyle)
+  }
+}
+
 /** กรอบของหน้าต่างซ้อน: พื้นมืด + กล่องหน้าต่าง */
 export function Dialog({
   onClose,
@@ -78,19 +102,12 @@ export function Dialog({
   //   แล้ว useFocusTrap จึงคืนโฟกัสให้ปุ่มที่กดเปิดได้ (ถ้าสลับลำดับ ปุ่มยังอยู่ในหน้าที่ inert
   //   เบราว์เซอร์จริงไม่ยอมให้โฟกัส → โฟกัสหลุดไปต้นหน้า — พบตอนทดสอบใน Chrome ขั้น 4.6)
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow
-    const previousPadding = document.body.style.paddingRight
-    // ล็อกการเลื่อนแล้วแถบเลื่อนของหน้าหายไป → เติมช่องว่างเท่าความกว้างแถบเลื่อนแทน
-    // หน้าด้านหลังจึงไม่ขยับ (ขั้น 3.6 รอบ 3) ; หน้าต่างซ้อนกันชั้นที่ 2 วัดได้ 0 จึงไม่เติมซ้ำ
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
-    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`
-    document.body.style.overflow = 'hidden'
+    const unlockScroll = lockPageScroll()
     const appRoot = document.getElementById('root')
     const wasInert = appRoot?.hasAttribute('inert') ?? false
     appRoot?.setAttribute('inert', '')
     return () => {
-      document.body.style.overflow = previousOverflow
-      document.body.style.paddingRight = previousPadding
+      unlockScroll()
       if (!wasInert) appRoot?.removeAttribute('inert')
     }
   }, [])

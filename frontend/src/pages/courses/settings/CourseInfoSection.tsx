@@ -6,6 +6,7 @@
  * - รหัสวิชา / ปี / ภาคประกอบกันเป็น id ของวิชา (ขั้น PK.3): วิชาที่เผยแพร่แล้วหรือเคยมีผู้เรียนแก้ 3 ช่องนี้ไม่ได้ ;
  *   แก้แล้วที่อยู่ของหน้าเปลี่ยน → พาไปที่อยู่ใหม่ (แทนที่อยู่เดิมในประวัติ เพราะกดย้อนกลับไปจะ "ไม่พบรายวิชา")
  * - วิชาที่ปิดแล้ว: ดูได้อย่างเดียว ไม่มีปุ่มบันทึก
+ * - แก้แล้วยังไม่บันทึก → ถามก่อนไปแท็บ / หน้าอื่น (useLeaveGuard — ขั้น 5.13 ; เดิมสลับแท็บแล้วหายเงียบ ๆ)
  * - ใช้สถานะ "กำลังบันทึก" ของฟอร์มเอง ไม่ล็อกปุ่มของส่วนอื่น (เหมือนก่อนแยกไฟล์)
  */
 import { useQueryClient } from '@tanstack/react-query'
@@ -16,7 +17,8 @@ import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { updateCourse } from '../../../api/courses'
 import { fieldErrorMessage } from '../../../api/errors'
-import { Button, StatusBadge } from '../../../components/ui'
+import { Button, ConfirmDialog, StatusBadge } from '../../../components/ui'
+import { useLeaveGuard } from '../../../lib/useLeaveGuard'
 import { afterCourseIdChanged, afterCourseSaved, courseKey } from '../courseCache'
 import { CourseFields } from '../CourseFields'
 import {
@@ -51,6 +53,14 @@ export function CourseInfoSection({ className }: { className: string }) {
     formState: { errors, isDirty, isSubmitting },
   } = useForm<CourseFormValues>({ values: courseToForm(course) })
   const closed = course.is_closed
+
+  // เปลี่ยนหน้าที่ไม่ต้องถาม: ที่อยู่ใหม่หลังบันทึกรหัสวิชา (courseSaved) และหลังลบวิชา (courseDeleted — DangerSection)
+  // ตอนนั้นฟอร์มยังนับว่าแก้ค้างอยู่ แต่ข้อมูลบันทึกแล้ว / วิชาไม่มีแล้ว ถามไปผู้ใช้จะสับสน
+  const leave = useLeaveGuard(isDirty && !closed, ({ currentLocation, nextLocation }) => {
+    const state = nextLocation.state as { courseSaved?: boolean; courseDeleted?: boolean } | null
+    if (state?.courseSaved || state?.courseDeleted) return false
+    return isDirty && !closed && currentLocation.pathname !== nextLocation.pathname
+  })
   const teacher = `${course.teacher.first_name} ${course.teacher.last_name}`
 
   async function onSubmit(values: CourseFormValues) {
@@ -120,6 +130,16 @@ export function CourseInfoSection({ className }: { className: string }) {
           </div>
         )}
       </form>
+      {leave.asking && (
+        <ConfirmDialog
+          title={t('courseSettings.leaveTitle')}
+          description={[t('courseSettings.leaveBody')]}
+          confirmLabel={t('courseSettings.leaveConfirm')}
+          cancelLabel={t('courseSettings.leaveStay')}
+          onConfirm={leave.proceed}
+          onCancel={leave.stay}
+        />
+      )}
     </Section>
   )
 }

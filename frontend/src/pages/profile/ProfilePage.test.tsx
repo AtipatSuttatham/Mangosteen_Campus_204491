@@ -2,8 +2,9 @@
  * test ของหน้าข้อมูลส่วนตัว (ขั้น 1.8): แถบบัตร + เมนูรูป, ฟอร์มข้อมูลทั่วไป, ฟอร์มเปลี่ยนรหัสผ่าน
  * ใช้ "สมอง" ปลอม (AuthContext) และแทนที่ฟังก์ชันเรียก API ด้วยตัวปลอม (ไม่เรียก backend จริง)
  */
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '../../api/auth'
 import type { User } from '../../api/auth'
@@ -43,13 +44,21 @@ function renderProfile(user: User = STUDENT) {
     updateUser: vi.fn(),
     acceptSession: vi.fn(),
   }
+  // ใช้ data router เหมือนของจริง (useLeaveGuard ต้องใช้) + หน้าอื่น 1 หน้าไว้ทดสอบการออกจากหน้า
+  const router = createMemoryRouter(
+    [
+      { path: '/profile', element: <ProfilePage /> },
+      { path: '/', element: <p>หน้าแรก</p> },
+    ],
+    { initialEntries: ['/profile'] },
+  )
   render(
     <AuthContext.Provider value={auth}>
-      <ProfilePage />
+      <RouterProvider router={router} />
     </AuthContext.Provider>,
   )
   // applyAccept: false → ส่งไฟล์ผิดชนิดเข้าช่องเลือกไฟล์ได้ (จำลองเบราว์เซอร์ที่ไม่กรองให้)
-  return { auth, user: userEvent.setup({ applyAccept: false }) }
+  return { auth, router, user: userEvent.setup({ applyAccept: false }) }
 }
 
 /** ไฟล์รูปสมมติ */
@@ -199,6 +208,30 @@ describe('ProfilePage — ข้อมูลทั่วไป', () => {
 
     await user.type(firstName, 'x')
     expect(within(form()).queryByText('บันทึกแล้ว')).not.toBeInTheDocument()
+  })
+
+  it('แก้ค้างแล้วออกจากหน้า → ถามก่อน ; อยู่ต่อ = ที่พิมพ์ไว้ไม่หาย ; บันทึกแล้วออกได้เลย (ขั้น 5.13)', async () => {
+    vi.mocked(authApi.updateProfile).mockResolvedValue({ ...STUDENT, first_name: 'สมใจดี' })
+    const { user, router } = renderProfile()
+    const firstName = within(form()).getByLabelText('ชื่อ')
+    await user.type(firstName, 'ดี')
+
+    await act(() => router.navigate('/'))
+    const dialog = await screen.findByRole('alertdialog', { name: 'ออกโดยไม่บันทึก?' })
+    await user.click(within(dialog).getByRole('button', { name: 'อยู่ต่อ' }))
+    expect(firstName).toHaveValue('สมใจดี')
+
+    await user.click(within(form()).getByRole('button', { name: 'บันทึกข้อมูล' }))
+    await within(form()).findByText('บันทึกแล้ว')
+    await act(() => router.navigate('/'))
+    expect(await screen.findByText('หน้าแรก')).toBeInTheDocument()
+  })
+
+  it('พิมพ์แค่ช่องรหัสผ่านแล้วออก → ไม่ถาม (เบราว์เซอร์เติมช่องนี้ให้เองได้)', async () => {
+    const { user, router } = renderProfile()
+    await user.type(screen.getByLabelText('รหัสผ่านปัจจุบัน'), 'abc')
+    await act(() => router.navigate('/'))
+    expect(await screen.findByText('หน้าแรก')).toBeInTheDocument()
   })
 
   it('อีเมลซ้ำ (backend) → ข้อความใต้ช่องอีเมล', async () => {

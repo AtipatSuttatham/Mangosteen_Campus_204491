@@ -50,7 +50,8 @@ export function DangerSection({ actions }: { actions: SettingsActions }) {
       await deleteCourse(course.id)
       await afterCourseDeleted(queryClient, course.id)
       const notice = t('courseSettings.deletedNotice', { code: course.code, name: course.name })
-      await navigate('/courses', { state: { notice } })
+      // courseDeleted: บอกฟอร์มข้อมูลรายวิชาว่าไม่ต้องถาม "ยังไม่บันทึก" (วิชาไม่มีแล้ว)
+      await navigate('/courses', { state: { notice, courseDeleted: true } })
     })
   }
 

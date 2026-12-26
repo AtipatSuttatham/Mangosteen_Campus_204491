@@ -30,6 +30,7 @@ import { InfoIcon } from '../icons'
 import { useCoursePage } from '../useCoursePage'
 import { youtubeVideoId } from './contentLabels'
 import { DialogNote, FormError, ShowTitleSwitch } from './contentForm'
+import { useDiscardGuard } from './useDiscardGuard'
 
 type LinkDialogProps = {
   /** หน่วยที่กดปุ่ม "เพิ่มลิงก์" */
@@ -67,7 +68,7 @@ export function LinkDialog({ module, number, onClose, onSaved }: LinkDialogProps
     handleSubmit,
     setError,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<LinkFormValues>({ defaultValues: { url: '', title: '' } })
   const urlField = register('url', { required: true, validate: (value) => value.trim() !== '' })
   const url = useWatch({ control, name: 'url' })
@@ -96,9 +97,13 @@ export function LinkDialog({ module, number, onClose, onSaved }: LinkDialogProps
     }
   }
 
-  const requestClose = () => {
-    if (!isSubmitting) onClose()
-  }
+  // มีสิ่งที่พิมพ์ไว้ → ถามก่อนปิด (กันข้อความหายเพราะกดปิดพลาด)
+  const discard = useDiscardGuard({
+    dirty: isDirty || !showTitle,
+    busy: isSubmitting,
+    onClose,
+  })
+  const requestClose = discard.requestClose
   const urlError = errors.url
     ? errors.url.type === 'server'
       ? errors.url.message
@@ -112,58 +117,61 @@ export function LinkDialog({ module, number, onClose, onSaved }: LinkDialogProps
     : undefined
 
   return (
-    <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef}>
-      <form
-        noValidate
-        onSubmit={(event) => void handleSubmit(onSubmit)(event)}
-        className="flex grow flex-col"
-      >
-        <DialogHeader
-          titleId={titleId}
-          title={t('content.linkCreateTitle')}
-          subtitle={t('content.dialogModule', { number, title: module.title })}
-          onClose={requestClose}
-          closeDisabled={isSubmitting}
-        />
-        <DialogBody>
-          <TextField
-            label={t('content.linkLabel')}
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            maxLength={500}
-            placeholder="https://"
-            disabled={isSubmitting}
-            error={urlError}
-            hint={urlHint}
-            {...urlField}
-            ref={(element) => {
-              urlField.ref(element)
-              firstFieldRef.current = element
-            }}
+    <>
+      <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef}>
+        <form
+          noValidate
+          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+          className="flex grow flex-col"
+        >
+          <DialogHeader
+            titleId={titleId}
+            title={t('content.linkCreateTitle')}
+            subtitle={t('content.dialogModule', { number, title: module.title })}
+            onClose={requestClose}
+            closeDisabled={isSubmitting}
           />
-          <TextField
-            label={t('content.linkTitleLabel')}
-            autoComplete="off"
-            maxLength={200}
-            disabled={isSubmitting}
-            error={errors.title?.message}
-            hint={t('content.linkTitleHint')}
-            {...register('title')}
-          />
-          <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
-          <DialogNote icon={<InfoIcon />}>{t('content.linkNote')}</DialogNote>
-          <FormError message={formError} />
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
-            {t('dialog.cancel')}
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('content.adding') : t('content.linkSubmit')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+          <DialogBody>
+            <TextField
+              label={t('content.linkLabel')}
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              maxLength={500}
+              placeholder="https://"
+              disabled={isSubmitting}
+              error={urlError}
+              hint={urlHint}
+              {...urlField}
+              ref={(element) => {
+                urlField.ref(element)
+                firstFieldRef.current = element
+              }}
+            />
+            <TextField
+              label={t('content.linkTitleLabel')}
+              autoComplete="off"
+              maxLength={200}
+              disabled={isSubmitting}
+              error={errors.title?.message}
+              hint={t('content.linkTitleHint')}
+              {...register('title')}
+            />
+            <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
+            <DialogNote icon={<InfoIcon />}>{t('content.linkNote')}</DialogNote>
+            <FormError message={formError} />
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
+              {t('dialog.cancel')}
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? t('content.adding') : t('content.linkSubmit')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      {discard.dialog}
+    </>
   )
 }

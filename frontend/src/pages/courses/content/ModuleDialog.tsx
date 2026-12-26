@@ -24,6 +24,7 @@ import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, TextField } fro
 import { refreshModules } from '../courseCache'
 import { InfoIcon } from '../icons'
 import { useCoursePage } from '../useCoursePage'
+import { useDiscardGuard } from './useDiscardGuard'
 
 type ModuleDialogProps = {
   /** หน่วยที่แก้ ; ไม่ส่ง = เพิ่มหน่วยใหม่ */
@@ -50,7 +51,7 @@ export function ModuleDialog({ module, onClose, onSaved }: ModuleDialogProps) {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<ModuleFormValues>({
     defaultValues: { title: module?.title ?? '', description: module?.description ?? '' },
   })
@@ -89,9 +90,13 @@ export function ModuleDialog({ module, onClose, onSaved }: ModuleDialogProps) {
     }
   }
 
-  const requestClose = () => {
-    if (!isSubmitting) onClose()
-  }
+  // มีสิ่งที่พิมพ์ไว้ → ถามก่อนปิด (กันข้อความหายเพราะกดปิดพลาด)
+  const discard = useDiscardGuard({
+    dirty: isDirty,
+    busy: isSubmitting,
+    onClose,
+  })
+  const requestClose = discard.requestClose
   // error จาก backend มีข้อความแล้ว ; error จากกฎในฟอร์ม (ว่าง) ไม่มีข้อความ → ใช้ "กรุณากรอกข้อมูลช่องนี้"
   const titleError = errors.title
     ? errors.title.type === 'server'
@@ -100,76 +105,79 @@ export function ModuleDialog({ module, onClose, onSaved }: ModuleDialogProps) {
     : undefined
 
   return (
-    <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef}>
-      <form
-        noValidate
-        onSubmit={(event) => void handleSubmit(onSubmit)(event)}
-        className="flex grow flex-col"
-      >
-        <DialogHeader
-          titleId={titleId}
-          title={editing ? t('content.editTitle') : t('content.createTitle')}
-          subtitle={`${course.name} (${course.code})`}
-          onClose={requestClose}
-          closeDisabled={isSubmitting}
-        />
-        <DialogBody>
-          <TextField
-            label={t('content.titleLabel')}
-            autoComplete="off"
-            maxLength={200}
-            disabled={isSubmitting}
-            error={titleError}
-            {...titleField}
-            ref={(element) => {
-              titleField.ref(element)
-              firstFieldRef.current = element
-            }}
+    <>
+      <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef}>
+        <form
+          noValidate
+          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+          className="flex grow flex-col"
+        >
+          <DialogHeader
+            titleId={titleId}
+            title={editing ? t('content.editTitle') : t('content.createTitle')}
+            subtitle={`${course.name} (${course.code})`}
+            onClose={requestClose}
+            closeDisabled={isSubmitting}
           />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={descriptionId} className="text-[15px] font-semibold">
-              {t('content.descriptionLabel')}{' '}
-              <span className="font-normal text-ink-muted">{t('content.optional')}</span>
-            </label>
-            <textarea
-              id={descriptionId}
-              rows={4}
+          <DialogBody>
+            <TextField
+              label={t('content.titleLabel')}
+              autoComplete="off"
+              maxLength={200}
               disabled={isSubmitting}
-              aria-describedby={hintId}
-              className={
-                'w-full resize-y rounded-control border border-field bg-surface px-3.5 py-3 text-[15px] ' +
-                'leading-[1.6] text-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
-                'disabled:border-line disabled:bg-canvas disabled:text-ink-muted'
-              }
-              {...register('description')}
+              error={titleError}
+              {...titleField}
+              ref={(element) => {
+                titleField.ref(element)
+                firstFieldRef.current = element
+              }}
             />
-            <p id={hintId} className="m-0 text-[13.5px] leading-[1.55] text-ink-muted">
-              {t('content.descriptionHint')}
-            </p>
-          </div>
-          {!editing && (
-            <div className="flex items-start gap-2.5 rounded-[10px] bg-mute-soft px-3.5 py-3 text-[13.5px] leading-[1.55] text-mute">
-              <span className="mt-0.5">
-                <InfoIcon />
-              </span>
-              <p className="m-0">{t('content.newModuleNote')}</p>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={descriptionId} className="text-[15px] font-semibold">
+                {t('content.descriptionLabel')}{' '}
+                <span className="font-normal text-ink-muted">{t('content.optional')}</span>
+              </label>
+              <textarea
+                id={descriptionId}
+                rows={4}
+                disabled={isSubmitting}
+                aria-describedby={hintId}
+                className={
+                  'w-full resize-y rounded-control border border-field bg-surface px-3.5 py-3 text-[15px] ' +
+                  'leading-[1.6] text-ink focus:outline-2 focus:outline-offset-1 focus:outline-brand ' +
+                  'disabled:border-line disabled:bg-canvas disabled:text-ink-muted'
+                }
+                {...register('description')}
+              />
+              <p id={hintId} className="m-0 text-[13.5px] leading-[1.55] text-ink-muted">
+                {t('content.descriptionHint')}
+              </p>
             </div>
-          )}
-          {formError && (
-            <p role="alert" className="m-0 text-[14.5px] leading-[1.55] text-danger">
-              {formError}
-            </p>
-          )}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
-            {t('dialog.cancel')}
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('content.saving') : t('content.save')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+            {!editing && (
+              <div className="flex items-start gap-2.5 rounded-[10px] bg-mute-soft px-3.5 py-3 text-[13.5px] leading-[1.55] text-mute">
+                <span className="mt-0.5">
+                  <InfoIcon />
+                </span>
+                <p className="m-0">{t('content.newModuleNote')}</p>
+              </div>
+            )}
+            {formError && (
+              <p role="alert" className="m-0 text-[14.5px] leading-[1.55] text-danger">
+                {formError}
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
+              {t('dialog.cancel')}
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? t('content.saving') : t('content.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      {discard.dialog}
+    </>
   )
 }
