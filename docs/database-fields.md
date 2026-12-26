@@ -11,9 +11,9 @@
 ### `User` — บัญชีผู้ใช้ทุกคน (admin/teacher/student) · ตาราง 4.3
 | field | เก็บอะไร |
 |---|---|
-| `student_or_staff_id` | **PK** — รหัสนักศึกษา/รหัสพนักงาน (ทุกคนต้องมี, ตัวพิมพ์ใหญ่) — ใช้เข้าสู่ระบบได้ |
+| `student_or_staff_id` | **PK** — รหัสนักศึกษา/รหัสพนักงาน (ทุกคนต้องมี, A–Z / 0–9 ไม่เกิน 20 ตัว ตัวพิมพ์ใหญ่ — ฐานข้อมูลบังคับ) — ใช้เข้าสู่ระบบได้ |
 | `email` | อีเมล (ไม่ซ้ำ, เก็บเป็นตัวพิมพ์เล็ก) — ใช้เข้าสู่ระบบได้ |
-| `role` | บทบาทระดับระบบ: `admin` / `teacher` / `student` |
+| `role` | บทบาทระดับระบบ: `admin` / `teacher` / `student` (ฐานข้อมูลบังคับ) |
 | `first_name`, `last_name` | ชื่อ-นามสกุล |
 | `is_active` | บัญชีใช้งานได้ไหม (`false` = ถูกผู้ดูแลระบบระงับ) |
 | `avatar_url` | ตำแหน่งไฟล์รูปประจำตัวบนบริการจัดเก็บไฟล์ภายนอก (ว่างได้) — ระบบสร้างลิงก์ให้ ; JPG/PNG/WebP ≤ 2 MB ย่อเหลือ ≤ 512×512 |
@@ -285,7 +285,7 @@
 | field | เก็บอะไร |
 |---|---|
 | `actor` | ใครทำ (ว่าง = ระบบ ; ดำเนินการแทนผู้สอน = ผู้ดูแลระบบ) |
-| `action` | `create` / `update` / `delete` / `close_course` / `enroll` / `unenroll` / `grade` / `impersonate_start` / `impersonate_end` |
+| `action` | `create` / `update` / `delete` / `close_course` / `enroll` / `unenroll` / `grade` / `impersonate_start` / `impersonate_end` (ฐานข้อมูลบังคับ) |
 | `content_type` | ทำกับตารางไหน (Django ContentType) |
 | `object_id` | ทำกับระเบียนไหน |
 | `object_repr` | ข้อความแสดงระเบียน ณ ตอนนั้น |
