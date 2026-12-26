@@ -113,6 +113,8 @@ class TestList:
             # ขั้น 5.9 ก: อีเมล / รหัสล็อกแล้วไหม (คร2) + มีข้อมูลผูกไหม (ลบถาวรไม่ได้ — คห1)
             "identity_locked",
             "has_linked_data",
+            # ขั้น 5.12: มีรายวิชาผูกอยู่ไหม (เปลี่ยนบทบาทไม่ได้)
+            "role_locked",
         }
 
     def test_pages_of_twenty(self, admin_client: APIClient) -> None:

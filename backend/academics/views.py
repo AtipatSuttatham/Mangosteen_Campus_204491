@@ -32,6 +32,7 @@ from academics.serializers import (
     CourseWriteSerializer,
     StudentCourseSerializer,
     course_code_duplicate_error,
+    lock_teacher,
 )
 from accounts.models import User
 from accounts.permissions import IsAdminRole
@@ -104,6 +105,7 @@ class MyCourseListView(APIView):
         try:
             # สร้างวิชา + จดบันทึกใน transaction เดียว
             with transaction.atomic():
+                lock_teacher(teacher)
                 course = serializer.save(teacher=teacher, created_by=user)
                 log_action(
                     actor=user,
@@ -160,6 +162,8 @@ class CourseDetailView(APIView):
 
             serializer = CourseWriteSerializer(course, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
+            if "teacher" in serializer.validated_data:
+                lock_teacher(serializer.validated_data["teacher"])
             before = field_values(course, EDITABLE_FIELDS)
             try:
                 # savepoint ย่อย: ฐานข้อมูลปฏิเสธเพราะรหัสซ้ำ (คำขอชนกัน) → ตอบ error ปกติแทน 500

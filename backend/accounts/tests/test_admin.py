@@ -116,3 +116,12 @@ def test_add_user_with_duplicate_email_shows_error(admin_client: Client) -> None
     assert response.status_code == 200
     assert response.context["adminform"].form.errors
     assert User.objects.count() == 1
+
+
+def test_role_is_read_only_when_editing(admin_client: Client) -> None:
+    """แก้บัญชีเดิมใน /admin/ → บทบาทดูได้อย่างเดียว (ฟอร์มนี้ไม่ตรวจว่ามีรายวิชาผูกอยู่ — accounts/role_lock.py)"""
+    user = User.objects.get(email="root@example.com")
+
+    form = admin_client.get(f"/admin/accounts/user/{user.pk}/change/").context["adminform"].form
+
+    assert "role" not in form.fields
