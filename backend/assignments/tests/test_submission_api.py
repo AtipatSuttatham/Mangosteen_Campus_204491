@@ -11,6 +11,7 @@ from unittest import mock
 import pytest
 from django.core.files.storage import FileSystemStorage
 from django.utils import timezone
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.test import APIClient
 
@@ -20,6 +21,7 @@ from accounts.models import User
 from assignments import student_services
 from assignments.file_types import SUBMISSION_MAX
 from assignments.models import Assignment, Submission, SubmissionFile
+from assignments.student_views import SubmissionView
 from assignments.tests.conftest import (
     assignments_url,
     make_assignment,
@@ -242,19 +244,85 @@ def test_graded_while_files_were_being_stored(
     assert not stored_files(temporary_media)
 
 
-def test_due_passes_while_files_were_being_stored(me: APIClient, open_course: Course) -> None:
-    """เปิดหน้าไว้ก่อนกำหนด แต่ไฟล์ส่งเสร็จหลังกำหนด → เซิร์ฟเวอร์ขอให้ยืนยันส่งช้าก่อน (ไม่บันทึกเงียบ ๆ)"""
+@pytest.fixture
+def due_passes_during_upload(monkeypatch: pytest.MonkeyPatch) -> None:
+    """จำลองเน็ตช้า: เซิร์ฟเวอร์เริ่มรับคำขอก่อนกำหนด แต่ถึงกำหนดส่งพอดีตอนกำลังอ่านไฟล์"""
+
+    class SlowParser(MultiPartParser):
+        def parse(self, *args, **kwargs):
+            Assignment.objects.update(due_at=timezone.now())
+            return super().parse(*args, **kwargs)
+
+    monkeypatch.setattr(SubmissionView, "parser_classes", [SlowParser])
+
+
+@pytest.mark.parametrize("policy", ["accept_late", "closed_after_due"])
+def test_upload_started_before_due_is_on_time(
+    me: APIClient, open_course: Course, due_passes_during_upload: None, policy: str
+) -> None:
+    """เริ่มส่งก่อนกำหนด ไฟล์มาถึงครบหลังกำหนด → ส่งตรงเวลา เวลาส่ง = ตอนเซิร์ฟเวอร์เริ่มรับคำขอ"""
+    assignment = published(open_course, late_policy=policy)
+    response = submit(me, assignment)
+    assert (response.status_code, response.data["my_submission"]["is_late"]) == (201, False)
+    assignment.refresh_from_db()
+    assert Submission.objects.get().submitted_at < assignment.due_at
+
+
+def test_resubmit_started_before_due_stays_on_time(
+    me: APIClient, open_course: Course, student: User, due_passes_during_upload: None
+) -> None:
+    """ส่งใหม่ก็นับแบบเดียวกัน — ชุดใหม่แทนชุดเดิมได้ และไม่กลายเป็นส่งช้า"""
+    assignment = published(open_course, late_policy="closed_after_due")
+    earlier = make_submission(assignment, student)
+    make_submission_file(earlier, "เดิม.py")
+    response = submit(me, assignment)
+    assert (response.status_code, response.data["my_submission"]["is_late"]) == (200, False)
+    assert list(earlier.files.values_list("file_name", flat=True)) == ["gpa.py"]
+
+
+def test_upload_longer_than_limit_uses_finish_time(
+    me: APIClient,
+    open_course: Course,
+    due_passes_during_upload: None,
+    monkeypatch: pytest.MonkeyPatch,
+    temporary_media: Path,
+) -> None:
+    """
+    อัปโหลดนานเกินเพดาน → นับเวลาที่เสร็จ ; กันคนเปิดคำขอค้างไว้ก่อนกำหนดแล้วค่อยส่งเนื้องานทีหลัง
+    (ใช้เพดานติดลบ = ทุกการอัปโหลดนานเกิน จะได้ไม่ต้องรอ 15 นาทีจริง)
+    """
+    monkeypatch.setattr(student_services, "UPLOAD_TIME_LIMIT", timedelta(seconds=-1))
+    response = submit(me, published(open_course, late_policy="closed_after_due"))
+    assert (response.status_code, response.data["code"]) == (409, "submission_closed")
+    assert not Submission.objects.exists() and not stored_files(temporary_media)
+
+
+def test_submission_time_limit() -> None:
+    """ไม่เกิน 15 นาที = เวลาที่เริ่มรับคำขอ ; เกิน = เวลาที่อัปโหลดเสร็จ"""
+    received = timezone.now()
+    in_time, too_long = (
+        received + timedelta(minutes=15),
+        received + timedelta(minutes=15, seconds=1),
+    )
+    assert student_services.submission_time(received, in_time) == received
+    assert student_services.submission_time(received, too_long) == too_long
+
+
+def test_teacher_moves_due_earlier_while_files_were_being_stored(
+    me: APIClient, open_course: Course
+) -> None:
+    """ผู้สอนเลื่อนกำหนดส่งมาก่อนเวลาที่เริ่มส่ง ระหว่างเก็บไฟล์ → ใช้กำหนดล่าสุด ขอให้ยืนยันส่งช้าก่อน"""
     assignment = published(open_course)
     real_store = student_services.store_submission_files
 
-    def store_then_pass_due(*args):
+    def store_then_move_due(*args):
         result = real_store(*args)
         Assignment.objects.filter(pk=assignment.pk).update(
-            due_at=timezone.now() - timedelta(seconds=1)
+            due_at=timezone.now() - timedelta(hours=1)
         )
         return result
 
-    with mock.patch.object(student_services, "store_submission_files", store_then_pass_due):
+    with mock.patch.object(student_services, "store_submission_files", store_then_move_due):
         response = submit(me, assignment)
     assert response.data["code"] == "submission_late_confirm_required"
     assert not Submission.objects.exists()

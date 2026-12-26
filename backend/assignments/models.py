@@ -159,7 +159,7 @@ class Submission(TimeStampedModel):
     status = models.CharField(
         "status", max_length=20, choices=Status.choices, default=Status.SUBMITTED
     )
-    # เวลาที่ส่งครั้งล่าสุด
+    # เวลาที่ส่งครั้งล่าสุด = ตอนเซิร์ฟเวอร์เริ่มรับคำขอ (student_services.submission_time)
     submitted_at = models.DateTimeField("submitted_at")
     # ส่งช้าไหม — คำนวณตอนส่งแล้วเก็บไว้ ไม่คำนวณสดจาก due_at เพราะผู้สอนแก้กำหนดส่งภายหลังได้
     is_late = models.BooleanField("is_late", default=False)

@@ -13,7 +13,7 @@
 ส่งใหม่ = แทนที่ไฟล์ทั้งชุดในแถวเดิม (1 คน 1 แถว) ; ไม่มีการยกเลิกการส่ง (งม1 — แก้ได้ด้วยการส่งใหม่เท่านั้น)
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.core.files.storage import Storage
 from django.core.files.uploadedfile import UploadedFile
@@ -38,6 +38,21 @@ BLOCK_STATUS = {
     "submission_already_graded": status.HTTP_409_CONFLICT,
     "submission_closed": status.HTTP_409_CONFLICT,
 }
+
+
+# อัปโหลดได้นานสุดเท่าไรโดยยังนับเวลาส่งจากตอนเริ่ม — 100 MB (5 ไฟล์ × 20 MB) ด้วยเน็ต 1 Mbps ใช้ราว 14 นาที
+UPLOAD_TIME_LIMIT = timedelta(minutes=15)
+
+
+def submission_time(received_at: datetime, finished_at: datetime) -> datetime:
+    """
+    เวลาส่งที่ใช้ตัดสินกำหนดส่งและบันทึก = ตอนเซิร์ฟเวอร์เริ่มรับคำขอ ไม่ใช่ตอนอัปโหลดเสร็จ
+    — เน็ตช้าหรือไฟล์ใหญ่ต้องไม่ทำให้คนที่กดส่งทันกลายเป็นส่งช้า (หรือส่งไม่ได้เลยถ้างานปิดรับ)
+    นานเกิน UPLOAD_TIME_LIMIT → ใช้เวลาที่เสร็จ : กันคนเปิดคำขอค้างไว้ก่อนกำหนดแล้วค่อยส่งเนื้องานทีหลัง
+    """
+    if finished_at - received_at > UPLOAD_TIME_LIMIT:
+        return finished_at
+    return received_at
 
 
 def is_past_due(assignment: Assignment, now: datetime) -> bool:
@@ -167,15 +182,17 @@ def save_submission(
     *,
     note: str,
     confirm_late: bool,
+    received_at: datetime,
 ) -> bool:
     """
     บันทึกการส่ง — เรียกหลังล็อกแถววิชา + แถวงาน ; ตรวจกติกาซ้ำอีกรอบ เพราะระหว่างที่ไฟล์กำลังเก็บ
-    ผู้สอนอาจตรวจงานนี้เสร็จ / ปิดวิชา หรือเพิ่งเลยกำหนดส่ง (กป1)
+    ผู้สอนอาจตรวจงานนี้เสร็จ / ปิดวิชา / เลื่อนกำหนดส่ง (กป1)
+    received_at = ตอนเซิร์ฟเวอร์เริ่มรับคำขอ → เวลาส่ง (submission_time)
     ส่งใหม่ = ลบไฟล์ชุดเดิมแล้วใส่ชุดใหม่ในแถวเดิม (ไฟล์จริงของชุดเดิมหายหลังบันทึกเสร็จ — signals.py)
     is_late ตั้งใหม่ทุกครั้งตามเวลาที่ส่ง — คนที่เคยส่งทันแล้วส่งใหม่หลังกำหนดจึงกลายเป็นส่งช้า (งถ2)
     คืน True ถ้าเป็นการส่งครั้งแรก
     """
-    now = timezone.now()
+    now = submission_time(received_at, timezone.now())
     submission = my_submission(assignment, student, lock=True)
     ensure_can_submit(course, assignment, submission, now, confirm_late=confirm_late)
     late = is_past_due(assignment, now)
