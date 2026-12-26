@@ -129,7 +129,7 @@ raise ApiError("quiz_time_over", status_code=409)
 |---|---|---|---|
 | `invalid_credentials` | 400 | เข้าสู่ระบบ: ไม่พบบัญชี หรือรหัสผ่านผิด (ข้อความรวม — ไม่บอกว่าผิดช่องไหน) | 1 |
 | `account_disabled` | 403 | เข้าสู่ระบบ: รหัสผ่านถูก แต่บัญชีถูกระงับ (`is_active=False`) — บอกเฉพาะเมื่อรหัสผ่านถูก | 1 |
-| `login_locked` | 429 | เข้าสู่ระบบ: พิมพ์รหัสผ่านผิด 5 ครั้ง (นับต่อรหัสที่พิมพ์ + IP) → ล็อก 15 นาที — ตอบแม้รหัสผ่านถูก ; แนบ `retry_after_minutes` (ปัดขึ้น) + header `Retry-After` (วินาที) ; ปลดด้วย `manage.py unlock_login` | D.2 จ |
+| `login_locked` | 429 | เข้าสู่ระบบ: พิมพ์รหัสผ่านผิด 5 ครั้ง (นับต่อรหัสที่พิมพ์ + IP) ; เปลี่ยนรหัสผ่าน: รหัสเดิมผิด 5 ครั้ง (นับแยก ต่อรหัสผู้ใช้ + IP) → ล็อก 15 นาที — ตอบแม้รหัสผ่านถูก ; แนบ `retry_after_minutes` (ปัดขึ้น) + header `Retry-After` (วินาที) ; ปลดด้วย `manage.py unlock_login` | D.2 จ |
 | `avatar_too_large` | 400 | รูปประจำตัว: ไฟล์เกิน 2 MB หรือภาพเกิน 25 ล้านพิกเซล | 1 |
 | `avatar_invalid_type` | 400 | รูปประจำตัว: ไม่ใช่รูป / ไฟล์เสีย / ไม่ใช่ JPG-PNG-WebP (ตรวจจากเนื้อไฟล์) | 1 |
 | `cannot_modify_self` | 403 | จัดการบัญชี: ผู้ดูแลระบบระงับ / เปิดใช้งาน / เปลี่ยนบทบาท / รีเซ็ตรหัส / ลบบัญชีตัวเอง (§7.2) | 2 (ลบ — 5.9 ก) |
@@ -155,14 +155,15 @@ raise ApiError("quiz_time_over", status_code=409)
 | `quiz_locked` | 409 | แบบทดสอบ: มีผู้เรียนทำแล้ว แต่สั่งเปลี่ยนตั้งค่าที่ล็อก (นอกจากชื่อ / คำอธิบาย / ช่วงเวลา) (§11) | 5 |
 | `quiz_was_published` | 409 | แบบทดสอบ: ลบชุดที่เคยเผยแพร่ (รวมที่ยกเลิกเผยแพร่แล้ว) (§11) | 5 |
 | `quiz_has_no_questions` | 409 | แบบทดสอบ: เผยแพร่ตอนยังไม่มีคำถาม (§11) | 5 |
-| `quiz_no_points` | 409 | แบบทดสอบ: เผยแพร่ตอนคะแนนเต็มทั้งชุดเป็น 0 (คฏ2) (§11) | 5 |
+| `quiz_no_points` | 409 | แบบทดสอบ: เผยแพร่ตอนคะแนนเต็มทั้งชุดไม่ถึง 1 (คฏ2) (§11) | 5 |
+| `quiz_total_points_min` | 409 | แบบทดสอบ: แก้ / ลบข้อของชุดที่เผยแพร่อยู่จนคะแนนเต็มไม่ถึง 1 — ต้องยกเลิกการเผยแพร่ก่อน (§11.4) | 5.10 |
 | `quiz_image_type_not_allowed` | 400 | แบบทดสอบ: รูปตัวเลือก / ฝั่งซ้ายไม่ใช่รูป JPG / PNG / WebP / GIF (§11.5) | 5 |
 | `quiz_media_type_not_allowed` | 400 | แบบทดสอบ: สื่อใต้โจทย์ไม่ใช่รูปหรือวิดีโอ MP4 / WebM (§11.6) | 5 |
 | `quiz_media_limit` | 409 | แบบทดสอบ: สื่อใต้โจทย์เกิน 3 ชิ้นต่อข้อ (§11.6) | 5 |
 | `quiz_not_open` | 409 | ผู้เรียน: เริ่มทำก่อนเวลาเปิด (§12.2) | 5 |
 | `quiz_closed` | 409 | ผู้เรียน: เริ่มทำหลังเวลาปิด / วิชาปิดแล้ว (§12.2) | 5 |
 | `quiz_no_attempts_left` | 409 | ผู้เรียน: ทำครบจำนวนครั้งแล้ว (§12.2) | 5 |
-| `quiz_empty` | 409 | ผู้เรียน: แบบทดสอบไม่มีคำถาม (ผู้สอนลบจนหมดหลังเผยแพร่) (§12.2) | 5 |
+| `quiz_empty` | 409 | ผู้เรียน: แบบทดสอบไม่มีคำถาม (ตั้งแต่ขั้น 5.10 ผู้สอนลบจนหมดตอนเผยแพร่อยู่ไม่ได้แล้ว — เก็บไว้กันข้อมูลที่แก้นอก API) (§12.2) | 5 |
 | `quiz_time_over` | 409 | ผู้เรียน: บันทึกคำตอบหลังหมดเวลา — การทำถูกปิดเป็น `auto_submitted` แล้ว (§12.3) | 5 |
 | `quiz_attempt_submitted` | 409 | ผู้เรียน: บันทึกคำตอบในการทำที่ส่งเองไปแล้ว (§12.3) | 5 |
 | `attempt_in_progress` | 409 | ผู้สอน: เปิดดูการทำที่ผู้เรียนยังทำอยู่ — ดูได้หลังส่งเท่านั้น (§11.7 — คฟ1) | 5 |
@@ -241,7 +242,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | `POST /api/v1/auth/logout/` | (ไม่มี body — ใช้ cookie) | 204 + ลบ cookie + refresh token ขึ้นบัญชีดำ | — (สำเร็จเสมอ) |
 | `GET /api/v1/auth/me/` | header `Authorization: Bearer <access>` | 200 `user` | 401 `not_authenticated` / `authentication_failed` |
 | `PATCH /api/v1/auth/me/` | `{first_name?, last_name?, email?}` — ส่งเฉพาะช่องที่แก้ ; ตัดช่องว่างหัวท้าย ; อีเมลเก็บตัวพิมพ์เล็ก ไม่ต้องกรอกรหัสผ่าน ; ช่องอื่น (`role`, `student_or_staff_id` ฯลฯ) ไม่มีผล | 200 `user` | 400 `validation_error` เช่น `{"email": ["unique"]}` (ซ้ำแบบไม่สนตัวพิมพ์), `["invalid"]`, `{"first_name": ["blank"]}` |
-| `POST /api/v1/auth/me/password/` | `{"current_password": "...", "new_password": "..."}` (ไม่ตัดช่องว่าง) | 200 `{access, user}` + cookie ใบใหม่ (เครื่องนี้อยู่ต่อ) ; refresh token ทุกใบของผู้ใช้ขึ้นบัญชีดำ + บัตรเดิมทุกใบใช้ไม่ได้ (`pwd` ไม่ตรง) → **อุปกรณ์อื่นออกทันที** | 400 `validation_error`: `current_password` → `password_incorrect` ; `new_password` → รหัสกฎ (§3.2) |
+| `POST /api/v1/auth/me/password/` | `{"current_password": "...", "new_password": "..."}` (ไม่ตัดช่องว่าง) | 200 `{access, user}` + cookie ใบใหม่ (เครื่องนี้อยู่ต่อ) ; refresh token ทุกใบของผู้ใช้ขึ้นบัญชีดำ + บัตรเดิมทุกใบใช้ไม่ได้ (`pwd` ไม่ตรง) → **อุปกรณ์อื่นออกทันที** | 400 `validation_error`: `current_password` → `password_incorrect` ; `new_password` → รหัสกฎ (§3.2) / 429 `login_locked` `{retry_after_minutes}` (รหัสเดิมผิด 5 ครั้ง — ยังอยู่ในระบบ) |
 | `POST /api/v1/auth/me/avatar/` | multipart ช่อง `avatar` — JPG / PNG / WebP ≤ 2 MB | 200 `user` (`avatar_url` ใหม่) — ระบบย่อให้ไม่เกิน 512×512, บันทึกเป็น WebP ชื่อสุ่ม, ไม่มีข้อมูลแฝง (GPS ฯลฯ) ; ลบไฟล์เดิม | 400 `avatar_too_large` / `avatar_invalid_type` / `validation_error` (`{"avatar": ["required"]}`) |
 | `DELETE /api/v1/auth/me/avatar/` | – | 200 `user` (`avatar_url: null`) + ลบไฟล์ ; ไม่มีรูปอยู่แล้วก็ 200 | – |
 
@@ -538,7 +539,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - `quiz_summary` = `{id, title, description, module, module_title, time_limit_minutes, max_attempts, available_from, available_until, shuffle_questions, shuffle_choices, show_question_results, is_published, published_at, question_count, total_points, student_count, is_locked, can_delete, created_at, updated_at}` — `total_points` = ผลรวมคะแนนทุกข้อเป็นข้อความทศนิยม 2 ตำแหน่ง ; `student_count` = ผู้เรียนที่เริ่มทำแล้ว (นับคน) ; `is_locked` = `student_count > 0` ; `can_delete` = ไม่เคยเผยแพร่
 - `quiz_detail` = `quiz_summary` + `questions: [question]`
 - `question` = `{id, question_type, text, order, points, media: [{id, media_type, order, file_link, file_name, file_size, mime_type, external_url, youtube_id, alt_text}], choices: [{id, blank_no, text, image_link, image_alt, is_correct, order}], pairs: [{id, left_text, left_image_link, left_image_alt, right_text, is_distractor, order}]}`
-- คะแนนต่อข้อ 0 ได้ (ข้อไม่คิดคะแนน — คฏ2) แต่เผยแพร่ได้เมื่อ `total_points` > 0
+- คะแนนต่อข้อ 0 ได้ (ข้อไม่คิดคะแนน — คฏ2) แต่ `total_points` ต้อง ≥ 1 ทั้งตอนเผยแพร่และตลอดที่เผยแพร่อยู่
 
 ### 11.3 สิ่งที่จดลง AuditLog
 
@@ -550,7 +551,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 | ที่อยู่ | ส่ง | ได้ | error |
 |---|---|---|---|
-| `POST quizzes/{quiz_id}/questions/` | `question` (ด้านล่าง) — JSON หรือ multipart | 201 `question` ต่อท้าย | 400 / 403 / 404 / 409 `quiz_locked` / 503 |
+| `POST quizzes/{quiz_id}/questions/` | `question` (ด้านล่าง) — JSON หรือ multipart | 201 `question` ต่อท้าย | 400 / 403 / 404 / 409 `quiz_locked` / `quiz_total_points_min` / 503 |
 | `PUT questions/{question_id}/` | `question` (ไม่ต้องส่ง `question_type` — ชนิดเปลี่ยนไม่ได้ ; `points` ไม่ส่ง = คงเดิม) | 200 `question` | เหมือนข้างบน |
 | `DELETE questions/{question_id}/` | – | 204 — ลำดับข้อที่เหลือเรียงใหม่ | 403 / 404 / 409 |
 | `POST questions/{question_id}/move/` | `{direction: "up" \| "down"}` | 200 `question` | 400 / 403 / 404 / 409 |
