@@ -135,6 +135,7 @@ raise ApiError("quiz_time_over", status_code=409)
 | `cannot_modify_self` | 403 | จัดการบัญชี: ผู้ดูแลระบบระงับ / เปิดใช้งาน / เปลี่ยนบทบาท / รีเซ็ตรหัส / ลบบัญชีตัวเอง (§7.2) | 2 (ลบ — 5.9 ก) |
 | `user_has_data` | 409 | จัดการบัญชี: ลบถาวรบัญชีที่มีข้อมูลผูกแล้ว — ให้ระงับแทน (§7.1) | 5.9 ก |
 | `last_active_admin` | 409 | จัดการบัญชี: ระงับหรือลดบทบาทแล้วจะไม่เหลือผู้ดูแลระบบที่ใช้งานได้ (§7.2) | 2 |
+| `role_locked` | 409 | จัดการบัญชี: เปลี่ยนบทบาทของบัญชีที่เคยลงทะเบียนเรียน หรือมีรายวิชาที่สอน / สร้างไว้ (§7.2) | 5.12 |
 | `csv_unreadable` | 400 | นำเข้า CSV: อ่านไม่ออก — ไม่ใช่ UTF-8 / TIS-620, เป็นไฟล์ชนิดอื่น (เช่น `.xlsx`, UTF-16) หรือรูปแบบ CSV เสีย (§7.4) | 2 |
 | `csv_too_large` | 400 | นำเข้า CSV: ไฟล์ใหญ่เกิน 1 MB | 2 |
 | `csv_too_many_rows` | 400 | นำเข้า CSV: แถวข้อมูลเกิน 500 แถว (ไม่นับหัวตารางและแถวว่าง) | 2 |
@@ -276,7 +277,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | `GET /api/v1/admin/users/` | query (ไม่บังคับ): `search` (ชื่อ / นามสกุล / ชื่อเต็ม / อีเมล / รหัส — ไม่สนตัวพิมพ์), `role` (`admin`/`teacher`/`student`), `is_active` (`true`/`false`), `page` | 200 รายการแบ่งหน้า (§2) ของ `admin_user` เรียงบัญชีใหม่สุดก่อน | 400 `validation_error` (ค่ากรองผิด → `invalid_choice`) / 404 `not_found` (หน้าที่ไม่มี) |
 | `GET /api/v1/admin/users/{id}/` | – | 200 `admin_user` | 404 `not_found` |
 | `POST /api/v1/admin/users/` | `{email, student_or_staff_id, first_name, last_name, role, password}` — `student_or_staff_id` บังคับ ใช้ A–Z และ 0–9 เก็บตัวพิมพ์ใหญ่ (ขั้น PK.1) ; ตัดช่องว่างหัวท้าย (ยกเว้นรหัสผ่าน) ; อีเมลเก็บตัวพิมพ์เล็ก | 201 `admin_user` ; `created_by` = ผู้ดูแลระบบที่กด ; `is_staff` = false เสมอ (ไม่เข้าหน้า Django admin) | 400 `validation_error`: `unique` (อีเมลซ้ำแบบไม่สนตัวพิมพ์ / รหัสซ้ำ), `invalid`, `blank`, `required`, `invalid_choice` ; `password` → รหัสกฎ §3.2 (ความคล้ายเทียบกับบัญชีใหม่) |
-| `PATCH /api/v1/admin/users/{id}/` | `{email?, student_or_staff_id?, first_name?, last_name?, role?}` — ส่งเฉพาะช่องที่แก้ ; `is_active` / `is_staff` / `password` ส่งมาไม่มีผล | 200 `admin_user` | 400 `validation_error` (เหมือนเพิ่มบัญชี ; แก้อีเมล / รหัสของบัญชีที่ `identity_locked` → รหัส `locked` ที่ช่องนั้น — ขั้น 5.9 ก) / 403 `cannot_modify_self` (เปลี่ยนบทบาทตัวเอง) / 404 / 409 `last_active_admin` |
+| `PATCH /api/v1/admin/users/{id}/` | `{email?, student_or_staff_id?, first_name?, last_name?, role?}` — ส่งเฉพาะช่องที่แก้ ; `is_active` / `is_staff` / `password` ส่งมาไม่มีผล | 200 `admin_user` | 400 `validation_error` (เหมือนเพิ่มบัญชี ; แก้อีเมล / รหัสของบัญชีที่ `identity_locked` → รหัส `locked` ที่ช่องนั้น — ขั้น 5.9 ก) / 403 `cannot_modify_self` (เปลี่ยนบทบาทตัวเอง) / 404 / 409 `last_active_admin` / 409 `role_locked` (เปลี่ยนบทบาทของบัญชีที่มีรายวิชาผูกอยู่) |
 | `DELETE /api/v1/admin/users/{id}/` | – | 204 — ลบบัญชีถาวร + บัตรเข้าสู่ระบบ + รูปประจำตัว ; จด AuditLog `delete` พร้อมอีเมล / รหัส / ชื่อ (ไม่มีรหัสผ่าน) (ขั้น 5.9 ก) | 403 `cannot_modify_self` / 404 / 409 `user_has_data` (มีข้อมูลผูก — `has_linked_data: true`) |
 | `POST /api/v1/admin/users/{id}/suspend/` | (ไม่มี body) | 200 `admin_user` (`is_active: false`) — ระงับอยู่แล้วก็ 200 | 403 `cannot_modify_self` / 404 / 409 `last_active_admin` |
 | `POST /api/v1/admin/users/{id}/activate/` | (ไม่มี body) | 200 `admin_user` (`is_active: true`) — ใช้งานได้อยู่แล้วก็ 200 | 403 `cannot_modify_self` / 404 |
@@ -286,7 +287,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 เปลี่ยน `student_or_staff_id` = เปลี่ยน `id` → คำตอบมี `id` ใหม่ ที่อยู่เดิมได้ 404 ; ข้อมูลทุกตารางที่อ้างถึงย้ายตามให้
 
-`admin_user` = `{id, email, student_or_staff_id, role, first_name, last_name, is_active, avatar_url, date_joined, last_login, identity_locked, has_linked_data}` (`last_login` ยังไม่เคยเข้า = `null` ; `identity_locked` = เจ้าของบัญชีเคยเข้าสู่ระบบแล้ว อีเมล / รหัสแก้ไม่ได้ ; `has_linked_data` = มีข้อมูลผูก ลบถาวรไม่ได้ ; ไม่มีรหัสผ่านหรือข้อมูลภายในเช่น `is_staff`)
+`admin_user` = `{id, email, student_or_staff_id, role, first_name, last_name, is_active, avatar_url, date_joined, last_login, identity_locked, has_linked_data, role_locked}` (`last_login` ยังไม่เคยเข้า = `null` ; `identity_locked` = เจ้าของบัญชีเคยเข้าสู่ระบบแล้ว อีเมล / รหัสแก้ไม่ได้ ; `has_linked_data` = มีข้อมูลผูก ลบถาวรไม่ได้ ; `role_locked` = มีรายวิชาผูกอยู่ เปลี่ยนบทบาทไม่ได้ (§7.2) ; ไม่มีรหัสผ่านหรือข้อมูลภายในเช่น `is_staff`)
 
 ลบบัญชี (ขั้น 5.9 ก — `docs/database.md` §11 v2.15): **ได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก** — ตารางที่นับหาอัตโนมัติจาก FK ที่ชี้มาที่ `User` (`accounts/user_deletion.py`) ; บัญชีที่ใช้งานแล้วใช้การระงับแทน
 
@@ -294,6 +295,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 
 - **บัญชีของตัวเอง:** ระงับ / เปิดใช้งาน / เปลี่ยนบทบาท / รีเซ็ตรหัส / ลบ → 403 `cannot_modify_self` ; แก้ชื่อ / อีเมล / รหัสของตัวเองผ่าน `PATCH` **ได้** (ส่ง `role` เดิมมาด้วยก็ได้) — รีเซ็ตรหัสตัวเองไม่ได้เพราะจะเป็นทางลัดเปลี่ยนรหัสโดยไม่ต้องกรอกรหัสเดิม (ใช้ `me/password/` แทน)
 - **ผู้ดูแลระบบคนสุดท้าย:** ระงับ หรือลดบทบาทผู้ดูแลระบบที่ใช้งานได้ แล้วจะไม่เหลือคนอื่น → 409 `last_active_admin` ; เพราะแก้ตัวเองไม่ได้ กรณีนี้เกิดได้จริงเฉพาะ admin 2 คนกดใส่กันพร้อมกัน → backend ล็อกแถวผู้ดูแลระบบที่ใช้งานได้ทั้งหมด (`SELECT … FOR UPDATE` เรียงตามรหัส ก่อนล็อกแถวเป้าหมาย) ให้คำขอที่สองรอคิวแล้วนับใหม่ (`lock_active_admins()` + `ensure_not_last_active_admin()` ใน `accounts/manage_views.py`)
+- **บัญชีที่มีรายวิชาผูกอยู่** (ขั้น 5.12 — `accounts/role_lock.py`): เปลี่ยนบทบาท → 409 `role_locked` เมื่อเคยลงทะเบียนเรียน (รวมที่ถูกถอน) / เป็นผู้สอนของวิชา / เป็นผู้สอนที่เคยสร้างวิชา ; ผู้ดูแลระบบที่สร้างวิชาแทนไม่ถูกล็อก ; ช่องอื่นแก้ได้ และส่งบทบาทเดิมมาได้ ; การเพิ่มผู้เรียน / เข้าร่วมด้วยรหัส / ตั้งผู้สอน ล็อกแถวบัญชีแล้วตรวจบทบาทซ้ำ จึงไม่ชนกับการเปลี่ยนบทบาทที่เกิดพร้อมกัน
 
 ### 7.3 สิ่งที่จดลง AuditLog
 
