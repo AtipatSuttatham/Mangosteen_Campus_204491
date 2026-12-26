@@ -459,6 +459,7 @@ Mangosteen_Campus_204491/
 │       │   │   │   ├── SubmittedWork.tsx          งานที่ส่งแล้ว + ปุ่มเปลี่ยนไฟล์, กล่องคะแนน (GradeSummary), กล่องปิดรับ (ClosedNotice)
 │       │   │   │   ├── LateSubmitDialog.tsx       หน้าต่างยืนยันส่งช้า 3 แบบ
 │       │   │   │   ├── useSubmission.ts           ส่วนทำงานของฟอร์ม: เลือกไฟล์ / ส่ง / หยุด / ยืนยันส่งช้า / จัดการ error
+│       │   │   │   ├── findSentWork.ts            เน็ตหลุดก่อนได้คำตอบ: ถามเซิร์ฟเวอร์ว่างานรอบนี้เข้าหรือยัง (กันส่งซ้ำจนกลายเป็นส่งช้า)
 │       │   │   │   ├── pickedFiles.ts             รายการไฟล์ที่เลือก: เพิ่ม (≤ 5) / เอาออก / ไฟล์ที่ส่งได้ / จดไฟล์ที่เซิร์ฟเวอร์ไม่รับ
 │       │   │   │   ├── studentAssignmentLabels.ts กติกาแสดงผล: กลุ่ม, เลขบท, เวลาที่เหลือ, ป้าย, ข้อความสถานะ
 │       │   │   │   ├── useNow.ts                  เวลาปัจจุบันที่อัปเดตทุก 1 นาที (ป้ายเวลาที่เหลือ)
@@ -542,7 +543,7 @@ Mangosteen_Campus_204491/
 │       │           └── CsvImportPage.test.tsx  test ทั้ง 3 ขั้น + ตัวเฝ้าประตู
 │       ├── api/              การเรียก backend
 │       │   ├── client.ts     apiFetch(): ตัวเรียก API กลาง (/api/v1/...) แนบบัตร + แลกบัตรเมื่อได้ 401 ; ส่ง JSON หรือไฟล์ (FormData) ; โยน ApiError รูปแบบเดียวกันทุกกรณี (เก็บคำตอบ error ทั้งก้อนใน body) ; apiFetchWithStatus() คืน HTTP status ด้วย (ขั้น 3.7) ; readResponse() แปลงคำตอบ ใช้ร่วมกับ upload.ts (ขั้น 4.6)
-│       │   ├── upload.ts     uploadWithProgress(): ส่งไฟล์ด้วย XHR รายงานความคืบหน้า + แลกบัตรเมื่อได้ 401 + ยกเลิกได้ (UploadAbortedError) + onSent บอกเมื่อส่งไฟล์ครบ (ขั้น 4.6)
+│       │   ├── upload.ts     uploadWithProgress(): ส่งไฟล์ด้วย XHR รายงานความคืบหน้า + แลกบัตรก่อนส่งเมื่อใกล้หมดอายุ / เมื่อได้ 401 + ยกเลิกได้ (UploadAbortedError) + onSent บอกเมื่อส่งไฟล์ครบ (ขั้น 4.6)
 │       │   ├── upload.test.ts  test ตัวส่งไฟล์ (XHR ปลอม): ที่อยู่ / header / ความคืบหน้า / ส่งครบ / error / แลกบัตร / ยกเลิก
 │       │   ├── adminUsers.ts ชนิดข้อมูล AdminUser / Paginated + fetchAdminUsers() รายชื่อ (ขั้น 2.5) + create / update / suspend / activate / resetPassword (ขั้น 2.6) + validateUserImport / importUsers / csvInvalidReport (ขั้น 2.7)
 │       │   ├── adminUsers.test.ts  test การแปลงตัวกรองเป็น query string + method/ที่อยู่/ข้อมูลที่ส่งของฟังก์ชันขั้น 2.6
