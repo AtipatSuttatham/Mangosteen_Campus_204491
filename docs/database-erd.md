@@ -36,7 +36,7 @@ erDiagram
 ```mermaid
 erDiagram
     USER {
-        string   student_or_staff_id PK
+        string   student_or_staff_id PK "A-Z 0-9, max 20"
         string   email UK
         string   role "admin|teacher|student"
         string   first_name

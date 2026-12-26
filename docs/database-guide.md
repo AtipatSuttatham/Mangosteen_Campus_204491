@@ -70,7 +70,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
   - ตัวผู้ใช้เอง (UC-02) → แก้ชื่อ-นามสกุล อีเมล รูปประจำตัว รหัสผ่าน
 - **อ่านโดย**: login, JWT serializer (`role` ใน token), ทุก serializer ที่แสดงชื่อคน, permission layer
 - **lifecycle**: ผู้ดูแลระบบสร้าง → ใช้งาน → ระงับ ↔ เปิดใช้งาน. **ปกติไม่ลบ** — ลบถาวรได้เฉพาะบัญชีที่ยังไม่มีข้อมูลผูก (สร้างผิด / ซ้ำ — `database.md` §11 v2.15) ; อีเมล / รหัสล็อกหลังเจ้าของบัญชีเข้าสู่ระบบครั้งแรก
-- **invariant**: **ไม่มีการสมัครเอง** ; email และ `student_or_staff_id` (PK — ทุกคนต้องมี) ห้ามซ้ำ ; บัญชีที่ถูกระงับ login ไม่ได้และคำร้องขอค้างถูกปฏิเสธทันที
+- **invariant**: **ไม่มีการสมัครเอง** ; email และ `student_or_staff_id` (PK — ทุกคนต้องมี) ห้ามซ้ำ ; ฐานข้อมูลบังคับรูปแบบรหัส (A–Z / 0–9 ไม่เกิน 20 ตัว) และ `role` 3 ค่า (`database.md` §11 v2.21) ; บัญชีที่ถูกระงับ login ไม่ได้และคำร้องขอค้างถูกปฏิเสธทันที
 - **เชื่อมกับ**: `Course.teacher`, `Enrollment.student`, `QuizAttempt`/`Submission`/`Score.student`, `Announcement.author`, `AuditLog.actor`, `created_by`/`graded_by`/`enrolled_by`
 
 ---

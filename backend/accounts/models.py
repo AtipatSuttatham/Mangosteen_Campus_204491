@@ -16,6 +16,7 @@ from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from accounts.converters import USER_ID_REGEX
 from common.models import TimeStampedModel
 
 
@@ -63,7 +64,7 @@ def is_excel_number(value: str | None) -> bool:
 
 
 # อักขระที่ใช้ในรหัสได้ (หลังจัดรูปแล้ว): A–Z และ 0–9 เท่านั้น — รหัสเป็น PK และอยู่ใน URL (ขั้น PK.2)
-# แก้ชุดอักขระนี้ต้องแก้ accounts/converters.py ด้วย
+# แก้ชุดอักขระนี้ต้องแก้ accounts/converters.py ด้วย (กฎในฐานข้อมูลใช้ค่าจากไฟล์นั้น — ต้องสร้าง migration)
 # ใช้ [0-9] ไม่ใช่ \d เพราะ \d ของ Python รับเลขไทย (๐–๙) ด้วย
 STUDENT_OR_STAFF_ID = re.compile(r"^[A-Z0-9]+\Z")
 
@@ -197,6 +198,18 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
             # ชั้นป้องกันที่ 2: กันอีเมลซ้ำแบบไม่สนตัวพิมพ์ใหญ่/เล็กในระดับฐานข้อมูล
             # (เผื่อมีการเขียนข้อมูลที่ไม่ผ่าน save() เช่น bulk update)
             models.UniqueConstraint(Lower("email"), name="accounts_user_email_ci_unique"),
+            # บทบาทต้องเป็น 1 ใน 3 ค่าของ Role — ค่าอื่นทำให้บัญชีไม่ตรงกับสิทธิ์แบบใดเลย
+            # (เพิ่มบทบาทใหม่ต้องแก้ที่นี่และสร้าง migration ด้วย)
+            models.CheckConstraint(
+                condition=models.Q(role__in=["admin", "teacher", "student"]),
+                name="accounts_user_role_valid",
+            ),
+            # รหัสเป็น PK และอยู่ใน URL — รหัสผิดรูปแบบ (เช่น ab-1) จะเปิดหน้าของบัญชีนั้นไม่ได้
+            # เพราะ URL รับเฉพาะรูปแบบเดียวกันนี้ (accounts/converters.py)
+            models.CheckConstraint(
+                condition=models.Q(student_or_staff_id__regex=f"^{USER_ID_REGEX}$"),
+                name="accounts_user_student_or_staff_id_format",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -216,7 +229,10 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
         super().save(*args, **kwargs)
 
     def clean(self) -> None:
-        """จัดรูปก่อนตรวจความถูกต้องในฟอร์ม (เช่น หน้า /admin/) เพื่อให้ตรวจซ้ำได้ถูกต้อง"""
+        """
+        จัดรูปก่อนตรวจความถูกต้องในฟอร์ม (เช่น หน้า /admin/) เพื่อให้ตรวจซ้ำได้ถูกต้อง
+        และให้รหัสตัวพิมพ์เล็ก (t00001) ผ่าน CheckConstraint — ฟอร์มตรวจกฎของตารางก่อนเรียก save()
+        """
         super().clean()
         self.email = normalize_email(self.email or "")
         self.student_or_staff_id = normalize_student_or_staff_id(self.student_or_staff_id)

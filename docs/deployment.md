@@ -50,7 +50,16 @@
 5. แทน `[YOUR-PASSWORD]` ด้วยรหัสผ่านจากข้อ 2 แล้ว**ต่อท้ายด้วย `?sslmode=require`** (บังคับเข้ารหัสการเชื่อมต่อ)
    → นี่คือค่า **`DATABASE_URL`**
    - รหัสผ่านมีอักขระพิเศษ (`@ : / ? #` ฯลฯ) จะทำให้ที่อยู่ผิด → กด Generate ใหม่จนได้แบบตัวอักษร + ตัวเลข หรือแปลงอักขระพิเศษเป็น `%xx`
-6. **ไม่ต้องสร้างตารางเอง** — ตอน deploy `backend/start.sh` สั่ง `migrate` ให้
+6. **ปิด Data API** — ทำ**ก่อน deploy ครั้งแรก** (ก่อนมีตาราง)
+   - **ทำไม**: Supabase มี API ที่อ่าน / เขียนตารางได้โดยไม่ผ่าน Django ถ้าตารางเปิดอยู่ คนที่มี key สาธารณะ (anon / publishable)
+     ของโปรเจกต์จะข้ามการตรวจสิทธิ์ของเราได้ทั้งหมด ; ระบบเราไม่ได้ใช้ API นี้ ปิดแล้วเว็บทำงานปกติ
+   - ในโปรเจกต์ไปที่ **Integrations → Data API**
+     1. หน้า **Settings**: ปิด **Automatically expose new tables** (ชั้นที่ 2 — เผื่อมีคนเปิด Data API กลับมาภายหลัง ตารางของเราก็ยังไม่ถูกเปิด)
+     2. หน้า **Overview**: ปิด **Enable Data API**
+   - ถ้าหน้าสร้างโปรเจกต์ (ข้อ 2) มีตัวเลือกเรื่อง Data API / expose new tables ให้ไม่เลือกตั้งแต่ตอนนั้นได้เลย แล้วเข้ามาตรวจซ้ำที่นี่
+   - ชื่อเมนูอ้างอิงเอกสาร Supabase ณ 2026-12-26 — ถ้าหน้าจอต่างไป ดู
+     [Securing your API → Disable the Data API](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)
+7. **ไม่ต้องสร้างตารางเอง** — ตอน deploy `backend/start.sh` สั่ง `migrate` ให้
 
 > แผนฟรีของ Supabase **หยุดโปรเจกต์ถ้าไม่มีการใช้ฐานข้อมูล 1 สัปดาห์** — UptimeRobot (ข้อ 1.4) เรียก `/api/health/`
 > ซึ่งส่ง `SELECT 1` ไปที่ฐานข้อมูลทุก 5 นาที ; ยืนยันใน D.4 ว่าพอ ถ้าโปรเจกต์ถูกหยุด กด Restore ในหน้า Supabase ได้ (ภายใน 1 ปี)
@@ -132,11 +141,32 @@
 
 ---
 
-### 1.5 เสร็จ D.3 แล้ว — แจ้ง Claude
+### 1.5 เสร็จ D.3 แล้ว — ตรวจ Data API แล้วแจ้ง Claude
+
+**ตรวจซ้ำหลังมีตารางแล้ว** (`/api/health/` ขึ้น `ok`) — ข้อ 1.1 ทำก่อนมีตาราง จึงต้องยืนยันว่าตารางจริงไม่ถูกเปิด:
+
+1. Supabase → **Integrations → Data API** ต้องยังปิดอยู่
+2. Supabase → **SQL Editor** รันคำสั่งนี้ (อ่านอย่างเดียว) — ต้องได้ **0 แถว**:
+
+   ```sql
+   select grantee, table_name, privilege_type
+   from information_schema.role_table_grants
+   where table_schema = 'public'
+     and grantee in ('anon', 'authenticated')
+     and privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE');
+   ```
+
+   ได้แถวกลับมา = ตารางนั้นจะถูกอ่าน / เขียนได้ทันทีถ้ามีคนเปิด Data API → ถอนสิทธิ์แล้วรันคำสั่งตรวจอีกครั้ง
+   (ไม่กระทบเว็บ เพราะ Django ต่อด้วยบัญชี `postgres` ไม่ใช่ 2 บัญชีนี้):
+
+   ```sql
+   revoke all on all tables in schema public from anon, authenticated;
+   ```
 
 แจ้งแค่ (ไม่ต้องส่งค่าลับ):
 - ที่อยู่เว็บที่ได้จาก Render
 - `/api/health/` ขึ้น `ok` หรือไม่ ; UptimeRobot ขึ้น Up หรือไม่
+- คำสั่งตรวจ Data API ได้ 0 แถวหรือไม่
 - ขั้นไหนที่หน้าจอของบริการต่างจากเอกสารนี้ (จะแก้เอกสารให้ตรง)
 
 ขั้นถัดไป **D.4**: สร้างผู้ดูแลระบบคนแรก → ผู้ใช้เข้าสู่ระบบในแท็บ Chrome แล้ว Claude ทดสอบต่อ (งข1 — Claude ไม่พิมพ์รหัสผ่านบนเว็บจริง)

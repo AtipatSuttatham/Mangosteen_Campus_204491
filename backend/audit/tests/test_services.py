@@ -5,6 +5,7 @@ test ของตาราง AuditLog + ฟังก์ชันเขียน
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.contenttypes.models import ContentType
+from django.db import IntegrityError, transaction
 
 from accounts.models import User
 from accounts.tests.ids import id_for
@@ -222,3 +223,20 @@ def test_str_shows_action_and_target(admin_user: User, student: User) -> None:
     log = log_action(actor=admin_user, action=AuditAction.UPDATE, target=student)
 
     assert str(log) == f"แก้ไข: {student}"
+
+
+# ---------- กฎในฐานข้อมูล (docs/database.md §11 v2.21) ----------
+
+
+def test_database_accepts_every_action() -> None:
+    """ทุกการกระทำใน AuditAction บันทึกได้ — แดงถ้าเพิ่มค่าใหม่แต่ลืมสร้าง migration"""
+    for action in AuditAction.values:
+        AuditLog.objects.create(action=action, object_repr="x")
+
+    assert AuditLog.objects.count() == len(AuditAction.values)
+
+
+def test_database_rejects_unknown_action() -> None:
+    """การกระทำนอกรายการ → ฐานข้อมูลไม่ยอมบันทึก (บันทึกแก้ภายหลังไม่ได้ จึงต้องกันตั้งแต่ตอนเขียน)"""
+    with pytest.raises(IntegrityError, match="audit_auditlog_action_valid"), transaction.atomic():
+        AuditLog.objects.create(action="junk", object_repr="x")
