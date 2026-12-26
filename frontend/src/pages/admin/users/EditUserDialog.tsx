@@ -5,6 +5,7 @@
  *
  *   ช่องเหมือนหน้าต่างเพิ่มผู้ใช้ แต่ไม่มีรหัสผ่าน (เปลี่ยนรหัสใช้ปุ่ม "รีเซ็ตรหัสผ่าน")
  *   บัญชีตัวเอง: บทบาทล็อก + คำอธิบาย (การตัดสินใจก้อน 2 "กันล็อกตัวเอง")
+ *   บัญชีที่มีรายวิชาผูกอยู่ (role_locked): บทบาทล็อกแบบเดียวกัน + บอกเหตุผลและทางออก (2026-12-27)
  *
  * - ส่งไป backend เฉพาะช่องที่เปลี่ยนจริง (PATCH) → AuditLog จดเฉพาะช่องที่เปลี่ยน
  *   ยังไม่แก้อะไร → ปุ่ม "บันทึก" กดไม่ได้
@@ -70,6 +71,13 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
     },
   })
 
+  // เหตุผลที่บทบาทล็อก (แสดงใต้ช่อง) ; undefined = เปลี่ยนได้
+  const roleLockReason = isSelf
+    ? t('userForm.roleLockedHint')
+    : user.role_locked
+      ? t('userForm.roleLockedByCourses')
+      : undefined
+
   /** ส่งฟอร์ม: เทียบกับค่าเดิม แล้วส่งเฉพาะช่องที่เปลี่ยน */
   async function onSubmit(values: UserFormValues) {
     setFormError(undefined)
@@ -82,9 +90,9 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
     }
     const changes: AdminUserUpdate = {}
     for (const field of EDITABLE) {
-      // บัญชีตัวเองไม่ส่งบทบาท (ล็อกไว้) ; อีเมล / รหัสที่ล็อกแล้วไม่ส่ง (คร2)
+      // บัญชีตัวเอง / มีรายวิชาผูกอยู่ ไม่ส่งบทบาท (ล็อกไว้) ; อีเมล / รหัสที่ล็อกแล้วไม่ส่ง (คร2)
       // ตัดช่องว่างหัวท้ายก่อนเทียบ (backend ก็ตัดเหมือนกัน)
-      if (field === 'role' && isSelf) continue
+      if (field === 'role' && roleLockReason) continue
       if ((field === 'email' || field === 'student_or_staff_id') && user.identity_locked) continue
       if (values[field].trim() !== original[field]) Object.assign(changes, { [field]: values[field] })
     }
@@ -141,7 +149,7 @@ export function EditUserDialog({ user, isSelf, onClose, onSaved, onRequestDelete
             register={register}
             errors={errors}
             firstFieldRef={firstFieldRef}
-            lockedRole={isSelf ? user.role : undefined}
+            lockedRole={roleLockReason ? { role: user.role, reason: roleLockReason } : undefined}
             identity={user.identity_locked ? 'locked' : 'editable'}
           />
           {formError && (

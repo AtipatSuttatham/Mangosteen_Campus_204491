@@ -29,6 +29,11 @@ export type AdminUser = {
   identity_locked: boolean
   /** มีข้อมูลผูก (วิชา / การลงทะเบียน / การทำแบบทดสอบ / ประวัติ ฯลฯ) → ลบถาวรไม่ได้ ใช้ระงับแทน (คห1) */
   has_linked_data: boolean
+  /**
+   * มีรายวิชาผูกอยู่ (เคยลงทะเบียน / เป็นผู้สอน / ผู้สอนที่เคยสร้างวิชา) → เปลี่ยนบทบาทไม่ได้
+   * backend ตรวจซ้ำ (409 role_locked — accounts/role_lock.py)
+   */
+  role_locked: boolean
 }
 
 /** รายการแบบแบ่งหน้าของทั้งระบบ (docs/api.md §2) */
