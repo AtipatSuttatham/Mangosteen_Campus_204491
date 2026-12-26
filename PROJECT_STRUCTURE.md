@@ -251,6 +251,7 @@ Mangosteen_Campus_204491/
 │           ├── test_exceptions.py  test รูปแบบ error ทุกชนิด (กรอกผิด / ไม่พบ / ไม่มีสิทธิ์ / ApiError / บั๊ก 500)
 │           ├── test_api_routing.py test 404 แบบ JSON ของ /api/ และการตั้งค่า CORS
 │           ├── test_request_size.py test การจำกัดขนาดคำขอ: แจ้งขนาดเกิน / ตัวนับหยุดรับ → 413, คำขอเล็กไม่กระทบ, เพดานรวมไม่ต่ำกว่าไฟล์ใหญ่สุด (ขั้น D.2 ฉ)
+│           ├── test_row_locks.py  test การล็อกแถวไม่กว้างเกิน (ปิดการทำที่หมดเวลา / ส่งงาน) + ผู้สอนกับผู้เรียนเปิดหน้าพร้อมกันไม่เกิด deadlock (ขั้น D.2 ฌ)
 │           ├── test_b2_storage.py  test ลิงก์ไฟล์บน B2 (ค่าสมมติ ไม่ติดต่อ B2): ลิงก์ชั่วคราวมีลายเซ็น 1 ชั่วโมง + ดาวน์โหลดได้ชื่อเดิม + ไฟล์ข้อความ UTF-8 (ขั้น D.2 ค)
 │           ├── test_frontend_serving.py test การส่งหน้าเว็บที่ build แล้ว: ลิงก์ลึกได้ index.html (no-cache), ไฟล์ที่ไม่มีได้ 404 จริง, /api/ /admin/ ไม่ถูกแย่ง, ยังไม่ build = 404, cache ของ whitenoise (ขั้น D.2 ข)
 │           ├── test_dev_media.py   test ตัวส่งไฟล์ตอนพัฒนา: ส่งไฟล์ได้ + ไม่มี Content-Disposition + ไฟล์ข้อความเป็น UTF-8
