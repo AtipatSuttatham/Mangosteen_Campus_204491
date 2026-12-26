@@ -306,4 +306,18 @@ describe('ProfilePage — เปลี่ยนรหัสผ่าน', () => 
     )
     expect(auth.acceptSession).not.toHaveBeenCalled()
   })
+
+  it('รหัสเดิมผิดครบ 5 ครั้ง (login_locked) → บอกนาทีที่ต้องรอ และยังอยู่ในหน้าเดิม', async () => {
+    vi.mocked(authApi.changePassword).mockRejectedValue(
+      new ApiError(429, 'login_locked', {}, '', { code: 'login_locked', retry_after_minutes: 12 }),
+    )
+    const { auth, user } = renderProfile()
+
+    await fill(user, 'wrong', 'new-pass-123', 'new-pass-123')
+
+    expect(await within(form()).findByRole('alert')).toHaveTextContent(
+      'ใส่รหัสผ่านผิดหลายครั้งเกินไป ลองใหม่ได้ในอีก 12 นาที',
+    )
+    expect(auth.acceptSession).not.toHaveBeenCalled()
+  })
 })

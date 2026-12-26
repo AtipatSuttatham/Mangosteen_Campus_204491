@@ -180,11 +180,11 @@ describe('หัวหน้าแบบทดสอบ', () => {
     expect(button).toHaveAccessibleDescription('เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่')
   })
 
-  it('มีคำถามแต่คะแนนรวม 0 (ข้อฝึกหัดล้วน — คฏ2) → "ตั้งคะแนนอย่างน้อย 1 ข้อก่อนเผยแพร่"', async () => {
-    api.fetchQuiz.mockResolvedValue(makeQuiz(3, { question_count: 2, total_points: '0.00' }))
+  it('คะแนนรวมไม่ถึง 1 (เช่นมีข้อเดียว 0.5 คะแนน) → บอกก่อนกดว่าต้องมีอย่างน้อย 1 คะแนน', async () => {
+    api.fetchQuiz.mockResolvedValue(makeQuiz(3, { question_count: 2, total_points: '0.50' }))
     renderPage()
     expect(await screen.findByRole('button', { name: 'เผยแพร่' })).toHaveAccessibleDescription(
-      'ตั้งคะแนนอย่างน้อย 1 ข้อก่อนเผยแพร่',
+      'คะแนนเต็มต้องมีอย่างน้อย 1 คะแนนก่อนเผยแพร่',
     )
   })
 })

@@ -16,6 +16,12 @@
   ชื่อรายการเป็นค่าแฮช ไม่เก็บอีเมลตรง ๆ ในตาราง cache
 - การอ่าน-เขียนไม่ใช่แบบ atomic: คำขอพร้อมกันหลายคำขออาจนับหายไปบ้าง — ยอมรับได้ (ช้าลงแค่ไม่กี่ครั้ง ไม่ใช่ช่องโหว่ใหญ่)
 
+ใช้ 2 ที่ แยกตัวนับกัน (scope):
+- LOGIN — หน้าเข้าสู่ระบบ นับต่อรหัสที่พิมพ์
+- PASSWORD_CHANGE — ช่อง "รหัสผ่านปัจจุบัน" ในหน้าข้อมูลส่วนตัว นับต่อรหัสผู้ใช้ (ผู้ใช้เลือก 2026-12-27 — block-1.md)
+  กันคนที่มาใช้เครื่องที่เปิดระบบค้างไว้เดารหัสเดิมแล้วตั้งรหัสใหม่ยึดบัญชี
+  แยกจาก LOGIN เพราะล็อกช่องหนึ่งไม่ควรทำให้เจ้าของบัญชีเข้าสู่ระบบไม่ได้
+
 IP ของผู้ใช้: ใช้วิธีของ DRF (settings REST_FRAMEWORK["NUM_PROXIES"]) — ดูคำอธิบายใน settings.py
 """
 
@@ -32,6 +38,9 @@ from accounts.models import normalize_identifier
 # ผิดกี่ครั้งจึงล็อก และล็อกนานเท่าไร (งจ1) — แก้ตรงนี้ต้องแก้ข้อความใน docs/decisions/deploy.md ด้วย
 MAX_FAILURES = 5
 LOCK_SECONDS = 15 * 60
+# ตัวนับแยกตามที่ใช้ — เป็นคำนำหน้าชื่อรายการใน cache
+LOGIN = "login-lockout"
+PASSWORD_CHANGE = "password-change-lockout"
 # เก็บสถานะได้กี่ IP ต่อรหัสที่พิมพ์ — กันรายการโตไม่จำกัดเมื่อมีคนเดาจากหลายเครื่อง (ตัด IP ที่เก่าที่สุดทิ้ง)
 MAX_TRACKED_IPS = 50
 
@@ -44,13 +53,13 @@ def _now() -> float:
     return time.time()
 
 
-def _cache_key(identifier: str) -> str:
+def _cache_key(identifier: str, scope: str = LOGIN) -> str:
     """
     ชื่อรายการใน cache ของรหัสที่พิมพ์ — แฮช (ไม่เก็บอีเมลตรง ๆ และความยาวคงที่)
     จัดรูปด้วยฟังก์ชันเดียวกับตอนหาบัญชี → สลับตัวพิมพ์ / เติมช่องว่างแล้วยังนับเป็นรหัสเดียวกัน
     """
     digest = hashlib.sha256(normalize_identifier(identifier).encode()).hexdigest()
-    return f"login-lockout:{digest}"
+    return f"{scope}:{digest}"
 
 
 def client_ip(request: Request) -> str:
@@ -58,19 +67,19 @@ def client_ip(request: Request) -> str:
     return BaseThrottle().get_ident(request)
 
 
-def seconds_locked(identifier: str, ip: str) -> int:
+def seconds_locked(identifier: str, ip: str, scope: str = LOGIN) -> int:
     """เหลือเวลาล็อกอีกกี่วินาที (0 = ไม่ได้ล็อก)"""
-    state = cache.get(_cache_key(identifier), {}).get(ip)
+    state = cache.get(_cache_key(identifier, scope), {}).get(ip)
     if not state or not state.get("locked_until"):
         return 0
     return max(0, math.ceil(state["locked_until"] - _now()))
 
 
-def record_failure(identifier: str, ip: str) -> int:
+def record_failure(identifier: str, ip: str, scope: str = LOGIN) -> int:
     """
     จดว่าพิมพ์รหัสผ่านผิด 1 ครั้ง — คืนเวลาล็อก (วินาที) ถ้าครั้งนี้ครบ MAX_FAILURES ; ไม่ครบคืน 0
     """
-    key = _cache_key(identifier)
+    key = _cache_key(identifier, scope)
     states: dict = cache.get(key, {})
     state = states.pop(ip, {"failures": 0})
     state["failures"] += 1
@@ -87,9 +96,9 @@ def record_failure(identifier: str, ip: str) -> int:
     return locked
 
 
-def clear(identifier: str, ip: str) -> None:
-    """เข้าสู่ระบบสำเร็จ → ล้างตัวนับของรหัสนี้จาก IP นี้ (IP อื่นที่ยังล็อกอยู่ไม่เปลี่ยน)"""
-    key = _cache_key(identifier)
+def clear(identifier: str, ip: str, scope: str = LOGIN) -> None:
+    """พิมพ์รหัสผ่านถูก → ล้างตัวนับของรหัสนี้จาก IP นี้ (IP อื่นที่ยังล็อกอยู่ไม่เปลี่ยน)"""
+    key = _cache_key(identifier, scope)
     states: dict = cache.get(key, {})
     if states.pop(ip, None) is None:
         return
@@ -100,10 +109,13 @@ def clear(identifier: str, ip: str) -> None:
 
 
 def unlock(identifier: str) -> bool:
-    """ปลดล็อกรหัสนี้จากทุก IP (คำสั่ง unlock_login) — คืน True ถ้ามีสถานะอยู่ก่อน"""
-    key = _cache_key(identifier)
-    existed = cache.get(key) is not None
-    cache.delete(key)
+    """
+    ปลดล็อกรหัสนี้จากทุก IP (คำสั่ง unlock_login) — คืน True ถ้ามีสถานะอยู่ก่อน
+    ปลดทั้ง 2 ตัวนับ ; ตัวนับเปลี่ยนรหัสผ่านเก็บตามรหัสผู้ใช้ จึงปลดได้เมื่อพิมพ์รหัสนักศึกษา / พนักงาน (ไม่ใช่อีเมล)
+    """
+    keys = [_cache_key(identifier, scope) for scope in (LOGIN, PASSWORD_CHANGE)]
+    existed = any(cache.get(key) is not None for key in keys)
+    cache.delete_many(keys)
     return existed
 
 

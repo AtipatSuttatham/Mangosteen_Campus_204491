@@ -40,7 +40,7 @@ import { courseKey, modulesKey, quizKey, quizResultsKey, refreshQuizzes } from '
 import { BackIcon, WarnIcon } from '../icons'
 import { apiMessage } from '../settings/useSettingsActions'
 import { DraftIcon, PublishedIcon, QuizTile } from './quizIcons'
-import { attemptsLabel, moduleLabel, sizeLabel, timeLabel } from './quizLabels'
+import { attemptsLabel, MIN_TOTAL_POINTS, moduleLabel, sizeLabel, timeLabel } from './quizLabels'
 import type { QuizPageContext } from './useQuizPage'
 
 export default function QuizPage() {
@@ -113,7 +113,7 @@ export default function QuizPage() {
       ? null
       : quiz.question_count === 0
         ? t('quizzes.needQuestions')
-        : Number(quiz.total_points) === 0
+        : Number(quiz.total_points) < MIN_TOTAL_POINTS
           ? t('quizzes.needPoints')
           : null
 

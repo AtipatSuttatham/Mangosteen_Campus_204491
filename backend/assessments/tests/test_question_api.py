@@ -6,6 +6,7 @@ test API คำถามของผู้สอน (ขั้น 5.3 ข) — �
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from academics.models import Course
@@ -345,6 +346,54 @@ def test_move_swaps_neighbours(teacher_client: APIClient, course: Course) -> Non
     assert first.order == 1
     top = teacher_client.post(questions_url(course, f"{second.pk}/move/"), {"direction": "up"})
     assert top.data["order"] == 0
+
+
+# ---------- คะแนนเต็มขั้นต่ำของชุดที่เผยแพร่อยู่ ----------
+
+
+def test_published_quiz_cannot_drop_below_one_point(
+    teacher_client: APIClient, course: Course
+) -> None:
+    """
+    เผยแพร่อยู่ + ยังไม่มีคนทำ: แก้ / ลบข้อจนคะแนนเต็ม < 1 → 409 และไม่มีอะไรเปลี่ยน
+    (ผู้ใช้เลือก 2026-12-27 — เดิมเผยแพร่ก่อนแล้วแก้เป็น 0 ได้ ผู้เรียนได้ "0 จาก 0")
+    """
+    quiz = make_quiz(course, is_published=True, published_at=timezone.now())
+    question = make_question(quiz, points="1")
+    url = questions_url(course, f"{question.pk}/")
+
+    for response in (
+        teacher_client.put(url, mcq_payload(text="โจทย์ใหม่", points="0.99")),
+        teacher_client.delete(url),
+    ):
+        assert response.status_code == 409
+        assert response.data["code"] == "quiz_total_points_min"
+    question.refresh_from_db()
+    assert question.points == Decimal("1")
+    assert question.text != "โจทย์ใหม่"
+
+
+def test_published_quiz_allows_edits_that_keep_one_point(
+    teacher_client: APIClient, course: Course
+) -> None:
+    """ยังเหลือคะแนนเต็ม ≥ 1 → แก้บางข้อเป็น 0 / เพิ่มข้อ 0 คะแนน / ลบข้อได้ตามปกติ"""
+    quiz = make_quiz(course, is_published=True, published_at=timezone.now())
+    make_question(quiz, points="1", order=0)
+    other = make_question(quiz, points="2", order=1)
+    url = questions_url(course, f"{other.pk}/")
+
+    assert teacher_client.put(url, mcq_payload(points="0")).status_code == 200
+    assert teacher_client.post(create_url(course, quiz), mcq_payload(points="0")).status_code == 201
+    assert teacher_client.delete(url).status_code == 204
+
+
+def test_draft_quiz_may_be_worth_zero(teacher_client: APIClient, course: Course) -> None:
+    """ฉบับร่างไม่ตรวจคะแนนขั้นต่ำ — ผู้สอนยังแก้ไม่เสร็จ (ตรวจตอนกดเผยแพร่)"""
+    quiz = make_quiz(course)
+    question = make_question(quiz, points="1")
+    url = questions_url(course, f"{question.pk}/")
+    assert teacher_client.put(url, mcq_payload(points="0")).status_code == 200
+    assert teacher_client.delete(url).status_code == 204
 
 
 # ---------- ล็อก / ข้ามวิชา ----------

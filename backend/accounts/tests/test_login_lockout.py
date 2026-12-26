@@ -3,6 +3,7 @@ test การจำกัดการลองรหัสผ่าน (ขั�
 
 กติกา: ผิด 5 ครั้ง → ล็อก 15 นาที นับแยกต่อ "รหัสที่พิมพ์ + IP" ; สำเร็จแล้วล้างตัวนับ ;
 ระหว่างล็อกตอบ 429 login_locked แม้รหัสผ่านถูก ; ปลดด้วยคำสั่ง unlock_login
+เปลี่ยนรหัสผ่านในหน้าข้อมูลส่วนตัวใช้กติกาเดียวกัน แต่แยกตัวนับ (ผู้ใช้เลือก 2026-12-27 — block-1.md)
 (ตัวนับอยู่ในตาราง django_cache — ข้อมูลของแต่ละ test ถูกย้อนกลับเองเหมือนตารางอื่น)
 """
 
@@ -20,6 +21,7 @@ from accounts.models import User
 pytestmark = pytest.mark.django_db
 
 LOGIN_URL = "/api/v1/auth/login/"
+PASSWORD_URL = "/api/v1/auth/me/password/"
 PASSWORD = "a-strong-pass-123"
 
 
@@ -190,3 +192,85 @@ def test_tracked_ips_per_identifier_are_capped() -> None:
     states = login_lockout.cache.get(login_lockout._cache_key("x@example.com"))
     assert len(states) == login_lockout.MAX_TRACKED_IPS
     assert "10.0.0.0" not in states
+
+
+# ---------- เปลี่ยนรหัสผ่านในหน้าข้อมูลส่วนตัว ----------
+
+NEW_PASSWORD = "another-strong-456"
+
+
+def signed_in(ip: str = "203.0.113.10") -> APIClient:
+    client = APIClient(REMOTE_ADDR=ip)
+    access = login("student@example.com", PASSWORD, ip).json()["access"]
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+    return client
+
+
+def change(client: APIClient, current: str, new: str = NEW_PASSWORD, times: int = 1):
+    """เปลี่ยนรหัสผ่านตามจำนวนครั้ง — คืนคำตอบของครั้งสุดท้าย"""
+    for _ in range(times):
+        response = client.post(
+            PASSWORD_URL, {"current_password": current, "new_password": new}, format="json"
+        )
+    return response
+
+
+def test_password_change_locks_on_fifth_wrong_current(student: User) -> None:
+    """
+    รหัสเดิมผิดครั้งที่ 5 → 429 login_locked 15 นาที ; ระหว่างล็อกรหัสถูกก็ไม่ผ่าน และรหัสไม่เปลี่ยน
+    (กันคนที่มาใช้เครื่องที่เปิดระบบค้างไว้เดารหัสเดิม)
+    """
+    client = signed_in()
+    assert change(client, "wrong", times=4).json()["code"] == "validation_error"
+    response = change(client, "wrong")
+    assert response.status_code == 429
+    assert response.json()["code"] == "login_locked"
+    assert response.json()["retry_after_minutes"] == 15
+    assert response["Retry-After"] == "900"
+
+    assert change(client, PASSWORD).status_code == 429
+    student.refresh_from_db()
+    assert student.check_password(PASSWORD)
+    # ยังอยู่ในระบบ ใช้หน้าอื่นได้
+    assert client.get("/api/v1/auth/me/").status_code == 200
+
+
+def test_password_change_lock_is_separate_from_login(student: User) -> None:
+    """
+    ล็อกตอนเปลี่ยนรหัสผ่านไม่ล็อกหน้าเข้าสู่ระบบ ; เข้าสู่ระบบสำเร็จ = รู้รหัสจริง → ล้างล็อกให้
+    (คนลืมรหัสเดิมที่ให้ผู้ดูแลระบบรีเซ็ตแล้ว ต้องตั้งรหัสใหม่เองได้ทันที)
+    """
+    change(signed_in(), "wrong", times=5)
+    client = signed_in()
+    assert change(client, PASSWORD).status_code == 200
+
+
+def test_password_change_counts_only_wrong_current(student: User) -> None:
+    """ไม่กรอกรหัสเดิม / รหัสใหม่ไม่ผ่านกฎ ไม่นับ ; พิมพ์รหัสเดิมถูกแล้วตัวนับเริ่มใหม่"""
+    client = signed_in()
+    assert change(client, "", times=6).status_code == 400
+    change(client, "wrong", times=4)
+    # รหัสเดิมถูก แต่รหัสใหม่สั้นไป → ไม่ใช่การเดา ล้างตัวนับ
+    assert change(client, PASSWORD, new="x1").json()["fields"] == {
+        "new_password": ["password_too_short"]
+    }
+    assert change(client, "wrong", times=4).status_code == 400
+
+
+def test_password_change_lock_expires(student: User) -> None:
+    """ครบ 15 นาทีแล้วเปลี่ยนรหัสผ่านได้อีก"""
+    client = signed_in()
+    with mock.patch("accounts.login_lockout._now", return_value=1_000_000.0):
+        assert change(client, "wrong", times=5).status_code == 429
+    with mock.patch("accounts.login_lockout._now", return_value=1_000_000.0 + 15 * 60):
+        assert change(client, PASSWORD).status_code == 200
+
+
+def test_unlock_command_with_student_id_clears_password_change_lock(student: User) -> None:
+    """unlock_login ด้วยรหัสนักศึกษา ปลดการล็อกตอนเปลี่ยนรหัสผ่านด้วย"""
+    client = signed_in()
+    change(client, "wrong", times=5)
+    out = StringIO()
+    call_command("unlock_login", "690000001", stdout=out)
+    assert "Unlocked" in out.getvalue()
+    assert change(client, PASSWORD).status_code == 200

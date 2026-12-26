@@ -52,11 +52,12 @@ def _find_user(identifier: str) -> User | None:
 def _login_locked_error(seconds: int) -> ApiError:
     """
     429 login_locked — พิมพ์รหัสผ่านผิดครบ 5 ครั้ง (งจ1 — accounts/login_lockout.py)
+    ใช้ทั้งหน้าเข้าสู่ระบบและตอนเปลี่ยนรหัสผ่าน (ข้อความบนหน้าจอเหมือนกัน)
     ส่งนาทีที่เหลือให้หน้าเว็บบอก "ลองใหม่ได้ในอีก … นาที" + header Retry-After (วินาที — มาตรฐาน HTTP)
     """
     error = ApiError(
         "login_locked",
-        "Too many failed login attempts. Try again later.",
+        "Too many wrong passwords. Try again later.",
         status.HTTP_429_TOO_MANY_REQUESTS,
         extra={"retry_after_minutes": login_lockout.minutes_left(seconds)},
     )
@@ -138,6 +139,9 @@ class LoginView(APIView):
             raise ApiError("invalid_credentials", "Invalid identifier or password.")
         # รหัสผ่านถูก → ล้างตัวนับ (รวมกรณีบัญชีถูกระงับ — พิมพ์ถูกแล้ว ไม่ใช่การเดา)
         login_lockout.clear(identifier, ip)
+        # รู้รหัสผ่านจริงแล้ว → ล้างตัวนับตอนเปลี่ยนรหัสผ่านด้วย ไม่งั้นคนที่ลืมรหัสเดิมจนถูกล็อก
+        # แล้วให้ผู้ดูแลระบบรีเซ็ตให้ จะเข้าได้แต่ยังตั้งรหัสใหม่เองไม่ได้
+        login_lockout.clear(user.pk, ip, login_lockout.PASSWORD_CHANGE)
         if not user.is_active:
             raise ApiError(
                 "account_disabled", "This account is disabled.", status.HTTP_403_FORBIDDEN
@@ -251,12 +255,30 @@ class PasswordChangeView(APIView):
         2) access token ที่ค้างอยู่มีลายนิ้วมือของรหัสเดิม → ถูกปฏิเสธในคำขอถัดไป
            (accounts/authentication.py — ผู้ใช้เลือกแบบ ก)
     - รหัสเดิมผิด / รหัสใหม่ไม่ผ่านกฎ → 400 validation_error พร้อมรหัสรายช่อง
+    - รหัสเดิมผิดครบ 5 ครั้ง (รหัสผู้ใช้ + IP) → 429 login_locked {retry_after_minutes} 15 นาที
+      กติกาเดียวกับหน้าเข้าสู่ระบบ: ระหว่างล็อกตอบ 429 แม้รหัสถูก ; ยังอยู่ในระบบและใช้หน้าอื่นได้ตามปกติ
     """
 
     def post(self, request: Request) -> Response:
         user = request.user
+        ip = login_lockout.client_ip(request)
+        scope = login_lockout.PASSWORD_CHANGE
+        locked = login_lockout.seconds_locked(user.pk, ip, scope)
+        if locked:
+            raise _login_locked_error(locked)
+
         serializer = PasswordChangeSerializer(data=request.data, context={"user": user})
-        serializer.is_valid(raise_exception=True)
+        serializer.is_valid()
+        current_errors = serializer.errors.get("current_password", [])
+        if any(error.code == "password_incorrect" for error in current_errors):
+            # นับเฉพาะรหัสเดิมผิด — ไม่กรอก / รหัสใหม่ไม่ผ่านกฎ ไม่ใช่การเดา
+            locked = login_lockout.record_failure(user.pk, ip, scope)
+            if locked:
+                raise _login_locked_error(locked)
+        elif not current_errors:
+            login_lockout.clear(user.pk, ip, scope)
+        if serializer.errors:
+            raise ValidationError(serializer.errors)
 
         with transaction.atomic():
             user.set_password(serializer.validated_data["new_password"])

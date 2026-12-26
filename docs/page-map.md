@@ -31,7 +31,7 @@
 |---|---|---|---|---|
 | `/login` | หน้าเข้าสู่ระบบ (ยังไม่เข้าสู่ระบบ) | `pages/LoginPage.tsx` | `api/auth.ts` → `accounts/views.py` (+ `login_lockout.py` ตัวนับผิดรหัส) | `login`, `auth` |
 | `/` | หน้าแรก (ทุกบทบาท — ชั่วคราวจนถึงก้อน 10) | `pages/HomePage.tsx` | — (ไม่เรียก API) | `home` |
-| `/profile` | ข้อมูลส่วนตัว UC-02 (ทุกบทบาท) | `pages/profile/` — `ProfilePage.tsx`, `ProfileInfoForm.tsx`, `PasswordForm.tsx`, `avatarFile.ts` | `api/auth.ts` → `accounts/views.py` (+ `avatars.py` รูปประจำตัว) | `profile` |
+| `/profile` | ข้อมูลส่วนตัว UC-02 (ทุกบทบาท) | `pages/profile/` — `ProfilePage.tsx`, `ProfileInfoForm.tsx`, `PasswordForm.tsx`, `avatarFile.ts` | `api/auth.ts` → `accounts/views.py` (+ `avatars.py` รูปประจำตัว, `login_lockout.py` ตัวนับรหัสเดิมผิด) | `profile` |
 
 ## 3. ผู้ดูแลระบบ — บัญชีผู้ใช้
 
