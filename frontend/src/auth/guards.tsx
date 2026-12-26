@@ -1,7 +1,7 @@
 /**
  * "ยามหน้าประตู" ของหน้าต่าง ๆ (ใช้ใน router.tsx)
  *
- * - <RequireAuth>      หน้าที่ต้องเข้าสู่ระบบ: ยังไม่เข้า → ไปหน้าเข้าสู่ระบบ (จำหน้าเดิมไว้พากลับ)
+ * - <RequireAuth>      หน้าที่ต้องเข้าสู่ระบบ: ยังไม่เข้า → ไปหน้าเข้าสู่ระบบ (จำหน้าเดิมไว้พากลับ — ยกเว้นกดออกจากระบบเอง)
  *                       ระบุ roles ได้: บทบาทไม่ตรง → กลับหน้าแรก
  * - <RedirectIfAuthed> หน้าเข้าสู่ระบบ: เข้าสู่ระบบอยู่แล้ว → ไปหน้าที่ตั้งใจจะไป (หรือหน้าแรก)
  *
@@ -29,12 +29,13 @@ function SessionLoading() {
 
 /** หน้าที่ต้องเข้าสู่ระบบ (และบทบาทตรง ถ้าระบุ roles) */
 export function RequireAuth({ roles, children }: { roles?: Role[]; children: ReactNode }) {
-  const { status, user } = useAuth()
+  const { status, user, signedOut } = useAuth()
   const location = useLocation()
 
   if (status === 'loading') return <SessionLoading />
   if (status === 'anonymous' || !user) {
-    const state: LoginRedirectState = { from: location }
+    // กดออกจากระบบเอง → ไม่จำหน้าเดิม: คนถัดไปที่เข้าสู่ระบบในแท็บนี้อาจเป็นคนละคน / คนละบทบาท (ขั้น 5.11)
+    const state: LoginRedirectState = signedOut ? {} : { from: location }
     return <Navigate to="/login" replace state={state} />
   }
   if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />

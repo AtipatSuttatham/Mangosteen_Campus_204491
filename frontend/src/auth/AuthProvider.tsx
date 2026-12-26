@@ -24,7 +24,7 @@ export const AUTH_CHANNEL_NAME = 'mangosteen-auth'
 /** ข้อความที่ส่งระหว่างแท็บ: ออกจากระบบ / ข้อมูลผู้ใช้เปลี่ยน (แก้ชื่อ อีเมล รูป) */
 type AuthMessage = { type: 'logout' } | { type: 'user-updated'; user: User }
 
-type State = { status: AuthStatus; user: User | null; sessionExpired: boolean }
+type State = { status: AuthStatus; user: User | null; sessionExpired: boolean; signedOut?: boolean }
 
 /** เปิดช่องสื่อสารระหว่างแท็บ (เบราว์เซอร์ที่ไม่รองรับ → ไม่มีช่อง ทำงานต่อได้ตามปกติ) */
 function openChannel(): BroadcastChannel | null {
@@ -47,12 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     statusRef.current = state.status
   }, [state.status])
 
-  /** เปลี่ยนเป็น "ไม่ได้เข้าสู่ระบบ" + ล้างบัตรและข้อมูลที่แคชไว้ */
+  /**
+   * เปลี่ยนเป็น "ไม่ได้เข้าสู่ระบบ" + ล้างบัตรและข้อมูลที่แคชไว้
+   * sessionExpired: true = หมดเวลากลางคัน (เข้าใหม่แล้วกลับหน้าเดิม) ; false = กดออกเอง (เข้าใหม่แล้วไปหน้าแรก)
+   */
   const signOutLocally = useCallback(
     (sessionExpired: boolean) => {
       setAccessToken(null)
       queryClient.clear()
-      setState({ status: 'anonymous', user: null, sessionExpired })
+      setState({ status: 'anonymous', user: null, sessionExpired, signedOut: !sessionExpired })
     },
     [queryClient],
   )
