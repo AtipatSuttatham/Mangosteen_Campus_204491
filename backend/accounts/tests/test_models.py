@@ -193,3 +193,59 @@ def test_names_and_str() -> None:
     assert user.get_full_name() == "สมมติ ทดลอง"
     assert user.get_short_name() == "สมมติ"
     assert str(user) == "someone@example.com"
+
+
+# ---------- กฎในฐานข้อมูล (กันการเขียนที่ไม่ผ่าน API / save() — docs/database.md §11 v2.21) ----------
+
+
+def test_database_accepts_every_role() -> None:
+    """ทุกบทบาทใน Role บันทึกได้ — แดงถ้าเพิ่มบทบาทใหม่แต่ลืมแก้กฎในฐานข้อมูล"""
+    user = make_user()
+
+    for role in User.Role.values:
+        User.objects.filter(pk=user.pk).update(role=role)
+        user.refresh_from_db()
+        assert user.role == role
+
+
+@pytest.mark.parametrize("role", ["boss", "", "Teacher"])
+def test_database_rejects_unknown_role(role: str) -> None:
+    """บทบาทนอกรายการ → ฐานข้อมูลไม่ยอมบันทึก แม้เขียนโดยไม่ผ่าน API"""
+    user = make_user()
+
+    with pytest.raises(IntegrityError, match="accounts_user_role_valid"), transaction.atomic():
+        User.objects.filter(pk=user.pk).update(role=role)
+
+
+@pytest.mark.parametrize("value", ["ab-1", "t00001", "", "T 1", "๖๙๐๐๐๐๐๐๑", "T00001\n"])
+def test_database_rejects_malformed_student_or_staff_id(value: str) -> None:
+    """
+    รหัสที่ไม่ใช่ A–Z / 0–9 (รวมตัวพิมพ์เล็ก เลขไทย ขึ้นบรรทัดใหม่) → ฐานข้อมูลไม่ยอมบันทึก
+    ใช้ bulk_create เพราะไม่ผ่าน save() ซึ่งจัดรูปรหัสให้ก่อน
+    """
+    user = User(email="raw@example.com", student_or_staff_id=value, role=User.Role.STUDENT)
+
+    with (
+        pytest.raises(IntegrityError, match="accounts_user_student_or_staff_id_format"),
+        transaction.atomic(),
+    ):
+        User.objects.bulk_create([user])
+
+
+def test_full_clean_normalizes_before_checking_constraints() -> None:
+    """
+    ฟอร์ม /admin/ ตรวจกฎของตาราง (full_clean) ก่อน save() → พิมพ์รหัสตัวเล็กต้องยังใช้ได้เหมือนเดิม
+    """
+    user = User(
+        email="New@Example.com",
+        student_or_staff_id="t00001",
+        first_name="ทดลอง",
+        last_name="ระบบ",
+        role=User.Role.TEACHER,
+        password="x",
+    )
+
+    user.full_clean()
+
+    assert user.student_or_staff_id == "T00001"
+    assert user.email == "new@example.com"

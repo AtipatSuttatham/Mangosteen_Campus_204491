@@ -3,7 +3,9 @@
 """
 
 # ใช้ร่วมกับตัวกรอง ?teacher= (academics/serializers.py)
+# และ CheckConstraint ของตาราง User (accounts/models.py)
 # แก้รูปแบบนี้ต้องแก้ STUDENT_OR_STAFF_ID ใน accounts/models.py และ frontend/src/lib/userId.ts ด้วย
+# และสั่ง makemigrations (กฎในฐานข้อมูลเปลี่ยนตาม)
 USER_ID_REGEX = "[A-Z0-9]{1,20}"
 
 

@@ -76,6 +76,14 @@ class AuditLog(models.Model):
         verbose_name_plural = "AuditLog (audit_auditlog)"
         # ล่าสุดขึ้นก่อน (id ช่วยเรียงเหตุการณ์ที่เกิดในเวลาเดียวกัน)
         ordering = ("-created_at", "-id")
+        constraints = [
+            # การกระทำต้องเป็น 1 ใน 9 ค่าของ AuditAction — บันทึกเป็นหลักฐานและแก้ภายหลังไม่ได้
+            # ค่าที่พิมพ์ผิดจึงต้องถูกปฏิเสธตั้งแต่ตอนเขียน (เพิ่มการกระทำใหม่ต้องสร้าง migration ด้วย)
+            models.CheckConstraint(
+                condition=models.Q(action__in=AuditAction.values),
+                name="audit_auditlog_action_valid",
+            ),
+        ]
         indexes = [
             # หาประวัติของระเบียนหนึ่ง ๆ ได้เร็ว (docs/database.md §11 "Index ที่ต้องเพิ่ม")
             models.Index(fields=["content_type", "object_id"], name="audit_target_idx"),
