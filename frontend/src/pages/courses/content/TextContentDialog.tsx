@@ -36,6 +36,7 @@ import { refreshModules } from '../courseCache'
 import { InfoIcon } from '../icons'
 import { useCoursePage } from '../useCoursePage'
 import { DialogNote, FormError, KindField, MarkdownEditor, ModuleField, ShowTitleSwitch } from './contentForm'
+import { useDiscardGuard } from './useDiscardGuard'
 
 type TextContentDialogProps = {
   /** หน่วยที่เนื้อหาอยู่ (ตอนเขียนใหม่ = หน่วยที่กดปุ่ม) */
@@ -76,7 +77,7 @@ export function TextContentDialog({
     handleSubmit,
     setError,
     control,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<TextFormValues>({
     defaultValues: { title: content?.title ?? '', body: content?.body ?? '', module: String(module.id) },
   })
@@ -119,9 +120,13 @@ export function TextContentDialog({
     }
   }
 
-  const requestClose = () => {
-    if (!isSubmitting) onClose()
-  }
+  // มีสิ่งที่พิมพ์ไว้ → ถามก่อนปิด (กันข้อความหายเพราะกดปิดพลาด)
+  const discard = useDiscardGuard({
+    dirty: isDirty || showTitle !== (content?.show_title ?? true),
+    busy: isSubmitting,
+    onClose,
+  })
+  const requestClose = discard.requestClose
   const titleError = errors.title
     ? errors.title.type === 'server'
       ? errors.title.message
@@ -129,54 +134,57 @@ export function TextContentDialog({
     : undefined
 
   return (
-    <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef} size="lg">
-      <form
-        noValidate
-        onSubmit={(event) => void handleSubmit(onSubmit)(event)}
-        className="flex grow flex-col"
-      >
-        <DialogHeader
-          titleId={titleId}
-          title={editing ? t('content.contentEditTitle') : t('content.textCreateTitle')}
-          subtitle={t('content.dialogModule', { number, title: module.title })}
-          onClose={requestClose}
-          closeDisabled={isSubmitting}
-        />
-        <DialogBody>
-          {editing && <KindField content={content} />}
-          <TextField
-            label={t('content.contentTitleLabel')}
-            autoComplete="off"
-            maxLength={200}
-            disabled={isSubmitting}
-            error={titleError}
-            {...titleField}
-            ref={(element) => {
-              titleField.ref(element)
-              firstFieldRef.current = element
-            }}
+    <>
+      <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef} size="lg">
+        <form
+          noValidate
+          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+          className="flex grow flex-col"
+        >
+          <DialogHeader
+            titleId={titleId}
+            title={editing ? t('content.contentEditTitle') : t('content.textCreateTitle')}
+            subtitle={t('content.dialogModule', { number, title: module.title })}
+            onClose={requestClose}
+            closeDisabled={isSubmitting}
           />
-          {/* อยู่ใต้ช่องหัวข้อ เพราะเป็นตัวเลือกของหัวข้อ */}
-          <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
-          {editing && <ModuleField modules={modules} disabled={isSubmitting} {...register('module')} />}
-          <MarkdownEditor
-            label={t('content.bodyLabel')}
-            value={body}
-            disabled={isSubmitting}
-            {...register('body')}
-          />
-          {!editing && <DialogNote icon={<InfoIcon />}>{t('content.newContentNote')}</DialogNote>}
-          <FormError message={formError} />
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
-            {t('dialog.cancel')}
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('content.saving') : t('content.saveContent')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+          <DialogBody>
+            {editing && <KindField content={content} />}
+            <TextField
+              label={t('content.contentTitleLabel')}
+              autoComplete="off"
+              maxLength={200}
+              disabled={isSubmitting}
+              error={titleError}
+              {...titleField}
+              ref={(element) => {
+                titleField.ref(element)
+                firstFieldRef.current = element
+              }}
+            />
+            {/* อยู่ใต้ช่องหัวข้อ เพราะเป็นตัวเลือกของหัวข้อ */}
+            <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
+            {editing && <ModuleField modules={modules} disabled={isSubmitting} {...register('module')} />}
+            <MarkdownEditor
+              label={t('content.bodyLabel')}
+              value={body}
+              disabled={isSubmitting}
+              {...register('body')}
+            />
+            {!editing && <DialogNote icon={<InfoIcon />}>{t('content.newContentNote')}</DialogNote>}
+            <FormError message={formError} />
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
+              {t('dialog.cancel')}
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? t('content.saving') : t('content.saveContent')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      {discard.dialog}
+    </>
   )
 }

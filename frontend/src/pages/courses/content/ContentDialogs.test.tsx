@@ -3,7 +3,7 @@
  * — เขียนข้อความ, เพิ่มลิงก์, แก้ข้อความ / ไฟล์ / ลิงก์, ย้ายหน่วย, สวิตช์ดาวน์โหลด, เปลี่ยนไฟล์ (กว1)
  * แทนที่ฟังก์ชันเรียก API ด้วยตัวปลอม (ไม่เรียก backend จริง) ; ข้อมูลทั้งหมดเป็นข้อมูลสมมติ
  */
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../api/client'
 import * as contentApi from '../../../api/content'
@@ -271,6 +271,8 @@ describe('แก้ไขเนื้อหา', () => {
 
     chooseFile(dialog, new File(['x'], 'ใบงานใหม่.xlsx'))
     await user.click(within(dialog).getByRole('button', { name: 'ยกเลิก' }))
+    // เลือกไฟล์ไว้แล้ว = ยังไม่บันทึก → ถามก่อน (ขั้น 5.13)
+    await user.click(await screen.findByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(api.replaceContentFile).not.toHaveBeenCalled()
@@ -370,5 +372,81 @@ describe('แก้ไขเนื้อหา', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'เปลี่ยนชนิดเนื้อหาไม่ได้ ถ้าต้องการชนิดอื่นให้ลบแล้วเพิ่มใหม่',
     )
+  })
+})
+
+/** กันข้อความหายเพราะกดปิดพลาด (ขั้น 5.13 — block-4.md) */
+describe('ปิดหน้าต่างทั้งที่ยังไม่บันทึก', () => {
+  it('เขียนข้อความ: ✕ / Esc / ยกเลิก ถามทุกทาง ; กลับไปแก้ต่อ = ข้อความยังอยู่ ; ยืนยัน = ปิด', async () => {
+    const { user } = renderTab()
+    await openModule(user, 'ฟังก์ชัน')
+    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในบทที่ 3' }))
+    const dialog = await screen.findByRole('dialog', { name: 'เขียนข้อความ' })
+    const body = within(dialog).getByLabelText('เนื้อความ')
+    await user.type(body, 'พิมพ์ไว้ยาว')
+
+    const ways = [
+      () => user.click(within(dialog).getByRole('button', { name: 'ปิด' })),
+      () => user.type(body, '{Escape}'),
+      () => user.click(within(dialog).getByRole('button', { name: 'ยกเลิก' })),
+    ]
+    for (const close of ways) {
+      await close()
+      const ask = await screen.findByRole('alertdialog', { name: 'ปิดโดยไม่บันทึก?' })
+      await user.click(within(ask).getByRole('button', { name: 'กลับไปแก้ต่อ' }))
+      expect(ask).not.toBeInTheDocument()
+      expect(body).toHaveValue('พิมพ์ไว้ยาว')
+    }
+
+    await user.click(within(dialog).getByRole('button', { name: 'ปิด' }))
+    await user.click(await screen.findByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+    expect(dialog).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    // ปิด 2 ชั้นพร้อมกันแล้วหน้าเว็บต้องเลื่อนได้ตามเดิม (เคยค้าง hidden — Dialog.tsx)
+    expect(document.body.style.overflow).toBe('')
+    expect(api.createTextContent).not.toHaveBeenCalled()
+  })
+
+  it('ยังไม่ได้พิมพ์อะไร → ปิดได้ทันที ไม่ถาม', async () => {
+    const { user } = renderTab()
+    await openModule(user, 'ฟังก์ชัน')
+    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในบทที่ 3' }))
+    const dialog = await screen.findByRole('dialog', { name: 'เขียนข้อความ' })
+    await user.click(within(dialog).getByRole('button', { name: 'ยกเลิก' }))
+    expect(dialog).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('เพิ่มลิงก์ / เพิ่มบทเรียน / สวิตช์ของไฟล์ ก็ถามเหมือนกัน', async () => {
+    const { user } = renderTab()
+    await openModule(user, 'โครงสร้างควบคุมทิศทาง')
+
+    await user.click(screen.getByRole('button', { name: 'เพิ่มลิงก์ในบทที่ 2' }))
+    await user.type(await screen.findByLabelText('ลิงก์'), 'https://example.com')
+    await user.click(screen.getByRole('button', { name: 'ยกเลิก' }))
+    await user.click(await screen.findByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+
+    await user.click(screen.getByRole('button', { name: 'เพิ่มบทเรียน' }))
+    await user.type(await screen.findByLabelText('ชื่อบทเรียน'), 'บทใหม่')
+    await user.click(screen.getByRole('button', { name: 'ยกเลิก' }))
+    await user.click(await screen.findByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+
+    await user.click(screen.getByRole('button', { name: 'แก้ไข สไลด์: while และ for loop' }))
+    await user.click(await screen.findByRole('switch', { name: 'ให้ผู้เรียนดาวน์โหลดได้' }))
+    await user.click(screen.getByRole('button', { name: 'ยกเลิก' }))
+    await user.click(await screen.findByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('ออกจากหน้าระหว่างพิมพ์ (ปุ่มย้อนกลับ) → ถามด้วยหน้าต่างเดียวกัน', async () => {
+    const { user, router } = renderTab()
+    await openModule(user, 'ฟังก์ชัน')
+    await user.click(screen.getByRole('button', { name: 'เขียนข้อความในบทที่ 3' }))
+    await user.type(await screen.findByLabelText('เนื้อความ'), 'ก')
+
+    await act(() => router.navigate('/courses'))
+    expect(router.state.location.pathname).toBe('/courses/204111-1-2569')
+    await user.click(await screen.findByRole('button', { name: 'ปิดโดยไม่บันทึก' }))
+    expect(await screen.findByText('หน้ารายวิชาของฉัน')).toBeInTheDocument()
   })
 })

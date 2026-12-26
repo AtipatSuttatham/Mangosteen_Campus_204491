@@ -58,6 +58,7 @@ import {
 } from './contentForm'
 import { fileProblemMessage, uploadErrorMessage } from './contentNames'
 import { acceptFor, checkFile, type FileKind } from './fileRules'
+import { useDiscardGuard } from './useDiscardGuard'
 
 type ContentEditDialogProps = {
   /** เนื้อหาที่แก้ (ไม่ใช่ชนิดข้อความ) */
@@ -131,7 +132,7 @@ export function ContentEditDialog({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<EditFormValues>({
     defaultValues: {
       title: content.title,
@@ -240,9 +241,17 @@ export function ContentEditDialog({
     onSaved(latest)
   }
 
-  const requestClose = () => {
-    if (!isSubmitting) onClose()
-  }
+  // มีสิ่งที่พิมพ์ไว้ → ถามก่อนปิด (กันข้อความหายเพราะกดปิดพลาด)
+  const discard = useDiscardGuard({
+    dirty:
+      isDirty ||
+      pendingFile !== null ||
+      showTitle !== current.show_title ||
+      allowDownload !== current.allow_download,
+    busy: isSubmitting,
+    onClose,
+  })
+  const requestClose = discard.requestClose
   const titleError = errors.title
     ? errors.title.type === 'server'
       ? errors.title.message
@@ -252,190 +261,195 @@ export function ContentEditDialog({
   const percent = progress && progress.total > 0 ? Math.round((progress.loaded / progress.total) * 100) : 0
 
   return (
-    <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef} size="lg">
-      <form
-        noValidate
-        onSubmit={(event) => void handleSubmit(onSubmit)(event)}
-        className="flex grow flex-col"
-      >
-        <DialogHeader
-          titleId={titleId}
-          title={t('content.contentEditTitle')}
-          subtitle={t('content.dialogModule', { number, title: module.title })}
-          onClose={requestClose}
-          closeDisabled={isSubmitting}
-        />
-        <DialogBody>
-          <KindField content={current} />
-          <TextField
-            label={t('content.contentTitleLabel')}
-            autoComplete="off"
-            maxLength={200}
-            disabled={isSubmitting}
-            error={titleError}
-            {...titleField}
-            ref={(element) => {
-              titleField.ref(element)
-              firstFieldRef.current = element
-            }}
+    <>
+      <Dialog labelledBy={titleId} onClose={requestClose} initialFocusRef={firstFieldRef} size="lg">
+        <form
+          noValidate
+          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
+          className="flex grow flex-col"
+        >
+          <DialogHeader
+            titleId={titleId}
+            title={t('content.contentEditTitle')}
+            subtitle={t('content.dialogModule', { number, title: module.title })}
+            onClose={requestClose}
+            closeDisabled={isSubmitting}
           />
-          <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
-          <MarkdownTextarea
-            label={t('content.contentDescriptionLabel')}
-            hint={isLink ? t('content.contentDescriptionLinkHint') : t('content.contentDescriptionFileHint')}
-            optional
-            disabled={isSubmitting}
-            {...register('body')}
-          />
-          <ModuleField modules={modules} disabled={isSubmitting} {...register('module')} />
-
-          {isLink ? (
+          <DialogBody>
+            <KindField content={current} />
             <TextField
-              label={t('content.linkLabel')}
-              type="url"
-              inputMode="url"
+              label={t('content.contentTitleLabel')}
               autoComplete="off"
-              maxLength={500}
+              maxLength={200}
               disabled={isSubmitting}
-              error={
-                errors.url
-                  ? errors.url.type === 'server'
-                    ? errors.url.message
-                    : fieldErrorMessage('required')
-                  : undefined
-              }
-              {...register('url', { required: true, validate: (value) => value.trim() !== '' })}
+              error={titleError}
+              {...titleField}
+              ref={(element) => {
+                titleField.ref(element)
+                firstFieldRef.current = element
+              }}
             />
-          ) : (
-            <div className="flex flex-col gap-1.5" role="group" aria-labelledby={fileLabelId}>
-              <span id={fileLabelId} className="text-[15px] font-semibold">
-                {t('content.fileLabel')}
-              </span>
-              <div className="flex flex-col gap-3 rounded-[10px] border border-line px-3.5 py-3 sm:flex-row sm:items-center">
-                <div className="min-w-0 grow">
-                  {pendingFile && (
-                    <span className="mb-0.5 block text-[13px] font-semibold text-brand">
-                      {t('content.newFile')}
-                    </span>
-                  )}
-                  <span className="block text-[15px] font-semibold break-all">
-                    {pendingFile ? pendingFile.name : current.file_name}
-                  </span>
-                  <span className="block text-[13.5px] text-ink-muted">
-                    {formatFileSize(pendingFile ? pendingFile.size : (current.file_size ?? 0), t)}
-                  </span>
-                </div>
-                {pendingFile ? (
-                  <Button
-                    variant="secondary"
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      setPendingFile(null)
-                      setFileError(undefined)
-                    }}
-                  >
-                    {t('content.keepFile')}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    disabled={isSubmitting}
-                    aria-label={t('content.replaceFileLabel', { name: current.file_name })}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    {t('content.replaceFile')}
-                  </Button>
-                )}
-                {/* ช่องเลือกไฟล์ของเครื่อง (ซ่อน — เปิดด้วยปุ่ม "เปลี่ยนไฟล์") ; กรองเฉพาะนามสกุลชนิดเดิม */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  hidden
-                  tabIndex={-1}
-                  accept={fileKind ? acceptFor(fileKind) : undefined}
-                  onChange={chooseFile}
-                />
-              </div>
-              {uploading && progress && (
-                <div className="flex flex-col gap-1">
-                  <div
-                    role="progressbar"
-                    aria-labelledby={fileLabelId}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={percent}
-                    className="h-2 overflow-hidden rounded-full bg-canvas"
-                  >
-                    <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
-                  </div>
-                  {/* ตัวเลขเปลี่ยนหลายครั้งต่อวินาที — ไม่ประกาศ (ผู้ใช้โปรแกรมอ่านหน้าจอถามค่าจาก progressbar ได้) */}
-                  <span className="text-[13.5px] text-ink-muted">
-                    {sent
-                      ? t('content.uploadSaving')
-                      : t('content.uploadProgress', {
-                          loaded: formatFileSize(progress.loaded, t),
-                          total: formatFileSize(progress.total, t),
-                          percent,
-                        })}
-                  </span>
-                </div>
-              )}
-              {/* ประกาศเฉพาะจุดเปลี่ยนสถานะ: เริ่มส่ง → ส่งครบแล้วกำลังบันทึก (กศ1) */}
-              <span role="status" className="sr-only">
-                {uploading ? (sent ? t('content.uploadSaving') : t('content.uploadStarted')) : ''}
-              </span>
-              {fileError ? (
-                <p role="alert" className="m-0 text-[14.5px] leading-[1.55] text-danger">
-                  {fileError}
-                </p>
-              ) : (
-                <FieldHint>
-                  {pendingFile ? t('content.newFileNote') : fileKind && t(REPLACE_HINT[fileKind])}
-                </FieldHint>
-              )}
-            </div>
-          )}
+            <ShowTitleSwitch checked={showTitle} disabled={isSubmitting} onChange={setShowTitle} />
+            <MarkdownTextarea
+              label={t('content.contentDescriptionLabel')}
+              hint={
+                isLink ? t('content.contentDescriptionLinkHint') : t('content.contentDescriptionFileHint')
+              }
+              optional
+              disabled={isSubmitting}
+              {...register('body')}
+            />
+            <ModuleField modules={modules} disabled={isSubmitting} {...register('module')} />
 
-          {!isLink &&
-            (current.can_disable_download ? (
-              <div className="flex items-start gap-3.5">
-                <Switch
-                  checked={allowDownload}
-                  labelledBy={switchLabelId}
-                  describedBy={switchHintId}
-                  disabled={isSubmitting}
-                  onChange={() => setAllowDownload((value) => !value)}
-                />
-                <div>
-                  <span id={switchLabelId} className="block text-[15px] font-semibold">
-                    {t('content.downloadSwitch')}
-                  </span>
-                  <FieldHint id={switchHintId}>{t('content.downloadSwitchHint')}</FieldHint>
-                </div>
-              </div>
+            {isLink ? (
+              <TextField
+                label={t('content.linkLabel')}
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                maxLength={500}
+                disabled={isSubmitting}
+                error={
+                  errors.url
+                    ? errors.url.type === 'server'
+                      ? errors.url.message
+                      : fieldErrorMessage('required')
+                    : undefined
+                }
+                {...register('url', { required: true, validate: (value) => value.trim() !== '' })}
+              />
             ) : (
-              <FieldHint>{t('content.downloadAlways')}</FieldHint>
-            ))}
+              <div className="flex flex-col gap-1.5" role="group" aria-labelledby={fileLabelId}>
+                <span id={fileLabelId} className="text-[15px] font-semibold">
+                  {t('content.fileLabel')}
+                </span>
+                <div className="flex flex-col gap-3 rounded-[10px] border border-line px-3.5 py-3 sm:flex-row sm:items-center">
+                  <div className="min-w-0 grow">
+                    {pendingFile && (
+                      <span className="mb-0.5 block text-[13px] font-semibold text-brand">
+                        {t('content.newFile')}
+                      </span>
+                    )}
+                    <span className="block text-[15px] font-semibold break-all">
+                      {pendingFile ? pendingFile.name : current.file_name}
+                    </span>
+                    <span className="block text-[13.5px] text-ink-muted">
+                      {formatFileSize(pendingFile ? pendingFile.size : (current.file_size ?? 0), t)}
+                    </span>
+                  </div>
+                  {pendingFile ? (
+                    <Button
+                      variant="secondary"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setPendingFile(null)
+                        setFileError(undefined)
+                      }}
+                    >
+                      {t('content.keepFile')}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      disabled={isSubmitting}
+                      aria-label={t('content.replaceFileLabel', { name: current.file_name })}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      {t('content.replaceFile')}
+                    </Button>
+                  )}
+                  {/* ช่องเลือกไฟล์ของเครื่อง (ซ่อน — เปิดด้วยปุ่ม "เปลี่ยนไฟล์") ; กรองเฉพาะนามสกุลชนิดเดิม */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    hidden
+                    tabIndex={-1}
+                    accept={fileKind ? acceptFor(fileKind) : undefined}
+                    onChange={chooseFile}
+                  />
+                </div>
+                {uploading && progress && (
+                  <div className="flex flex-col gap-1">
+                    <div
+                      role="progressbar"
+                      aria-labelledby={fileLabelId}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={percent}
+                      className="h-2 overflow-hidden rounded-full bg-canvas"
+                    >
+                      <div className="h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
+                    </div>
+                    {/* ตัวเลขเปลี่ยนหลายครั้งต่อวินาที — ไม่ประกาศ (ผู้ใช้โปรแกรมอ่านหน้าจอถามค่าจาก progressbar ได้) */}
+                    <span className="text-[13.5px] text-ink-muted">
+                      {sent
+                        ? t('content.uploadSaving')
+                        : t('content.uploadProgress', {
+                            loaded: formatFileSize(progress.loaded, t),
+                            total: formatFileSize(progress.total, t),
+                            percent,
+                          })}
+                    </span>
+                  </div>
+                )}
+                {/* ประกาศเฉพาะจุดเปลี่ยนสถานะ: เริ่มส่ง → ส่งครบแล้วกำลังบันทึก (กศ1) */}
+                <span role="status" className="sr-only">
+                  {uploading ? (sent ? t('content.uploadSaving') : t('content.uploadStarted')) : ''}
+                </span>
+                {fileError ? (
+                  <p role="alert" className="m-0 text-[14.5px] leading-[1.55] text-danger">
+                    {fileError}
+                  </p>
+                ) : (
+                  <FieldHint>
+                    {pendingFile ? t('content.newFileNote') : fileKind && t(REPLACE_HINT[fileKind])}
+                  </FieldHint>
+                )}
+              </div>
+            )}
 
-          <FormError message={formError} />
-        </DialogBody>
-        <DialogFooter>
-          {uploading && !sent ? (
-            // ระหว่างส่งไฟล์: ปุ่มซ้ายเปลี่ยนเป็น "หยุดอัปโหลด" (ไฟล์เดิมยังอยู่ ช่องอื่นยังไม่บันทึก)
-            // ส่งครบแล้ว (sent) → กลับเป็น "ยกเลิก" ที่กดไม่ได้ เพราะหยุดเซิร์ฟเวอร์ไม่ได้แล้ว
-            <Button variant="secondary" onClick={() => abortRef.current?.abort()}>
-              {t('content.stopUpload')}
+            {!isLink &&
+              (current.can_disable_download ? (
+                <div className="flex items-start gap-3.5">
+                  <Switch
+                    checked={allowDownload}
+                    labelledBy={switchLabelId}
+                    describedBy={switchHintId}
+                    disabled={isSubmitting}
+                    onChange={() => setAllowDownload((value) => !value)}
+                  />
+                  <div>
+                    <span id={switchLabelId} className="block text-[15px] font-semibold">
+                      {t('content.downloadSwitch')}
+                    </span>
+                    <FieldHint id={switchHintId}>{t('content.downloadSwitchHint')}</FieldHint>
+                  </div>
+                </div>
+              ) : (
+                <FieldHint>{t('content.downloadAlways')}</FieldHint>
+              ))}
+
+            <FormError message={formError} />
+          </DialogBody>
+          <DialogFooter>
+            {uploading && !sent ? (
+              // ระหว่างส่งไฟล์: ปุ่มซ้ายเปลี่ยนเป็น "หยุดอัปโหลด" (ไฟล์เดิมยังอยู่ ช่องอื่นยังไม่บันทึก)
+              // ส่งครบแล้ว (sent) → กลับเป็น "ยกเลิก" ที่กดไม่ได้ เพราะหยุดเซิร์ฟเวอร์ไม่ได้แล้ว
+              <Button variant="secondary" onClick={() => abortRef.current?.abort()}>
+                {t('content.stopUpload')}
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
+                {t('dialog.cancel')}
+              </Button>
+            )}
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? t('content.saving') : t('content.saveContent')}
             </Button>
-          ) : (
-            <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
-              {t('dialog.cancel')}
-            </Button>
-          )}
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('content.saving') : t('content.saveContent')}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Dialog>
+          </DialogFooter>
+        </form>
+      </Dialog>
+      {discard.dialog}
+    </>
   )
 }
