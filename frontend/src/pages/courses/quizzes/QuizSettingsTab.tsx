@@ -43,7 +43,7 @@ import {
   type SettingsErrors,
   type SettingsField,
 } from './quizSettingsForm'
-import { useQuizPage } from './useQuizPage'
+import { useQuizPage, useReportUnsaved } from './useQuizPage'
 
 /** ช่องกรอกข้อความหลายบรรทัด (คำอธิบาย) — หน้าตาเดียวกับคำอธิบายในหน้าต่างเพิ่มบทเรียน */
 const TEXTAREA =
@@ -160,6 +160,7 @@ export default function QuizSettingsTab() {
 
   const dirty = isDirty(form, quiz)
   const leave = useLeaveGuard(dirty && !readOnly)
+  useReportUnsaved(dirty && !readOnly ? 'settings' : null)
   // ล็อกเฉพาะช่องที่แก้ไม่ได้เมื่อมีผู้เรียนทำแล้ว ; ชื่อ / คำอธิบาย / ช่วงเวลาแก้ได้เสมอ (ยกเว้นดูอย่างเดียว)
   const lockedFields = readOnly || quiz.is_locked || saving
   const openFields = readOnly || saving

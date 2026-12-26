@@ -42,7 +42,7 @@ import { AddQuestionButtons, QuestionList } from './QuestionList'
 import { ADDABLE_TYPES, isEditableType, type EditableType } from './questionForm'
 import { QuizTile } from './quizIcons'
 import { questionPointsLabel, questionTypeName } from './quizLabels'
-import { useQuizPage } from './useQuizPage'
+import { useQuizPage, useReportUnsaved } from './useQuizPage'
 
 /** ข้อที่เลือก: ข้อที่บันทึกแล้ว / ข้อใหม่ชนิดหนึ่ง */
 type Selection = { kind: 'question'; id: number } | { kind: 'new'; type: EditableType }
@@ -90,6 +90,7 @@ export default function QuizQuestionsTab() {
   const [notice, setNotice] = useState<NoticeValue | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const leave = useLeaveGuard((dirty || uploading) && !locked)
+  useReportUnsaved(locked ? null : uploading ? 'upload' : dirty ? 'question' : null)
 
   // ข้อที่แสดงจริง: ยังไม่ได้เลือก / ข้อที่เลือกถูกลบไปแล้ว (เช่น อีกแท็บลบ) → ข้อแรก
   const firstQuestion = questions[0]

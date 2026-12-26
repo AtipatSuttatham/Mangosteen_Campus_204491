@@ -189,6 +189,70 @@ describe('หัวหน้าแบบทดสอบ', () => {
   })
 })
 
+describe('กดเผยแพร่ทั้งที่การตั้งค่ายังไม่บันทึก (2026-12-27)', () => {
+  /** แก้เวลาทำเป็น 5 นาทีค้างไว้ แล้วกดเผยแพร่ */
+  async function publishWithUnsavedTime() {
+    const rendered = renderPage()
+    const minutes = await screen.findByLabelText('เวลาทำ (นาที)')
+    await rendered.user.clear(minutes)
+    await rendered.user.type(minutes, '5')
+    await rendered.user.click(screen.getByRole('button', { name: 'เผยแพร่' }))
+    return rendered
+  }
+
+  it('ถามก่อน ยังไม่เผยแพร่ ; "กลับไปบันทึก" → ค่าที่พิมพ์ยังอยู่', async () => {
+    const { user } = await publishWithUnsavedTime()
+
+    expect(screen.getByRole('alertdialog', { name: 'ยังไม่ได้บันทึกการแก้ไข' })).toHaveTextContent(
+      'ผู้เรียนจะได้การตั้งค่าเดิม',
+    )
+    await user.click(screen.getByRole('button', { name: 'กลับไปบันทึก' }))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('เวลาทำ (นาที)')).toHaveValue('5')
+    expect(api.runQuizAction).not.toHaveBeenCalled()
+  })
+
+  it('"ทิ้งการแก้ไขและเผยแพร่" → เผยแพร่ + ฟอร์มกลับเป็นค่าที่ผู้เรียนได้จริง', async () => {
+    const published = { ...QUIZ, is_published: true, published_at: '2026-12-01T03:00:00Z' }
+    api.runQuizAction.mockResolvedValue(published)
+    const { user } = await publishWithUnsavedTime()
+    api.fetchQuiz.mockResolvedValue(published)
+
+    await user.click(screen.getByRole('button', { name: 'ทิ้งการแก้ไขและเผยแพร่' }))
+
+    expect(await screen.findByText('เผยแพร่แล้ว ผู้เรียนเห็นแบบทดสอบนี้')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('เวลาทำ (นาที)')).toHaveValue('20')
+    expect(api.updateQuiz).not.toHaveBeenCalled()
+  })
+
+  it('เผยแพร่ไม่สำเร็จ → บอกเหตุผล และสิ่งที่พิมพ์ไว้ไม่หาย', async () => {
+    api.runQuizAction.mockRejectedValue(new ApiError(409, 'quiz_has_no_questions'))
+    const { user } = await publishWithUnsavedTime()
+
+    await user.click(screen.getByRole('button', { name: 'ทิ้งการแก้ไขและเผยแพร่' }))
+
+    expect(await screen.findByText(/เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่/)).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('เวลาทำ (นาที)')).toHaveValue('5')
+  })
+
+  it('ยกเลิกเผยแพร่ → ไม่ถาม และค่าที่พิมพ์ไว้ยังอยู่', async () => {
+    api.fetchQuiz.mockResolvedValue({ ...QUIZ, is_published: true })
+    api.runQuizAction.mockResolvedValue(QUIZ)
+    const { user } = renderPage()
+    await user.type(await screen.findByLabelText('ชื่อแบบทดสอบ'), ' (แก้)')
+    api.fetchQuiz.mockResolvedValue(QUIZ)
+
+    await user.click(screen.getByRole('button', { name: 'ยกเลิกเผยแพร่' }))
+
+    expect(await screen.findByRole('button', { name: 'เผยแพร่' })).toBeInTheDocument()
+    expect(api.runQuizAction).toHaveBeenCalledWith('204111-1-2569', 3, 'unpublish')
+    expect(screen.getByLabelText('ชื่อแบบทดสอบ')).toHaveValue('แบบทดสอบท้ายบทที่ 2 (แก้)')
+  })
+})
+
 describe('แท็บตั้งค่า', () => {
   it('ค่าเริ่มต้นจากแบบทดสอบ ; ยังไม่แก้ = ปุ่มบันทึกกดไม่ได้', async () => {
     renderPage()

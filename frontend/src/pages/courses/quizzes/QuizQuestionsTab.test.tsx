@@ -5,7 +5,7 @@
  * หมายเหตุ: jsdom ไม่คำนวณ CSS → ส่วนของมือถือ (ช่องเลือกข้อ) และจอใหญ่ (รายการ) อยู่ในหน้าพร้อมกัน
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -42,6 +42,7 @@ vi.mock('../../../api/quizzes', async (importOriginal) => ({
   uploadQuestionMedia: vi.fn(),
   addQuestionYoutube: vi.fn(),
   updateQuestionMedia: vi.fn(),
+  runQuizAction: vi.fn(),
 }))
 const useAuth = vi.mocked(authContext.useAuth)
 const api = vi.mocked(quizzesApi)
@@ -803,5 +804,39 @@ describe('ข้อจับคู่ (ขั้น 5.5 ข)', () => {
     await user.click(within(form).getByRole('button', { name: 'บันทึกข้อนี้' }))
     expect(await within(form).findByText('ตัวหลอกซ้ำกับคำตอบของคู่อื่น')).toBeInTheDocument()
     expect(within(form).getByLabelText('ตัวเลือกหลอกที่ 1')).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
+describe('กดเผยแพร่ทั้งที่คำถามยังไม่บันทึก (2026-12-27)', () => {
+  it('แก้โจทย์ค้าง → ถามก่อน ; ทิ้งการแก้ไขและเผยแพร่ → โจทย์กลับเป็นฉบับที่บันทึกไว้', async () => {
+    const published = { ...QUIZ, is_published: true }
+    api.runQuizAction.mockResolvedValue(published)
+    const { user } = renderTab()
+    await user.type(within(await editor('ข้อ 1')).getByLabelText('โจทย์'), 'เพิ่ม')
+
+    await user.click(screen.getByRole('button', { name: 'เผยแพร่' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('ผู้เรียนจะได้คำถามที่บันทึกไว้ล่าสุด')
+    expect(api.runQuizAction).not.toHaveBeenCalled()
+
+    api.fetchQuiz.mockResolvedValue(published)
+    await user.click(screen.getByRole('button', { name: 'ทิ้งการแก้ไขและเผยแพร่' }))
+
+    expect(await screen.findByRole('button', { name: 'ยกเลิกเผยแพร่' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('โจทย์')).toHaveValue(MCQ.text))
+  })
+
+  it('กำลังอัปโหลดไฟล์ประกอบโจทย์ → ให้รอหรือหยุดก่อน ไม่เผยแพร่', async () => {
+    api.uploadQuestionMedia.mockReturnValue(new Promise(() => {}))
+    const { user } = renderTab()
+    await editor('ข้อ 1')
+    await user.upload(
+      document.querySelector<HTMLInputElement>('input[type=file][accept*=".mp4"]')!,
+      new File(['x'], 'a.png', { type: 'image/png' }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'เผยแพร่' }))
+
+    expect(await screen.findByText(/ไฟล์ประกอบโจทย์ยังอัปโหลดไม่เสร็จ/)).toBeInTheDocument()
+    expect(api.runQuizAction).not.toHaveBeenCalled()
   })
 })

@@ -17,6 +17,9 @@
  *   ขอผลหน้าแรกด้วยคำขอเดียวกับแท็บผลการทำ (ชื่อแคชเดียวกัน) จึงไม่โหลดซ้ำตอนเปิดแท็บ)
  * - ร่างที่ยังไม่มีคำถาม / คะแนนรวมเป็น 0: ข้อความแดงใต้ปุ่มเผยแพร่บอกก่อนกด (board "ยังไม่มีคำถาม") —
  *   ปุ่มยังกดได้ (backend ตอบ quiz_has_no_questions / quiz_no_points แล้วแถบแดงบอกซ้ำ) เพื่อไม่ให้ปุ่มดูเสีย
+ * - กดเผยแพร่ทั้งที่แท็บย่อยยังแก้ค้าง → ถามก่อน (กลับไปบันทึก / ทิ้งการแก้ไขและเผยแพร่ — ผู้ใช้เลือก 2026-12-27)
+ *   เพราะเดิมเผยแพร่ฉบับเก่าออกไปเงียบ ๆ และเมื่อมีผู้เรียนเริ่มทำแล้วจะแก้เวลา / คำถามไม่ได้อีก ;
+ *   กำลังส่งไฟล์ประกอบโจทย์ → ให้รอหรือหยุดก่อน ; ยกเลิกเผยแพร่ไม่ถาม (ค่าที่แก้ค้างยังอยู่)
  * - ผู้ดูแลระบบ: แถบส้ม "กำลังจัดการแทนผู้สอน" + ดูอย่างเดียว ; วิชาที่ปิดแล้ว: ดูอย่างเดียว (backend ตรวจซ้ำ)
  * - ไม่พบวิชา / แบบทดสอบ / ไม่มีสิทธิ์ → backend ตอบ 404 เหมือนกัน → "ไม่พบแบบทดสอบ"
  */
@@ -32,7 +35,7 @@ import { fetchCourse } from '../../../api/courses'
 import { errorMessage } from '../../../api/errors'
 import { fetchQuizResults } from '../../../api/quizResults'
 import { fetchQuiz, runQuizAction, type QuizDetail } from '../../../api/quizzes'
-import { Button, Card, StatusBadge } from '../../../components/ui'
+import { Button, Card, ConfirmDialog, StatusBadge } from '../../../components/ui'
 import { parseCourseId } from '../../../lib/courseId'
 import { CountPill, ManagingBanner, Notice, StateMessage, type NoticeValue } from '../courseBits'
 import { tabClass } from '../tabClass'
@@ -41,7 +44,7 @@ import { BackIcon, WarnIcon } from '../icons'
 import { apiMessage } from '../settings/useSettingsActions'
 import { DraftIcon, PublishedIcon, QuizTile } from './quizIcons'
 import { attemptsLabel, MIN_TOTAL_POINTS, moduleLabel, sizeLabel, timeLabel } from './quizLabels'
-import type { QuizPageContext } from './useQuizPage'
+import type { QuizPageContext, UnsavedWork } from './useQuizPage'
 
 export default function QuizPage() {
   const { t } = useTranslation()
@@ -54,6 +57,12 @@ export default function QuizPage() {
   const queryClient = useQueryClient()
   const [notice, setNotice] = useState<NoticeValue | null>(null)
   const [running, setRunning] = useState(false)
+  // งานค้างของแท็บที่เปิดอยู่ (แท็บแจ้งผ่าน useReportUnsaved)
+  const [unsaved, reportUnsaved] = useState<UnsavedWork>(null)
+  // หน้าต่างถามก่อนเผยแพร่ที่เปิดอยู่ (ค้างที่แท็บไหน)
+  const [askPublish, setAskPublish] = useState<'settings' | 'question' | null>(null)
+  // เปลี่ยนเลขนี้ = สร้างแท็บย่อยใหม่จากข้อมูลที่บันทึกไว้ (ทิ้งการแก้ไขค้าง)
+  const [tabRound, setTabRound] = useState(0)
 
   const courseQuery = useQuery({
     queryKey: courseKey(courseId),
@@ -86,9 +95,24 @@ export default function QuizPage() {
   const isPending = validIds && (courseQuery.isPending || quizQuery.isPending)
   const readOnly = isAdmin || !!course?.is_closed
 
-  /** เผยแพร่ / ยกเลิกเผยแพร่: ใช้ข้อมูลล่าสุดที่ backend ส่งกลับ + ให้แท็บแบบทดสอบโหลดใหม่ ; ไม่สำเร็จ = แถบแดงบอกเหตุผล */
-  async function togglePublish(current: QuizDetail) {
-    if (running) return
+  /** กดปุ่มเผยแพร่ / ยกเลิกเผยแพร่: จะเผยแพร่แต่ยังมีงานค้าง → ถามก่อน */
+  function requestToggle(current: QuizDetail) {
+    const work = current.is_published ? null : unsaved
+    if (work === 'upload') setNotice({ tone: 'bad', text: t('quizzes.publishUploading') })
+    else if (work) setAskPublish(work)
+    else void togglePublish(current)
+  }
+
+  /** ทิ้งการแก้ไขและเผยแพร่ — ทิ้งหลังเผยแพร่สำเร็จเท่านั้น ถ้าไม่สำเร็จสิ่งที่พิมพ์ไว้ต้องยังอยู่ */
+  async function discardAndPublish(current: QuizDetail) {
+    const published = await togglePublish(current)
+    setAskPublish(null)
+    if (published) setTabRound((round) => round + 1)
+  }
+
+  /** เผยแพร่ / ยกเลิกเผยแพร่ (คืนว่าสำเร็จไหม): ใช้ข้อมูลล่าสุดที่ backend ส่งกลับ + ให้แท็บแบบทดสอบโหลดใหม่ ; ไม่สำเร็จ = แถบแดงบอกเหตุผล */
+  async function togglePublish(current: QuizDetail): Promise<boolean> {
+    if (running) return false
     setRunning(true)
     setNotice(null)
     try {
@@ -98,8 +122,10 @@ export default function QuizPage() {
         tone: 'ok',
         text: updated.is_published ? t('quizzes.publishedNotice') : t('quizzes.unpublishedNotice'),
       })
+      return true
     } catch (caught) {
       setNotice({ tone: 'bad', text: t('quizzes.actionFailed', { reason: apiMessage(caught) }) })
+      return false
     } finally {
       await refreshQuizzes(queryClient, courseId, quizId)
       setRunning(false)
@@ -118,7 +144,7 @@ export default function QuizPage() {
           : null
 
   const context: QuizPageContext | null =
-    course && quiz ? { course, quiz, modules: modules ?? [], readOnly, isAdmin } : null
+    course && quiz ? { course, quiz, modules: modules ?? [], readOnly, isAdmin, reportUnsaved } : null
 
   return (
     <div className="flex flex-col gap-3.5 lg:gap-[18px]">
@@ -209,7 +235,7 @@ export default function QuizPage() {
                     className="max-lg:w-full"
                     disabled={running}
                     aria-describedby={publishHint ? publishHintId : undefined}
-                    onClick={() => void togglePublish(context.quiz)}
+                    onClick={() => requestToggle(context.quiz)}
                   >
                     {running
                       ? context.quiz.is_published
@@ -249,11 +275,29 @@ export default function QuizPage() {
             </nav>
           </section>
           {notice && <Notice notice={notice} />}
-          {/* key = รหัสแบบทดสอบ: เปลี่ยนชุดโดยตรง (ย้อนกลับ / พิมพ์ที่อยู่) → ฟอร์มในแท็บถูกสร้างใหม่ ค่าที่แก้ค้างไม่ติดไปชุดอื่น */}
+          {/* key = รหัสแบบทดสอบ: เปลี่ยนชุดโดยตรง (ย้อนกลับ / พิมพ์ที่อยู่) → ฟอร์มในแท็บถูกสร้างใหม่ ค่าที่แก้ค้างไม่ติดไปชุดอื่น ; tabRound = ทิ้งการแก้ไขหลังเผยแพร่ */}
           {/* แท็บโหลดแยกไฟล์ (ขั้น D.2 ช) — ระหว่างรอ หัว + แถบแท็บยังอยู่ แสดงตัวโหลดใต้แท็บ (งญ1) */}
           <Suspense fallback={<PageLoading />}>
-            <Outlet key={context.quiz.id} context={context} />
+            <Outlet key={`${context.quiz.id}-${tabRound}`} context={context} />
           </Suspense>
+          {askPublish && (
+            <ConfirmDialog
+              title={t('quizzes.publishUnsavedTitle')}
+              description={[
+                t(
+                  askPublish === 'settings'
+                    ? 'quizzes.publishUnsavedSettings'
+                    : 'quizzes.publishUnsavedQuestion',
+                ),
+              ]}
+              cancelLabel={t('quizzes.publishUnsavedStay')}
+              confirmLabel={t('quizzes.publishUnsavedConfirm')}
+              pendingLabel={t('quizzes.publishing')}
+              pending={running}
+              onConfirm={() => void discardAndPublish(context.quiz)}
+              onCancel={() => setAskPublish(null)}
+            />
+          )}
         </>
       )}
     </div>
