@@ -11,6 +11,12 @@ import type { Module } from '../../../api/content'
 import type { QuestionType, QuizSummary } from '../../../api/quizzes'
 
 /**
+ * คะแนนเต็มขั้นต่ำของแบบทดสอบที่เผยแพร่ (ผู้ใช้เลือก 2026-12-27 — block-5.md)
+ * ต้องตรงกับ MIN_TOTAL_POINTS ใน backend/assessments/services.py (backend ตรวจซ้ำเสมอ) + ข้อความใน th.ts
+ */
+export const MIN_TOTAL_POINTS = 1
+
+/**
  * คะแนนแบบอ่านง่าย: "10.00" → "10" ; "2.50" → "2.5" (backend ส่งทศนิยม 2 ตำแหน่งเสมอ)
  * ใช้ตัวเลขอารบิกแบบที่ทั้งระบบใช้ (toLocaleString th-TH ให้เลขอารบิก)
  */

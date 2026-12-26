@@ -6,6 +6,8 @@
  *   - ตรวจในหน้าเว็บก่อนส่ง: ช่องว่าง → "กรุณากรอกข้อมูลช่องนี้" ;
  *     "ยืนยันรหัสผ่านใหม่" ไม่ตรงกับ "รหัสผ่านใหม่" → "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน"
  *   - backend ปฏิเสธ → ข้อความใต้ช่อง: รหัสเดิมผิด / รหัสใหม่ไม่ผ่านกฎ (ไม่ผ่านหลายข้อ → แสดงทุกข้อ)
+ *   - รหัสเดิมผิดครบ 5 ครั้ง → ล็อก 15 นาที บอกนาทีที่เหลือใต้ปุ่ม (ข้อความเดียวกับหน้าเข้าสู่ระบบ — block-1.md) ;
+ *     ยังอยู่ในระบบและใช้หน้าอื่นได้ตามปกติ
  *   - สำเร็จ → ใช้บัตรชุดใหม่ (เครื่องนี้อยู่ในระบบต่อ) + ล้างทุกช่อง + ป้ายเขียว "เปลี่ยนรหัสผ่านแล้ว" ;
  *     อุปกรณ์อื่นออกจากระบบทันที (backend ขั้น 1.7)
  *   - รหัสผ่านไม่ตัดช่องว่าง (เหมือนตอนเข้าสู่ระบบ)
@@ -13,7 +15,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { changePassword } from '../../api/auth'
+import { changePassword, loginLockedMinutes } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { errorMessage, fieldErrorMessage, fieldErrorsMessage } from '../../api/errors'
 import { useAuth } from '../../auth/AuthContext'
@@ -60,7 +62,12 @@ export function PasswordForm() {
         }
         return
       }
-      setFormError(errorMessage(caught instanceof ApiError ? caught.code : 'unknown'))
+      const lockedMinutes = loginLockedMinutes(caught)
+      setFormError(
+        lockedMinutes !== null
+          ? t('errors.login_locked', { minutes: lockedMinutes })
+          : errorMessage(caught instanceof ApiError ? caught.code : 'unknown'),
+      )
     }
   }
 

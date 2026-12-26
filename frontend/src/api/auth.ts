@@ -46,7 +46,7 @@ export function login(identifier: string, password: string): Promise<TokenRespon
 const DEFAULT_LOCK_MINUTES = 15
 
 /**
- * นาทีที่ต้องรอก่อนลองเข้าสู่ระบบใหม่ เมื่อ error เป็น login_locked (ขั้น D.2 จ — งจ1) ; error อื่น = null
+ * นาทีที่ต้องรอก่อนลองใหม่ เมื่อ error เป็น login_locked (เข้าสู่ระบบ / เปลี่ยนรหัสผ่าน — งจ1) ; error อื่น = null
  * backend แนบ retry_after_minutes มากับคำตอบ (ปัดขึ้นแล้ว — เหลือไม่กี่วินาทีก็เป็น 1)
  */
 export function loginLockedMinutes(error: unknown): number | null {
