@@ -241,7 +241,7 @@ erDiagram
         bigint   assignment_id FK "PROTECT"
         string   student_id FK "PROTECT"
         string   status "submitted|graded"
-        datetime submitted_at "ล่าสุด"
+        datetime submitted_at "ล่าสุด (ตอนเริ่มรับคำขอ)"
         bool     is_late
         text     note
         decimal  score "nullable"

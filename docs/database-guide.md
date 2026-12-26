@@ -348,7 +348,7 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 
 ### W10 — ผู้เรียนส่งงาน (UC-17)
 1. หน้าส่งงาน → ลากวางไฟล์ + หมายเหตุ → "ส่งงาน"
-2. `due_at` ไม่ null และ `now > due_at`: `closed_after_due` → ปฏิเสธ ; `accept_late` → รับ, `is_late=True`
+2. `now` = เวลาที่เซิร์ฟเวอร์เริ่มรับคำขอ ไม่ใช่ตอนอัปโหลดเสร็จ (`database.md` §11 v2.22) ; `due_at` ไม่ null และ `now > due_at`: `closed_after_due` → ปฏิเสธ ; `accept_late` → รับ, `is_late=True`
 3. → `Submission(submitted, submitted_at=now, note)` + `SubmissionFile` (ไฟล์ไปบริการภายนอก)
 4. ส่งใหม่ก่อนตรวจ → ตรวจกำหนดส่งตามข้อ 2 อีกครั้ง → แทนที่ไฟล์เดิมในแถวเดิม + อัปเดต `submitted_at`, `is_late` (งถ2)
 
