@@ -40,6 +40,7 @@ export function makeUser(id: number | string, overrides: Partial<AdminUser> = {}
     last_login: null,
     identity_locked: false,
     has_linked_data: false,
+    role_locked: false,
     ...overrides,
   }
 }

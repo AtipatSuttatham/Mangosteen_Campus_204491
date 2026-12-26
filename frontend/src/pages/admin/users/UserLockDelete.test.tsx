@@ -30,6 +30,7 @@ const USED = makeUser(8, {
   last_login: '2026-12-01T03:00:00Z',
   identity_locked: true,
   has_linked_data: true,
+  role_locked: true,
 })
 const SELF = makeUser(ADMIN.id, { first_name: ADMIN.first_name, last_name: ADMIN.last_name, role: 'admin' })
 
@@ -144,5 +145,31 @@ describe('ลบบัญชีถาวร (คห1)', () => {
 
     expect(await within(confirm).findByText(/ลบบัญชีนี้ไม่ได้ เพราะมีข้อมูลในระบบแล้ว/)).toBeInTheDocument()
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+})
+
+describe('ล็อกบทบาทของบัญชีที่มีรายวิชาผูกอยู่ (2026-12-27)', () => {
+  it('role_locked → ไม่มีตัวเลือกบทบาท บอกเหตุผล ; แก้ชื่อได้โดยไม่ส่งบทบาท', async () => {
+    updateAdminUser.mockResolvedValue({ ...USED, first_name: 'มาณี' })
+    const { user, dialog } = await openEdit('มานี มีนา')
+
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument()
+    expect(within(dialog).getByText(/^บทบาทล็อกแล้ว เพราะบัญชีนี้เคยลงทะเบียนเรียน/)).toBeInTheDocument()
+
+    await user.clear(within(dialog).getByLabelText('ชื่อ'))
+    await user.type(within(dialog).getByLabelText('ชื่อ'), 'มาณี')
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึก' }))
+    await waitFor(() => expect(updateAdminUser).toHaveBeenCalledWith(USED.id, { first_name: 'มาณี' }))
+  })
+
+  it('ยังไม่มีรายวิชา → เปลี่ยนได้ ; backend ตอบ role_locked (เพิ่งเข้าวิชา) → บอกเหตุผล หน้าต่างยังเปิด', async () => {
+    updateAdminUser.mockRejectedValue(new ApiError(409, 'role_locked'))
+    const { user, dialog } = await openEdit('กันต์พงษ์ วิไลรัตน์')
+
+    await user.click(within(dialog).getByRole('radio', { name: /ผู้สอน/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'บันทึก' }))
+
+    expect(await within(dialog).findByText(/^เปลี่ยนบทบาทไม่ได้ เพราะ/)).toBeInTheDocument()
+    expect(updateAdminUser).toHaveBeenCalledWith(FRESH.id, { role: 'teacher' })
   })
 })

@@ -8,7 +8,9 @@
 
 from collections.abc import Iterator
 
+from django.db.models import Q
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
 from academics.join_codes import normalize_join_code
 from academics.models import Course
@@ -44,15 +46,21 @@ def clean_identifiers(identifiers: list[str]) -> list[str]:
     return cleaned
 
 
-def _find_users(identifiers: list[str]) -> dict[str, User]:
-    """หาผู้ใช้จากรหัสนักศึกษาหรืออีเมลทั้งรายการในคำสั่งเดียว → {รหัส/อีเมล: ผู้ใช้}"""
+def _find_users(identifiers: list[str], *, lock: bool = False) -> dict[str, User]:
+    """
+    หาผู้ใช้จากรหัสนักศึกษาหรืออีเมลทั้งรายการในคำสั่งเดียว → {รหัส/อีเมล: ผู้ใช้}
+    lock=True (ตอนเพิ่มจริง): ล็อกแถวบัญชีไว้จนบันทึกเสร็จ กันผู้ดูแลระบบเปลี่ยนบทบาทแทรกกลาง
+    (accounts/role_lock.py) ; เรียงตามรหัสเสมอ เพื่อให้ 2 วิชาที่เพิ่มคนชุดเดียวกันไม่รอกันเป็นวง
+    """
     emails = [value for value in identifiers if "@" in value]
     ids = [value for value in identifiers if "@" not in value]
     found: dict[str, User] = {}
-    for user in User.objects.filter(email__in=emails):
+    users = User.objects.filter(Q(email__in=emails) | Q(pk__in=ids)).order_by("pk")
+    if lock:
+        users = users.select_for_update(no_key=True)
+    for user in users:
         found[user.email] = user
-    for user in User.objects.filter(student_or_staff_id__in=ids):
-        found[user.student_or_staff_id or ""] = user
+        found[user.pk] = user
     return found
 
 
@@ -67,7 +75,7 @@ def activate(enrollment: Enrollment, added_by: User | None) -> None:
     )
 
 
-def _resolve(course: Course, cleaned: list[str]) -> Iterator[tuple]:
+def _resolve(course: Course, cleaned: list[str], *, lock: bool = False) -> Iterator[tuple]:
     """
     จับคู่รายการ (ที่ผ่าน clean_identifiers แล้ว) กับบัญชีและระเบียนในวิชานี้ ตามลำดับที่วาง
     คืนทีละรายการ (รหัสหรืออีเมล, ผู้ใช้, เหตุผลที่เพิ่มไม่ได้, ระเบียนเดิม)
@@ -75,7 +83,7 @@ def _resolve(course: Course, cleaned: list[str]) -> Iterator[tuple]:
     - ผู้ใช้คนเดียวกันมาทั้งทางรหัสและอีเมล → คืนแค่รายการแรก
     ใช้ทั้งการตรวจรายการ (preview_students) และการเพิ่มจริง (add_students) → ผลตรงกันเสมอ
     """
-    users = _find_users(cleaned)
+    users = _find_users(cleaned, lock=lock)
     existing = {
         enrollment.student_id: enrollment
         for enrollment in Enrollment.objects.filter(
@@ -132,7 +140,8 @@ def add_students(course: Course, actor: User, identifiers: list[str]) -> dict[st
     - เพิ่มใหม่ / เพิ่มกลับ → AuditLog enroll 1 รายการต่อคน (actor = ผู้สอน / ผู้ดูแลระบบที่กด)
     """
     result: dict[str, list] = {"added": [], "reactivated": [], "already": [], "failed": []}
-    for identifier, user, reason, enrollment in _resolve(course, clean_identifiers(identifiers)):
+    cleaned = clean_identifiers(identifiers)
+    for identifier, user, reason, enrollment in _resolve(course, cleaned, lock=True):
         if reason:
             result["failed"].append({"identifier": identifier, "reason": reason})
             continue
@@ -201,6 +210,9 @@ def join_with_code(student: User, raw_code: str) -> tuple[Course, bool]:
             raise join_code_invalid_error()
         return course, False
 
+    # ล็อกแถวบัญชีแล้วตรวจบทบาทซ้ำ — ผู้ดูแลระบบอาจเพิ่งเปลี่ยนบทบาทหลังคำขอนี้เริ่ม (accounts/role_lock.py)
+    if User.objects.select_for_update(no_key=True).get(pk=student.pk).role != User.Role.STUDENT:
+        raise PermissionDenied()
     enrollment = Enrollment.objects.create(course=course, student=student)
     log_action(
         actor=student,

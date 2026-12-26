@@ -13,6 +13,7 @@ from accounts.models import (
     normalize_student_or_staff_id,
     validate_student_or_staff_id,
 )
+from accounts.role_lock import is_role_locked
 from accounts.user_deletion import user_has_linked_data
 from accounts.user_ids import change_user_id
 
@@ -41,6 +42,8 @@ class AdminUserSerializer(serializers.ModelSerializer):
     identity_locked = serializers.SerializerMethodField()
     # มีข้อมูลผูก (วิชา / การลงทะเบียน / การทำแบบทดสอบ / ประวัติ ฯลฯ) → ลบถาวรไม่ได้ ใช้ระงับแทน (คห1)
     has_linked_data = serializers.SerializerMethodField()
+    # เปลี่ยนบทบาทไม่ได้ เพราะมีรายวิชาผูกอยู่ (accounts/role_lock.py) — หน้าแก้ไขแสดงช่องแบบล็อก
+    role_locked = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -59,6 +62,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "last_login",
             "identity_locked",
             "has_linked_data",
+            "role_locked",
         ]
         read_only_fields = fields
 
@@ -71,6 +75,10 @@ class AdminUserSerializer(serializers.ModelSerializer):
     def get_has_linked_data(self, user: User) -> bool:
         # หน้ารายชื่อเติมค่านี้มาแล้วด้วย with_linked_data (คำสั่งเดียวทั้งหน้า) ; ที่อื่นถามทีละคน
         return user_has_linked_data(user)
+
+    def get_role_locked(self, user: User) -> bool:
+        # หน้ารายชื่อเติมมาแล้วด้วย with_role_lock เช่นกัน
+        return is_role_locked(user)
 
 
 class AdminUserFilterSerializer(serializers.Serializer):

@@ -172,9 +172,7 @@ class CourseWriteSerializer(serializers.ModelSerializer):
 
     def validate_teacher(self, teacher: User) -> User:
         if teacher.role != User.Role.TEACHER or not teacher.is_active:
-            raise serializers.ValidationError(
-                "Only active teacher accounts can teach a course.", code="teacher_not_assignable"
-            )
+            raise serializers.ValidationError([teacher_not_assignable()])
         return teacher
 
     def validate(self, attrs: dict) -> dict:
@@ -206,6 +204,26 @@ class CourseWriteSerializer(serializers.ModelSerializer):
         new_id = validated_data.pop("course_id", instance.pk)
         course = super().update(instance, validated_data)
         return course if new_id == course.pk else change_course_id(course, new_id)
+
+
+def lock_teacher(teacher: User) -> None:
+    """
+    ล็อกแถวผู้สอนแล้วตรวจซ้ำว่ายังสอนได้ — เรียกใน transaction.atomic() ก่อนบันทึกผู้สอนลงวิชา
+    ทำไมต้องตรวจซ้ำ: ผู้ดูแลระบบอาจเปลี่ยนบทบาทของคนนี้หลัง validate_teacher ผ่านแล้ว วิชาจะได้
+    ผู้สอนที่ไม่ใช่ผู้สอน (accounts/role_lock.py) ; no_key=True = ไม่กันคำขออื่นที่แค่อ้างถึงบัญชีนี้
+    """
+    still_teaching = User.objects.select_for_update(no_key=True).filter(
+        pk=teacher.pk, role=User.Role.TEACHER, is_active=True
+    )
+    if still_teaching.first() is None:
+        raise serializers.ValidationError({"teacher": [teacher_not_assignable()]})
+
+
+def teacher_not_assignable() -> serializers.ErrorDetail:
+    """error "เลือกบัญชีนี้เป็นผู้สอนไม่ได้" """
+    return serializers.ErrorDetail(
+        "Only active teacher accounts can teach a course.", code="teacher_not_assignable"
+    )
 
 
 def course_code_duplicate_error() -> serializers.ValidationError:

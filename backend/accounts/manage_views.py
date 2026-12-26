@@ -26,6 +26,7 @@ from accounts.manage_serializers import (
 )
 from accounts.models import User
 from accounts.permissions import IsAdminRole
+from accounts.role_lock import is_role_locked, role_locked_error, with_role_lock
 from accounts.tokens import revoke_all_refresh_tokens
 from accounts.user_deletion import delete_user, with_linked_data
 from audit.models import AuditAction
@@ -42,8 +43,8 @@ def _filter_users(params: dict) -> QuerySet[User]:
     รายชื่อผู้ใช้ตามตัวกรอง เรียงบัญชีใหม่สุดขึ้นก่อน (ตาม wireframe รายชื่อผู้ใช้)
     คำค้นเทียบแบบ "มีคำนี้อยู่ในข้อความ" ไม่สนตัวพิมพ์ — รวมชื่อเต็ม จึงพิมพ์ "สมชาย ใจดี" แล้วเจอ
     """
-    # with_linked_data: เติม has_linked_data (ลบได้ไหม — คห1) ทั้งหน้าในคำสั่งเดียว
-    users = with_linked_data(User.objects.order_by("-date_joined", "pk"))
+    # เติม has_linked_data (ลบได้ไหม — คห1) และ role_locked (เปลี่ยนบทบาทได้ไหม) ทั้งหน้าในคำสั่งเดียว
+    users = with_role_lock(with_linked_data(User.objects.order_by("-date_joined", "pk")))
 
     search = params.get("search", "").strip()
     if search:
@@ -96,9 +97,11 @@ def lock_active_admins() -> list[str]:
     ทำไมต้องล็อก: admin A กับ B กดระงับอีกฝ่ายพร้อมกัน ถ้าไม่ล็อก ทั้งสองคำขอนับได้ "2 คน" แล้วผ่านทั้งคู่
     → ไม่เหลือผู้ดูแลระบบเลย ; เมื่อล็อก คำขอที่สองต้องรอคิว แล้วนับใหม่ได้ "1 คน" จึงถูกปฏิเสธ
     ล็อกเรียงตามรหัสเสมอ และล็อกก่อนแถวเป้าหมาย → ทุกคำขอล็อกตามลำดับเดียวกัน ไม่เกิดการรอกันเป็นวง (deadlock)
+    no_key=True: ยังกันผู้ดูแลระบบ 2 คนได้เหมือนเดิม แต่ไม่กันคำขออื่นที่แค่ "อ้างถึง" ผู้ดูแลระบบ เช่น
+    จด AuditLog ตอนเพิ่มผู้เรียน (ซึ่งถือล็อกแถวผู้เรียนอยู่) — ไม่งั้น 2 คำขอรอกันเป็นวงได้
     """
     return list(
-        User.objects.select_for_update()
+        User.objects.select_for_update(no_key=True)
         .filter(role=User.Role.ADMIN, is_active=True)
         .order_by("pk")
         .values_list("pk", flat=True)
@@ -176,6 +179,7 @@ class AdminUserDetailView(APIView):
       แก้อีเมล / รหัสของบัญชีที่เจ้าของเคยเข้าสู่ระบบแล้ว → 400 validation_error ช่องนั้น "locked" (คร2)
       เปลี่ยนบทบาทของตัวเอง → 403 cannot_modify_self (แก้ชื่อ/อีเมล/รหัสของตัวเองได้)
       ลดบทบาทผู้ดูแลระบบที่ใช้งานได้คนสุดท้าย → 409 last_active_admin
+      เปลี่ยนบทบาทของบัญชีที่มีรายวิชาผูกอยู่ → 409 role_locked (accounts/role_lock.py)
     - ช่อง is_active / is_staff / password ส่งมาก็ไม่มีผล (ระงับ/รีเซ็ตรหัสมีที่อยู่ของตัวเอง)
     - จด AuditLog action=update เฉพาะช่องที่เปลี่ยนจริง — รวมกรณีผู้ดูแลระบบแก้บัญชีตัวเองผ่านหน้านี้
       (ผู้ใช้เลือกข้อ 2.ก ; ต่างจากหน้าข้อมูลส่วนตัว UC-02 ที่ไม่จด) ; ไม่มีอะไรเปลี่ยน → ไม่จด
@@ -204,6 +208,9 @@ class AdminUserDetailView(APIView):
                 if user.pk == request.user.pk:
                     raise cannot_modify_self_error()
                 ensure_not_last_active_admin(user, active_admin_ids)
+                # ตรวจหลังล็อกแถวบัญชีแล้ว: การเพิ่มผู้เรียน / ตั้งผู้สอนล็อกแถวเดียวกัน จึงแทรกกลางไม่ได้
+                if is_role_locked(user):
+                    raise role_locked_error()
 
             before = field_values(user, EDITABLE_FIELDS)
             old_pk = user.pk

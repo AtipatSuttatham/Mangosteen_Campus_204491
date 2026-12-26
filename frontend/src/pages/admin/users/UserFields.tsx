@@ -6,7 +6,7 @@
  *   อีเมล [                       ]
  *   รหัสนักศึกษา/พนักงาน [          ]   ผู้ใช้เข้าสู่ระบบด้วยรหัสนี้หรืออีเมลก็ได้
  *   บทบาท  (●) ผู้เรียน  ( ) ผู้สอน  ( ) ผู้ดูแลระบบ      ← มือถือ: การ์ดตัวเลือกพร้อมคำอธิบาย
- *          หรือ [ผู้ดูแลระบบ          🔒]                  ← แก้บัญชีตัวเอง: บทบาทล็อก
+ *          หรือ [ผู้ดูแลระบบ          🔒]                  ← แก้บัญชีตัวเอง / มีรายวิชาผูกอยู่: บทบาทล็อก
  *
  * ขั้น 5.9 ก (คร2): หน้าต่างแก้ไขส่ง identity มาด้วย
  *   - 'editable' → ใต้ช่องรหัสมีหมายเหตุ "อีเมลและรหัสแก้ได้จนกว่าเจ้าของบัญชีจะเข้าสู่ระบบครั้งแรก"
@@ -35,8 +35,11 @@ const ROLE_OPTIONS = [
 type UserFieldsProps = {
   register: UseFormRegister<UserFormValues>
   errors: FieldErrors<UserFormValues>
-  /** แก้บัญชีตัวเอง: บทบาทนี้ล็อกไว้ เปลี่ยนไม่ได้ (การตัดสินใจก้อน 2 "กันล็อกตัวเอง") */
-  lockedRole?: Role
+  /**
+   * บทบาทนี้ล็อกไว้ เปลี่ยนไม่ได้ พร้อมเหตุผลที่แสดงใต้ช่อง:
+   * บัญชีตัวเอง (การตัดสินใจก้อน 2 "กันล็อกตัวเอง") หรือบัญชีที่มีรายวิชาผูกอยู่ (role_locked)
+   */
+  lockedRole?: { role: Role; reason: string }
   /** ที่เก็บช่อง "ชื่อ" — หน้าต่างโฟกัสช่องนี้เมื่อเปิด */
   firstFieldRef?: RefObject<HTMLInputElement | null>
   /** หน้าต่างแก้ไข: อีเมล / รหัสยังแก้ได้ หรือล็อกแล้ว (คร2) ; หน้าต่างเพิ่มผู้ใช้ไม่ส่ง */
@@ -124,7 +127,7 @@ export function UserFields({ register, errors, lockedRole, firstFieldRef, identi
       </FormGroup>
 
       {lockedRole ? (
-        // บัญชีตัวเอง: แสดงบทบาทในกล่องเทาพร้อมแม่กุญแจ + คำอธิบาย (ตาม board "แก้ไขบัญชีตัวเอง")
+        // ล็อก (บัญชีตัวเอง / มีรายวิชาผูกอยู่): แสดงบทบาทในกล่องเทาพร้อมแม่กุญแจ + คำอธิบาย (ตาม board "แก้ไขบัญชีตัวเอง")
         <FormGroup title={t('userForm.groupRole')} icon={<ShieldIcon />}>
           <div className="flex flex-col gap-1.5">
             <span id="locked-role-label" className="text-[15px] font-semibold text-ink max-lg:sr-only">
@@ -135,13 +138,13 @@ export function UserFields({ register, errors, lockedRole, firstFieldRef, identi
               aria-describedby="locked-role-hint"
               className="flex h-[46px] items-center justify-between rounded-control border border-line bg-canvas px-3.5 text-[15px] font-semibold"
             >
-              {t(`roles.${lockedRole}`)}
+              {t(`roles.${lockedRole.role}`)}
               <span className="flex text-ink-muted">
                 <LockIcon />
               </span>
             </div>
             <p id="locked-role-hint" className="m-0 text-[13.5px] leading-[1.55] text-ink-muted">
-              {t('userForm.roleLockedHint')}
+              {lockedRole.reason}
             </p>
           </div>
         </FormGroup>

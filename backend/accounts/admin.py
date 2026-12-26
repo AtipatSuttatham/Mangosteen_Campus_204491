@@ -71,9 +71,10 @@ class UserAdmin(DjangoUserAdmin):
         """
         แก้บัญชีที่มีอยู่: ช่องรหัสดูได้อย่างเดียว — รหัสเป็น PK แก้ในฟอร์มนี้แล้วบันทึกจะได้บัญชีที่ 2
         (เปลี่ยนรหัสใช้หน้าจัดการผู้ใช้ของเว็บหลัก ซึ่งแก้ตารางอื่นที่อ้างถึงให้ด้วย)
+        บทบาทก็เช่นกัน: เว็บหลักตรวจก่อนว่ามีรายวิชาผูกอยู่ไหม (accounts/role_lock.py) แต่ฟอร์มนี้ไม่ตรวจ
         """
         fields = super().get_readonly_fields(request, obj)
-        return fields if obj is None else (*fields, "student_or_staff_id")
+        return fields if obj is None else (*fields, "student_or_staff_id", "role")
 
     # เลือก "สร้างโดย" ด้วยการพิมพ์รหัสผู้ใช้ แทนรายการยาว ๆ
     raw_id_fields = ("created_by",)
