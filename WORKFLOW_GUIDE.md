@@ -112,6 +112,21 @@ pnpm install
 ```
 pnpm จะติดตั้งแพ็กเกจทุกตัวตามไฟล์ `pnpm-lock.yaml` ไว้ในโฟลเดอร์ `frontend/node_modules/`
 
+**ตรวจและอัปเดตแพ็กเกจที่มีช่องโหว่** (เมื่อ GitHub แท็บ Security แจ้งเตือน หรือก่อน deploy)
+
+```
+cd frontend
+pnpm audit                               ← แสดงแพ็กเกจที่มีช่องโหว่ + เวอร์ชันที่แก้แล้ว
+pnpm update <ชื่อแพ็กเกจ> --depth 20       ← อัปเดตแพ็กเกจลูก (แก้แค่ pnpm-lock.yaml)
+pnpm self-update <เวอร์ชัน>                ← อัปเดต pnpm ของโปรเจกต์ (ช่อง packageManager ใน package.json)
+pnpm install                             ← สั่งต่อหลัง self-update ให้ pnpm-lock.yaml ตรงกัน
+
+cd ../backend
+uv lock --upgrade-package <ชื่อแพ็กเกจ>     ← อัปเดตแพ็กเกจ Python แล้วสั่ง uv sync
+```
+
+เวอร์ชันของ pnpm อยู่ที่ช่อง `packageManager` ที่เดียว — เครื่องพัฒนา, CI และ Dockerfile อ่านจากช่องนี้ ; อัปเดตแล้วรัน test ทั้งหมดก่อนเปิด PR
+
 ### 2.4 พอร์ตที่โปรเจกต์นี้ใช้ในเครื่องนี้ ⚠️
 
 เครื่องนี้มีโปรแกรมอื่นใช้พอร์ตมาตรฐานอยู่แล้ว โปรเจกต์นี้จึงใช้พอร์ตอื่นแทน:
