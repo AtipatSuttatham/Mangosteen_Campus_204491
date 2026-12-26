@@ -9,6 +9,8 @@
  *     ชื่อทั่วหน้าจอ (sidebar, แถบมือถือ, หน้าแรก) และแท็บอื่นเปลี่ยนตามทันที (updateUser)
  *   - backend ปฏิเสธรายช่อง (อีเมลซ้ำ / รูปแบบผิด) → ข้อความใต้ช่องนั้น ;
  *     error อื่น (ติดต่อไม่ได้ ฯลฯ) → ข้อความใต้ปุ่ม
+ *   - แก้แล้วยังไม่บันทึก → ถามก่อนออกจากหน้า (useLeaveGuard — ขั้น 5.13)
+ *     ฟอร์มเปลี่ยนรหัสผ่านไม่ถาม: เบราว์เซอร์เติมรหัสเดิมให้เองได้ จะถามทั้งที่ผู้ใช้ไม่ได้พิมพ์อะไร
  */
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -17,7 +19,8 @@ import { updateProfile } from '../../api/auth'
 import { ApiError } from '../../api/client'
 import { errorMessage, fieldErrorMessage, fieldErrorsMessage } from '../../api/errors'
 import { useAuth } from '../../auth/AuthContext'
-import { Button, StatusBadge, TextField } from '../../components/ui'
+import { Button, ConfirmDialog, StatusBadge, TextField } from '../../components/ui'
+import { useLeaveGuard } from '../../lib/useLeaveGuard'
 import { CheckIcon } from './icons'
 
 /** ข้อมูลในฟอร์ม (ชื่อช่องตรงกับ API) */
@@ -41,7 +44,7 @@ export function ProfileInfoForm() {
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<InfoForm>({
     defaultValues: {
       first_name: user?.first_name ?? '',
@@ -49,6 +52,8 @@ export function ProfileInfoForm() {
       email: user?.email ?? '',
     },
   })
+
+  const leave = useLeaveGuard(isDirty)
 
   /** ส่งฟอร์ม (เรียกเมื่อกรอกครบทุกช่องแล้วเท่านั้น) */
   async function onSubmit(values: InfoForm) {
@@ -140,6 +145,16 @@ export function ProfileInfoForm() {
         <p role="alert" className="m-0 text-[14.5px] leading-[1.55] text-danger">
           {formError}
         </p>
+      )}
+      {leave.asking && (
+        <ConfirmDialog
+          title={t('profile.leaveTitle')}
+          description={[t('profile.leaveBody')]}
+          confirmLabel={t('profile.leaveConfirm')}
+          cancelLabel={t('profile.leaveStay')}
+          onConfirm={leave.proceed}
+          onCancel={leave.stay}
+        />
       )}
     </form>
   )

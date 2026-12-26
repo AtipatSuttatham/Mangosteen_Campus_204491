@@ -232,7 +232,46 @@ describe('แท็บตั้งค่า', () => {
 
     expect(await screen.findByText('หน้ารายวิชาของฉัน')).toBeInTheDocument()
     expect(deleteCourse).toHaveBeenCalledWith('204111-1-2569')
-    expect(router.state.location.state).toEqual({ notice: 'ลบรายวิชา 204111 Python พื้นฐาน แล้ว' })
+    expect(router.state.location.state).toMatchObject({
+      notice: 'ลบรายวิชา 204111 Python พื้นฐาน แล้ว',
+    })
+  })
+
+  it('ลบวิชาทั้งที่แก้ข้อมูลค้างอยู่ → กลับหน้ารายวิชาเลย ไม่ถามว่ายังไม่บันทึก (วิชาไม่มีแล้ว)', async () => {
+    fetchCourse.mockResolvedValue(makeCourse({ is_published: false, can_delete: true }))
+    deleteCourse.mockResolvedValue(undefined)
+    const { user } = renderPage('/courses/204111-1-2569/settings')
+    await user.type(await screen.findByLabelText('ชื่อรายวิชา'), ' ขั้นสูง')
+
+    await user.click(screen.getByRole('button', { name: 'ลบรายวิชา' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'ลบรายวิชา' }))
+
+    expect(await screen.findByText('หน้ารายวิชาของฉัน')).toBeInTheDocument()
+  })
+
+  it('แก้ข้อมูลค้างแล้วไปแท็บอื่น → ถามก่อน ; อยู่ต่อ = ที่พิมพ์ไว้ไม่หาย ; ยืนยัน = ออกได้ (ขั้น 5.13)', async () => {
+    const { user, router } = renderPage('/courses/204111-1-2569/settings')
+    const name = await screen.findByLabelText('ชื่อรายวิชา')
+    await user.type(name, ' ขั้นสูง')
+
+    await user.click(screen.getByRole('link', { name: /งาน/ }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'ออกโดยไม่บันทึก?' })
+    await user.click(within(dialog).getByRole('button', { name: 'อยู่ต่อ' }))
+    expect(router.state.location.pathname).toBe('/courses/204111-1-2569/settings')
+    expect(name).toHaveValue('Python พื้นฐาน ขั้นสูง')
+
+    await user.click(screen.getByRole('link', { name: /งาน/ }))
+    await user.click(await screen.findByRole('button', { name: 'ออกโดยไม่บันทึก' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/courses/204111-1-2569/assignments'))
+  })
+
+  it('ไม่ได้แก้ / แก้แล้วพิมพ์กลับเหมือนเดิม → ไปแท็บอื่นได้โดยไม่ถาม', async () => {
+    const { user, router } = renderPage('/courses/204111-1-2569/settings')
+    await user.type(await screen.findByLabelText('ชื่อรายวิชา'), 'x{Backspace}')
+
+    await user.click(screen.getByRole('link', { name: /งาน/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/courses/204111-1-2569/assignments'))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('ลบไม่ได้แล้ว (มีผู้เรียนเข้าร่วมพอดี) → ข้อความในหน้าต่าง และโหลดข้อมูลใหม่', async () => {
