@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiFetch } from '../api/client'
 import {
   REFRESH_LOCK_NAME,
+  accessTokenExpiresWithin,
   getAccessToken,
   onSessionExpired,
   refreshSession,
@@ -45,6 +46,29 @@ function authHeaderOf(init?: RequestInit): string | undefined {
 afterEach(() => {
   setAccessToken(null)
   vi.unstubAllGlobals()
+})
+
+describe('accessTokenExpiresWithin', () => {
+  const MINUTE = 60_000
+  /** บัตรปลอมอายุ 15 นาที ; iat = เวลาของเซิร์ฟเวอร์ (วินาที) */
+  const token = (iat: number) => `h.${btoa(JSON.stringify({ iat, exp: iat + 900 }))}.s`
+  afterEach(() => vi.useRealTimers())
+
+  it('นับอายุจากตอนที่ได้บัตร แม้นาฬิกาเครื่องผู้ใช้ไม่ตรงกับเซิร์ฟเวอร์', () => {
+    vi.useFakeTimers()
+    // เซิร์ฟเวอร์กับเครื่องนี้ต่างกันหลายปี — ถ้าเทียบ exp กับนาฬิกาเครื่องตรง ๆ จะผิดทันที
+    setAccessToken(token(1_000_000))
+    expect(accessTokenExpiresWithin(5 * MINUTE)).toBe(false)
+    vi.advanceTimersByTime(11 * MINUTE)
+    expect(accessTokenExpiresWithin(5 * MINUTE)).toBe(true)
+  })
+
+  it('ไม่มีบัตร หรืออ่านอายุไม่ได้ → false', () => {
+    setAccessToken(null)
+    expect(accessTokenExpiresWithin(5 * MINUTE)).toBe(false)
+    setAccessToken('not-a-jwt')
+    expect(accessTokenExpiresWithin(5 * MINUTE)).toBe(false)
+  })
 })
 
 describe('refreshSession', () => {

@@ -8,6 +8,7 @@ import { ApiError } from './client'
 import { UploadAbortedError, uploadWithProgress } from './upload'
 
 vi.mock('../auth/session', () => ({
+  accessTokenExpiresWithin: vi.fn(),
   getAccessToken: vi.fn(),
   refreshSession: vi.fn(),
   notifySessionExpired: vi.fn(),
@@ -172,6 +173,34 @@ describe('uploadWithProgress', () => {
     expect(sent).toHaveLength(2)
     expect(sent[1]!.headers.Authorization).toBe('Bearer token-2')
     expect(auth.notifySessionExpired).not.toHaveBeenCalled()
+  })
+
+  it('บัตรใกล้หมดอายุ → แลกบัตรก่อน แล้วส่งไฟล์รอบเดียวด้วย token ใหม่', async () => {
+    scripts = [{ kind: 'respond', status: 200, body: { id: 1 } }]
+    auth.accessTokenExpiresWithin.mockReturnValue(true)
+    auth.refreshSession.mockImplementation(async () => {
+      expect(sent).toHaveLength(0)
+      auth.getAccessToken.mockReturnValue('token-2')
+      return { access: 'token-2' } as Awaited<ReturnType<typeof session.refreshSession>>
+    })
+
+    await uploadWithProgress('/x/', form())
+    expect(sent.map((xhr) => xhr.headers.Authorization)).toEqual(['Bearer token-2'])
+  })
+
+  it('แลกบัตรก่อนส่งไม่สำเร็จเพราะเน็ตสะดุด → ยังลองส่งด้วยบัตรเดิม', async () => {
+    scripts = [{ kind: 'respond', status: 200, body: { id: 1 } }]
+    auth.accessTokenExpiresWithin.mockReturnValue(true)
+    auth.refreshSession.mockRejectedValue(new ApiError(0, 'network_error'))
+
+    await expect(uploadWithProgress('/x/', form())).resolves.toEqual({ id: 1 })
+    expect(sent[0]!.headers.Authorization).toBe('Bearer token-1')
+  })
+
+  it('บัตรยังเหลืออายุ → ไม่แลก', async () => {
+    scripts = [{ kind: 'respond', status: 200, body: { id: 1 } }]
+    await uploadWithProgress('/x/', form())
+    expect(auth.refreshSession).not.toHaveBeenCalled()
   })
 
   it('แลกบัตรไม่ได้ → แจ้งถูกให้ออกจากระบบ และโยน ApiError เดิม', async () => {
