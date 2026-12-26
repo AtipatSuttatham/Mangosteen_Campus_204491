@@ -46,6 +46,7 @@ import {
   createBrowserRouter,
   createRoutesFromElements,
   Navigate,
+  Outlet,
   Route,
   type RouteObject,
 } from 'react-router'
@@ -53,6 +54,7 @@ import { RedirectIfAuthed, RequireAuth } from './auth/guards'
 import AppShell from './components/layout/AppShell'
 import { PageLoading } from './components/layout/PageLoading'
 import { RouteError } from './components/layout/RouteError'
+import { ScrollToTop } from './components/layout/ScrollToTop'
 import { lazyPage } from './lib/lazyPage'
 import { AssignmentRoute, CourseRoute, MyCoursesRoute, QuizRoute } from './pages/courses/CourseRoutes'
 import HomePage from './pages/HomePage'
@@ -83,7 +85,15 @@ const HealthPage = import.meta.env.DEV ? lazy(() => import('./dev/HealthPage')) 
 
 /** แผนที่ของหน้าทั้งหมด (ใช้ทั้งในแอปจริงและใน test — test สร้าง router ในหน่วยความจำจากแผนที่เดียวกัน) */
 export const appRoutes: RouteObject[] = createRoutesFromElements(
-  <>
+  // route นอกสุด ไม่มีที่อยู่: ครอบทุกหน้าให้เปิดหน้าใหม่แล้วเริ่มที่บนสุด (ขั้น 5.11)
+  <Route
+    element={
+      <>
+        <ScrollToTop />
+        <Outlet />
+      </>
+    }
+  >
     <Route
       path="/login"
       element={
@@ -243,7 +253,7 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
       />
     )}
     <Route path="*" element={<Navigate to="/" replace />} />
-  </>,
+  </Route>,
 )
 
 /** router ของแอปจริง (ใช้ที่อยู่ในแถบที่อยู่ของเบราว์เซอร์) — Root.tsx สร้างครั้งเดียว */
