@@ -46,9 +46,11 @@ vi.mock('../../../api/quizzes', async (importOriginal) => ({
 const useAuth = vi.mocked(authContext.useAuth)
 const api = vi.mocked(quizzesApi)
 
+// order ของข้อเริ่มที่ 0 เหมือน backend จริง (หน้าจอแสดงเป็น ข้อ 1, 2, …) — เดิมข้อมูลจำลองเริ่มที่ 1
+// ทำให้ไม่เห็นบั๊ก "บันทึกข้อนี้ให้แล้ว เป็นข้อ 0" (ขั้น 5.11)
 const MCQ = makeQuestion(31, {
   text: 'ข้อใดคือผลลัพธ์ของ `print(2 ** 3)`',
-  order: 1,
+  order: 0,
   points: '1.00',
   choices: [
     makeChoice(311, { text: '6', order: 1 }),
@@ -59,7 +61,7 @@ const MCQ = makeQuestion(31, {
 const TF = makeQuestion(32, {
   question_type: 'true_false',
   text: 'Python แยกตัวพิมพ์เล็กใหญ่',
-  order: 2,
+  order: 1,
   points: '0.00',
   choices: [
     makeChoice(321, { text: 'ถูก', order: 1, is_correct: true }),
@@ -118,7 +120,7 @@ describe('รายการคำถาม', () => {
   })
 
   it('เลื่อนข้อ 1 ลง → เรียก API ทิศ down', async () => {
-    api.moveQuestion.mockResolvedValue({ ...MCQ, order: 2 })
+    api.moveQuestion.mockResolvedValue({ ...MCQ, order: 1 })
     const { user } = renderTab()
     await editor('ข้อ 1')
     expect(screen.getByRole('button', { name: 'เลื่อนข้อ 1 ขึ้น' })).toBeDisabled()
@@ -212,7 +214,7 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
     const created = makeQuestion(33, {
       question_type: 'true_false',
       text: 'ข้อความจริง',
-      order: 3,
+      order: 2,
       choices: [
         makeChoice(331, { text: 'ถูก', order: 1, is_correct: true }),
         makeChoice(332, { text: 'ผิด', order: 2 }),
@@ -259,7 +261,7 @@ describe('เพิ่ม / เปลี่ยน / ลบข้อ', () => {
 
   it('ลบข้อ → ถามยืนยัน → ลบ → แถบเขียว "ลบข้อ 1 แล้ว" + ข้อถัดไปถูกเลือก', async () => {
     api.deleteQuestion.mockImplementation(async () => {
-      api.fetchQuiz.mockResolvedValue({ ...QUIZ, question_count: 1, questions: [{ ...TF, order: 1 }] })
+      api.fetchQuiz.mockResolvedValue({ ...QUIZ, question_count: 1, questions: [{ ...TF, order: 0 }] })
     })
     const { user } = renderTab()
     const form = await editor('ข้อ 1')
@@ -451,7 +453,7 @@ describe('ไฟล์ประกอบโจทย์ (ขั้น 5.5 ก3 �
     const created = makeQuestion(33, {
       question_type: 'true_false',
       text: 'ข้อความจริง',
-      order: 3,
+      order: 2,
       choices: [
         makeChoice(331, { text: 'ถูก', order: 1, is_correct: true }),
         makeChoice(332, { text: 'ผิด', order: 2 }),

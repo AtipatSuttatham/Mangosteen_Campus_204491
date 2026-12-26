@@ -33,6 +33,7 @@ import {
   DateTimeField,
   TextField,
 } from '../components/ui'
+import { formatDateTime } from '../lib/datetime'
 
 /** สีทั้งหมดของระบบ (ชื่อตรงกับ --color-* ใน index.css) */
 const COLOR_TOKENS = [
@@ -375,6 +376,12 @@ export default function ComponentGallery() {
           <StatusBadge tone="mute" size="sm">
             {t('adminUsers.self')}
           </StatusBadge>
+          {/* wrap — ที่ไม่พอแล้วขึ้นบรรทัดใหม่ (ป้ายที่มีวันเวลาบนจอ 320px — ขั้น 5.11) */}
+          <div className="w-36">
+            <StatusBadge tone="bad" size="sm" wrap icon={<EyeOffIcon />}>
+              {t('studentAssignments.closedAt', { date: formatDateTime('2026-12-26T03:00:00Z') })}
+            </StatusBadge>
+          </div>
         </div>
       </Section>
 

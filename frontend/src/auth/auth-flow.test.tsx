@@ -12,7 +12,7 @@ import { fetchMe } from '../api/auth'
 import LoginPage from '../pages/LoginPage'
 import { appRoutes } from '../router'
 import { AUTH_CHANNEL_NAME, AuthProvider } from './AuthProvider'
-import { RequireAuth } from './guards'
+import { RedirectIfAuthed, RequireAuth } from './guards'
 import { setAccessToken } from './session'
 
 /** ผู้ใช้ตัวอย่าง (ข้อมูลสมมติ) */
@@ -37,7 +37,7 @@ const UNAUTHORIZED = () => json({ code: 'authentication_failed', detail: 'x' }, 
 /**
  * backend ปลอม
  * - hasSession: มี cookie ที่ใช้แลกบัตรได้ไหม
- * - meExpired: GET me/ ตอบ 401 (จำลองบัตรหมดอายุกลางคัน)
+ * - meExpired: GET me/ ตอบ 401 (จำลองบัตรหมดอายุกลางคัน) จนกว่าจะเข้าสู่ระบบใหม่
  */
 function fakeBackend(options: { hasSession: boolean; meExpired?: boolean }) {
   let hasSession = options.hasSession
@@ -52,6 +52,7 @@ function fakeBackend(options: { hasSession: boolean; meExpired?: boolean }) {
       const body = JSON.parse(String(init?.body)) as { identifier: string; password: string }
       if (body.identifier === '690000001' && body.password === 'correct-pass') {
         hasSession = true
+        options.meExpired = false
         return json({ access: 'access-1', user: STUDENT })
       }
       return json({ code: 'invalid_credentials', detail: 'x' }, 400)
@@ -229,6 +230,58 @@ describe('ออกจากระบบ / ถูกให้ออก', () => {
     expect(channel?.posted).toContainEqual({ type: 'logout' })
   })
 
+  it('กดออกจากระบบเอง แล้วเข้าสู่ระบบใหม่ในแท็บเดิม → หน้าแรก ไม่ใช่หน้าที่คนก่อนเปิดค้างไว้ (ขั้น 5.11)', async () => {
+    fakeBackend({ hasSession: true })
+    renderApp('/profile')
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'ออกจากระบบ' }))
+
+    await submitLogin('690000001', 'correct-pass')
+
+    expect(await screen.findByRole('heading', { name: 'สวัสดี สมใจ' })).toBeInTheDocument()
+  })
+
+  it('แท็บอื่นกดออกจากระบบ แล้วเข้าสู่ระบบใหม่ในแท็บนี้ → หน้าแรกเช่นกัน (ขั้น 5.11)', async () => {
+    fakeBackend({ hasSession: true })
+    renderApp('/profile')
+    await screen.findByRole('heading', { level: 1, name: 'ข้อมูลส่วนตัว' })
+    FakeChannel.instances.at(-1)?.receive({ type: 'logout' })
+
+    await submitLogin('690000001', 'correct-pass')
+
+    expect(await screen.findByRole('heading', { name: 'สวัสดี สมใจ' })).toBeInTheDocument()
+  })
+
+  it('หมดเวลากลางคัน แล้วเข้าสู่ระบบใหม่ → กลับหน้าเดิม (ทำงานต่อได้)', async () => {
+    fakeBackend({ hasSession: true, meExpired: true })
+    renderApp(
+      '/data',
+      <Routes>
+        <Route path="/" element={<h1>หน้าแรกทดสอบ</h1>} />
+        <Route
+          path="/login"
+          element={
+            <RedirectIfAuthed>
+              <LoginPage />
+            </RedirectIfAuthed>
+          }
+        />
+        <Route
+          path="/data"
+          element={
+            <RequireAuth>
+              <FetchMePage />
+            </RequireAuth>
+          }
+        />
+      </Routes>,
+    )
+    await screen.findByText('หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง')
+
+    await submitLogin('690000001', 'correct-pass')
+
+    expect(await screen.findByText('student@example.com')).toBeInTheDocument()
+  })
+
   it('แท็บอื่นออกจากระบบ → แท็บนี้ไปหน้าเข้าสู่ระบบทันที', async () => {
     fakeBackend({ hasSession: true })
     renderApp('/')
@@ -302,6 +355,20 @@ describe('ออกจากระบบ / ถูกให้ออก', () => {
 
     expect(await screen.findByText('หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบอีกครั้ง')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeInTheDocument()
+  })
+})
+
+describe('ตำแหน่งเลื่อนของหน้า (ขั้น 5.11)', () => {
+  it('กดลิงก์ไปหน้าอื่นในแอปจริง → หน้าใหม่เริ่มที่บนสุด (ScrollToTop อยู่ใน router.tsx)', async () => {
+    fakeBackend({ hasSession: true })
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderApp('/')
+    const [link] = await screen.findAllByRole('link', { name: 'ข้อมูลส่วนตัว' })
+
+    await userEvent.setup().click(link as HTMLElement)
+
+    await screen.findByRole('heading', { level: 1, name: 'ข้อมูลส่วนตัว' })
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 })
   })
 })
 

@@ -175,6 +175,22 @@ describe('Card', () => {
 })
 
 describe('StatusBadge', () => {
+  it('ค่าเริ่มต้นบรรทัดเดียว ; wrap → ขึ้นบรรทัดใหม่ได้ ไม่ล้นการ์ดบนจอ 320px (ขั้น 5.11)', () => {
+    render(
+      <>
+        <StatusBadge tone="bad">ปกติ</StatusBadge>
+        <StatusBadge tone="bad" size="sm" wrap>
+          ปิดรับเมื่อ 26 ธ.ค. 2569 10:00
+        </StatusBadge>
+      </>,
+    )
+
+    expect(screen.getByText('ปกติ')).toHaveClass('whitespace-nowrap')
+    const wrapped = screen.getByText('ปิดรับเมื่อ 26 ธ.ค. 2569 10:00')
+    expect(wrapped).not.toHaveClass('whitespace-nowrap')
+    expect(wrapped).toHaveClass('max-w-full', 'min-h-[22px]')
+  })
+
   it.each([
     ['warn', 'bg-warn-soft'],
     ['ok', 'bg-ok-soft'],
