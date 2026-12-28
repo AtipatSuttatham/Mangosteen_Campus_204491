@@ -45,7 +45,7 @@ class AssignmentSerializer(serializers.ModelSerializer):
     graded_count = serializers.IntegerField(read_only=True)
     # ตรวจแล้วอย่างน้อย 1 คน → แก้คะแนนเต็มไม่ได้ (งธ1)
     max_score_locked = serializers.SerializerMethodField()
-    # ไม่เคยเผยแพร่ → ลบได้
+    # ไม่ได้เผยแพร่อยู่ + ไม่มีคนส่ง (รวมคนที่ถอนแล้ว) → ลบได้ ; เงื่อนไขเดียวกับ services.delete_assignment
     can_delete = serializers.SerializerMethodField()
 
     class Meta:
@@ -76,7 +76,7 @@ class AssignmentSerializer(serializers.ModelSerializer):
         return assignment.graded_count > 0
 
     def get_can_delete(self, assignment: Assignment) -> bool:
-        return assignment.published_at is None
+        return not assignment.is_published and assignment.total_submissions == 0
 
 
 class AssignmentWriteSerializer(serializers.ModelSerializer):
