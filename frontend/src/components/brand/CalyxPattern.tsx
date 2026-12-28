@@ -6,6 +6,9 @@
  * สีของเส้นมาจาก currentColor → กำหนดด้วย class สีของธีม เช่น
  *   แผงม่วง:      <CalyxPattern className="text-accent opacity-[0.22]" strokeWidth={0.35} />
  *   ลายจางพื้นหลัง: <CalyxPattern className="text-brand opacity-[0.07]" strokeWidth={0.8} />
+ *
+ * overflow-anchor: none = ห้าม Chrome ใช้ลายนี้เป็นหลักยึดตำแหน่งเลื่อน — ลายพื้นหลังของ AppShell ตรึงอยู่ล่างหน้า
+ * พอเนื้อหายาวขึ้น ลายถูกดันลง แล้ว Chrome เลื่อนหน้าตามลายเอง (พบในหน้าตรวจงาน ขั้น 6.15 — block-6.md)
  */
 import { useId } from 'react'
 
@@ -46,7 +49,7 @@ export function CalyxPattern({ size, strokeWidth, className = '' }: CalyxPattern
       stroke="currentColor"
       strokeWidth={strokeWidth}
       aria-hidden="true"
-      className={className}
+      className={`[overflow-anchor:none] ${className}`}
     >
       <defs>
         {/* กลีบชั้นใน: ซ่อนส่วนที่อยู่ใต้กลีบชั้นนอกและขั้วผล */}
