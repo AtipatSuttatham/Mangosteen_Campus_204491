@@ -91,16 +91,31 @@ describe('หน้าสร้างงาน', () => {
   async function fill(user: ReturnType<typeof userEvent.setup>) {
     await user.type(await screen.findByLabelText('ชื่องาน'), 'โปรแกรมเลขคู่')
     await user.type(screen.getByLabelText('คะแนนเต็ม'), '10')
-    await user.click(screen.getByRole('radio', { name: 'รับส่งช้า' }))
   }
 
   it('กรอกไม่ครบ → บอกใต้ช่อง + โฟกัสช่องแรกที่ผิด ไม่เรียก API', async () => {
     const { user } = renderPage('new')
     await user.click(await screen.findByRole('button', { name: 'บันทึกและเผยแพร่' }))
-    expect(await screen.findByText('เลือกว่าจะรับงานที่ส่งหลังกำหนดหรือไม่')).toBeInTheDocument()
-    expect(screen.getByText(/ใส่โจทย์ หรือแนบไฟล์ประกอบอย่างน้อย 1 ไฟล์/)).toBeInTheDocument()
+    expect(await screen.findByText(/ใส่โจทย์ หรือแนบไฟล์ประกอบอย่างน้อย 1 ไฟล์/)).toBeInTheDocument()
     expect(screen.getByLabelText('ชื่องาน')).toHaveFocus()
     expect(api.createAssignment).not.toHaveBeenCalled()
+  })
+
+  it('"ถ้าเลยกำหนดส่ง" ซ่อนจนกว่าจะเริ่มกรอกกำหนดส่ง แล้วบังคับเลือก ; ล้างวันแล้วซ่อนอีก', async () => {
+    const { user } = renderPage('new')
+    await fill(user)
+    const options = () => screen.queryAllByRole('radio')
+    expect(options()).toHaveLength(0)
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'วัน' }), '27')
+    expect(options()).toHaveLength(2)
+    options().forEach((option) => expect(option).not.toBeChecked())
+    await user.click(screen.getByRole('button', { name: 'บันทึกร่าง' }))
+    expect(await screen.findByText('เลือกว่าจะรับงานที่ส่งหลังกำหนดหรือไม่')).toBeInTheDocument()
+    expect(api.createAssignment).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: /^ล้าง/ }))
+    expect(options()).toHaveLength(0)
   })
 
   it('บันทึกร่าง → กลับแท็บงาน โดยไม่ถูกถามว่าจะออกโดยไม่บันทึก', async () => {
