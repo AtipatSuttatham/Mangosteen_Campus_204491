@@ -3,7 +3,7 @@
  * หน้าตาตาม board "ก่อนเริ่มทำแบบทดสอบ — การทำที่ผ่านมา + ครั้งที่นับ" แถวก้อน 5 ใน design canvas
  *
  *   ‹ Python พื้นฐาน                                 ← กลับไปหน้าที่กดมา (บทเรียน / แท็บแบบทดสอบ)
- *   ┌ [▣] บทที่ 3 โครงสร้างควบคุมทิศทาง                                       ┐
+ *   ┌ [▣] โครงสร้างควบคุมทิศทาง                                               ┐
  *   │     แบบทดสอบท้ายบทที่ 3 (h1)                                            │
  *   │     คำอธิบาย (Markdown)                                                 │
  *   ├ เวลาทำ 20 นาที │ คำถาม 6 ข้อ 10 คะแนน │ ทำได้ 3 ครั้ง เหลือ 1 │ เปิดให้ทำถึง … ┤  ← มือถือ 2 × 2
@@ -69,7 +69,7 @@ export default function StudentQuizPage() {
     queryFn: () => fetchStudentCourse(courseId),
     enabled: valid,
   })
-  // ลำดับบท ("บทที่ 3") — แคชชุดเดียวกับหน้าบทเรียน
+  // ชื่อบท — แคชชุดเดียวกับหน้าบทเรียน
   const modulesQuery = useQuery({
     queryKey: studentModulesKey(courseId),
     queryFn: () => fetchStudentModules(courseId),
@@ -129,7 +129,7 @@ export default function StudentQuizPage() {
             courseId={courseId}
             quiz={quiz}
             courseClosed={courseQuery.data?.is_closed ?? false}
-            moduleNumber={moduleNumber(quiz, modulesQuery.data)}
+            moduleTitle={moduleTitle(quiz, modulesQuery.data)}
           />
           {quiz.attempts.length > 0 && (
             <AttemptHistory
@@ -144,22 +144,23 @@ export default function StudentQuizPage() {
   )
 }
 
-/** ลำดับบทของแบบทดสอบในหน้าบทเรียน (1, 2, …) ; ไม่ผูกบท / บทที่ผู้เรียนมองไม่เห็น / ยังโหลดไม่เสร็จ = null */
-function moduleNumber(quiz: StudentQuizDetail, modules: { id: number }[] | undefined): number | null {
-  if (quiz.module === null || !modules) return null
-  const index = modules.findIndex((module) => module.id === quiz.module)
-  return index >= 0 ? index + 1 : null
+/** ชื่อบทของแบบทดสอบ ; ไม่ผูกบท / บทที่ผู้เรียนมองไม่เห็น / ยังโหลดไม่เสร็จ = null */
+function moduleTitle(
+  quiz: StudentQuizDetail,
+  modules: { id: number; title: string }[] | undefined,
+): string | null {
+  return modules?.find((module) => module.id === quiz.module)?.title ?? null
 }
 
 type QuizIntroProps = {
   courseId: string
   quiz: StudentQuizDetail
   courseClosed: boolean
-  moduleNumber: number | null
+  moduleTitle: string | null
 }
 
 /** การ์ดหัว: ชื่อ + คำอธิบาย + ข้อมูล 4 ช่อง + เหตุที่เริ่มทำไม่ได้ */
-function QuizIntro({ courseId, quiz, courseClosed, moduleNumber }: QuizIntroProps) {
+function QuizIntro({ courseId, quiz, courseClosed, moduleTitle }: QuizIntroProps) {
   const { t } = useTranslation()
   const description = quiz.description.trim()
   const blocked = blockedReason(t, quiz, courseClosed)
@@ -170,10 +171,8 @@ function QuizIntro({ courseId, quiz, courseClosed, moduleNumber }: QuizIntroProp
       <div className="flex items-start gap-3.5 px-[18px] pt-5 pb-[18px] lg:gap-5 lg:px-8 lg:pt-7 lg:pb-[22px]">
         <StudentQuizTile filled={quiz.attempt_count > 0} large />
         <div className="min-w-0">
-          {moduleNumber !== null && (
-            <p className="m-0 text-[13.5px] text-ink-muted">
-              {t('studentQuizzes.moduleEyebrow', { number: moduleNumber, title: quiz.module_title ?? '' })}
-            </p>
+          {moduleTitle !== null && (
+            <p className="m-0 text-[13.5px] wrap-anywhere text-ink-muted">{moduleTitle}</p>
           )}
           <h1 className="m-0 mt-0.5 font-display text-2xl leading-[1.35] font-semibold break-words lg:text-[30px]">
             {quiz.title}

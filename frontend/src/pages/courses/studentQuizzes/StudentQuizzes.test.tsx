@@ -124,14 +124,14 @@ describe('แท็บแบบทดสอบของผู้เรียน 
     )
   })
 
-  it('แบ่ง 3 กลุ่ม: กำลังทำขึ้นก่อนในกลุ่มทำได้ตอนนี้ ; ข้อมูลในแถวใช้เลขบทของผู้เรียน', async () => {
+  it('แบ่ง 3 กลุ่ม: กำลังทำขึ้นก่อนในกลุ่มทำได้ตอนนี้ ; ข้อมูลในแถวบอกชื่อบท', async () => {
     renderAt('/courses/204111-1-2569/quizzes')
     const now = (await screen.findByRole('heading', { name: 'ทำได้ตอนนี้2' })).closest('section')!
     const rows = within(now).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('แบบฝึกหัด')
     expect(rows[0]).toHaveTextContent('กำลังทำ')
     expect(rows[0]).toHaveTextContent('ทำแล้ว 1 ครั้ง')
-    expect(rows[1]).toHaveTextContent('บทที่ 2')
+    expect(rows[1]).toHaveTextContent('โครงสร้างควบคุม')
     expect(rows[1]).toHaveTextContent('คะแนนที่นับ 7.5 / 10')
     expect(rows[1]).toHaveTextContent('ทำแล้ว 2 จาก 3 ครั้ง')
     expect(rows[1]).toHaveTextContent('เปิดถึง 30 พ.ย. 2569 23:59')
@@ -217,7 +217,7 @@ describe('หน้าก่อนเริ่มทำ', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'แบบทดสอบเรื่องเงื่อนไข' }),
     ).toBeInTheDocument()
-    expect(await screen.findByText('บทที่ 2 โครงสร้างควบคุม')).toBeInTheDocument()
+    expect(await screen.findByText('โครงสร้างควบคุม')).toBeInTheDocument()
     expect(screen.getByText('เงื่อนไข').tagName).toBe('STRONG')
     const facts = screen.getByRole('heading', { level: 1 }).closest('section')!.querySelector('dl')!
     expect(facts).toHaveTextContent('เวลาทำ20 นาที')

@@ -4,7 +4,7 @@
  *
  *   ‹ Python พื้นฐาน                                   ← กลับแท็บแบบทดสอบของวิชา
  *   ┌ [▣] ชื่อแบบทดสอบ [ร่าง (ผู้เรียนยังไม่เห็น)]          [เผยแพร่] ┐
- *   │     บทที่ 3   6 ข้อ 10 คะแนน   จับเวลา 20 นาที   ทำได้ 3 ครั้ง     │
+ *   │     ชื่อบท  6 ข้อ 10 คะแนน   จับเวลา 20 นาที   ทำได้ 3 ครั้ง     │
  *   │                          ⚠ เพิ่มคำถามอย่างน้อย 1 ข้อก่อนเผยแพร่ │  ← เฉพาะร่างที่ยังเผยแพร่ไม่ได้
  *   │ คำถาม (6)  ตั้งค่า  ผลการทำ (38)                              │  ← แท็บย่อย
  *   └────────────────────────────────────────────────────┘
@@ -221,7 +221,7 @@ export default function QuizPage() {
                     )}
                   </div>
                   <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-ink-muted lg:text-[14.5px]">
-                    <span>{moduleLabel(t, context.quiz, modules)}</span>
+                    <span className="wrap-anywhere">{moduleLabel(t, context.quiz, modules)}</span>
                     <span>{sizeLabel(t, context.quiz)}</span>
                     <span>{timeLabel(t, context.quiz)}</span>
                     <span>{attemptsLabel(t, context.quiz)}</span>

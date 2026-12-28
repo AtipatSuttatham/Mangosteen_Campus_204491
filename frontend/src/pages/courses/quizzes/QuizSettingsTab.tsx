@@ -289,9 +289,9 @@ export default function QuizSettingsTab() {
                   onChange={(event) => change('module', event.target.value, 'module')}
                 >
                   <option value="">{t('quizzes.modulePlaceholder')}</option>
-                  {modules.map((item, index) => (
+                  {modules.map((item) => (
                     <option key={item.id} value={item.id}>
-                      {t('quizzes.moduleOption', { number: index + 1, title: item.title })}
+                      {item.title}
                     </option>
                   ))}
                 </Select>

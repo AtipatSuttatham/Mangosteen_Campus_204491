@@ -38,11 +38,14 @@ describe('groupQuizzes — แบ่ง 3 กลุ่มตามสถาน�
   })
 })
 
-describe('studentModuleLabel — เลขบทตามหน้าบทเรียนของผู้เรียน', () => {
-  const modules = [{ id: 10 }, { id: 30 }]
+describe('studentModuleLabel — ชื่อบทที่ผู้เรียนเห็น', () => {
+  const modules = [
+    { id: 10, title: 'ตัวแปร' },
+    { id: 30, title: 'บทที่ 3' },
+  ]
 
-  it('ลำดับในรายการบทที่ผู้เรียนเห็น', () => {
-    expect(studentModuleLabel(t, { module: 30 }, modules)).toBe('บทที่ 2')
+  it('ชื่อที่ผู้สอนตั้งล้วน ๆ ไม่มีลำดับนำหน้า (เดิมได้ "บทที่ 2")', () => {
+    expect(studentModuleLabel(t, { module: 30 }, modules)).toBe('บทที่ 3')
   })
 
   it('บทที่ผู้เรียนมองไม่เห็น (ยังไม่เผยแพร่) หรือไม่ผูกบท = "ไม่อยู่ในบทใด"', () => {

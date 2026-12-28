@@ -3,7 +3,7 @@
  * หน้าตาตาม board "แท็บแบบทดสอบ (ผู้เรียน)" จอใหญ่ + มือถือ และ "บทเรียน — แบบทดสอบท้ายบท"
  *
  *   จอใหญ่:  [▣] ชื่อแบบทดสอบ                                    [✓ คะแนนที่นับ 7.5 / 10]  ›
- *               บทที่ 3  จับเวลา 20 นาที  6 ข้อ 10 คะแนน  เปิดถึง …        ทำแล้ว 2 จาก 3 ครั้ง
+ *               ชื่อบท  จับเวลา 20 นาที  6 ข้อ 10 คะแนน  เปิดถึง …        ทำแล้ว 2 จาก 3 ครั้ง
  *   มือถือ:  [▣] ชื่อ / ข้อมูล (ขึ้นบรรทัดใหม่ได้) / ป้าย / ทำแล้ว … — ไม่มีลูกศร (ทั้งการ์ดกดได้อยู่แล้ว)
  *
  * - ทั้งการ์ดเป็นลิงก์ไปหน้าก่อนเริ่ม (การ์ดเล็ก กดตรงไหนก็ได้ — แบบ .qcard ใน board) ;
@@ -27,7 +27,7 @@ type StudentQuizRowProps = {
   courseId: string
   quiz: StudentQuiz
   /** บทที่ผู้เรียนเห็น (แปลงเป็น "บทที่ n") — ยังโหลดไม่เสร็จ / ไม่แสดงบท = ไม่ต้องส่ง */
-  modules?: { id: number }[]
+  modules?: { id: number; title: string }[]
   showModule?: boolean
   from: QuizIntroFrom
 }
@@ -52,7 +52,7 @@ export function StudentQuizRow({ courseId, quiz, modules, showModule = true, fro
             {quiz.title}
           </span>
           <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13.5px] text-ink-muted">
-            {moduleText && <span>{moduleText}</span>}
+            {moduleText && <span className="wrap-anywhere">{moduleText}</span>}
             <span>{timeLabel(t, quiz)}</span>
             <span>{sizeLabel(t, quiz)}</span>
             <span>{windowLabel(t, quiz)}</span>

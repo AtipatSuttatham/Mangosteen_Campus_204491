@@ -115,7 +115,7 @@ describe('หัวหน้าแบบทดสอบ', () => {
 
     expect(await screen.findByRole('heading', { name: 'แบบทดสอบท้ายบทที่ 2', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('ร่าง (ผู้เรียนยังไม่เห็น)')).toBeInTheDocument()
-    for (const text of ['บทที่ 2', '6 ข้อ 10 คะแนน', 'จับเวลา 20 นาที', 'ทำได้ 3 ครั้ง']) {
+    for (const text of ['โครงสร้างควบคุม', '6 ข้อ 10 คะแนน', 'จับเวลา 20 นาที', 'ทำได้ 3 ครั้ง']) {
       expect(screen.getByText(text)).toBeInTheDocument()
     }
     const tabs = screen.getByRole('navigation', { name: 'ส่วนของแบบทดสอบ' })

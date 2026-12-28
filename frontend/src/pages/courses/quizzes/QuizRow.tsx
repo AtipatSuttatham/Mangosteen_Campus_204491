@@ -2,7 +2,7 @@
  * แถวแบบทดสอบ 1 ชุดในแท็บแบบทดสอบของผู้สอน (ตาม board "แท็บแบบทดสอบ (ผู้สอน)" จอใหญ่ + มือถือ — ขั้น 5.5 ก1)
  *
  *   จอใหญ่:  [▣] ชื่อแบบทดสอบ [เผยแพร่แล้ว]                          แก้ไข  ยกเลิกเผยแพร่
- *               บทที่ 3   6 ข้อ 10 คะแนน   จับเวลา 20 นาที   ทำแล้ว 38 / 42 คน
+ *               ชื่อบท   6 ข้อ 10 คะแนน   จับเวลา 20 นาที   ทำแล้ว 38 / 42 คน
  *   มือถือ:  [▣] ชื่อ / บท ข้อ เวลา
  *            [เผยแพร่แล้ว] ทำแล้ว 38 / 42 คน
  *            แก้ไข  ยกเลิกเผยแพร่
@@ -92,7 +92,7 @@ export function QuizRow({
             <span className="max-lg:hidden">{badge}</span>
           </div>
           <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13.5px] text-ink-muted">
-            <span>{moduleLabel(t, quiz, modules)}</span>
+            <span className="wrap-anywhere">{moduleLabel(t, quiz, modules)}</span>
             <span>{sizeLabel(t, quiz)}</span>
             <span>{timeLabel(t, quiz)}</span>
             {progress && <span className="max-lg:hidden">{progress}</span>}
