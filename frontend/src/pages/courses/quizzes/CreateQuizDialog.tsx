@@ -6,7 +6,7 @@
  *   │ ชื่อแบบทดสอบ  [______________________________]   │
  *   │ (●) แสดงท้ายบท                                    │
  *   │     ผู้เรียนเห็นแบบทดสอบนี้ท้ายบทที่เลือก …          │
- *   │     บท [บทที่ 4 ฟังก์ชัน ⌄]                        │  ← แสดงเมื่อเปิดสวิตช์
+ *   │     บท [ฟังก์ชัน ⌄]                        │  ← แสดงเมื่อเปิดสวิตช์
  *   │ ⓘ ชุดใหม่เป็นร่าง ผู้เรียนยังไม่เห็นจนกว่าจะเผยแพร่ …  │
  *   │                      [ยกเลิก] [สร้างแบบทดสอบ]     │
  *   └──────────────────────────────────────────────────┘
@@ -173,9 +173,9 @@ export function CreateQuizDialog({ modules, onClose }: CreateQuizDialogProps) {
                     }}
                   >
                     <option value="">{t('quizzes.modulePlaceholder')}</option>
-                    {modules.map((item, index) => (
+                    {modules.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {t('quizzes.moduleOption', { number: index + 1, title: item.title })}
+                        {item.title}
                       </option>
                     ))}
                   </Select>

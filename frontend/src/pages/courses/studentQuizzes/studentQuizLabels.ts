@@ -35,20 +35,20 @@ export function groupQuizzes(quizzes: StudentQuiz[]): Record<QuizGroup, StudentQ
 }
 
 /**
- * บทที่แบบทดสอบอยู่ท้าย: "บทที่ 3" — เลขบท = ลำดับในหน้าบทเรียนของผู้เรียน (เฉพาะบทที่เผยแพร่)
+ * บทที่แบบทดสอบอยู่ท้าย: ชื่อบทที่ผู้สอนตั้ง ไม่มี "บทที่ N" นำหน้า (เหตุผลที่ quizzes/quizLabels.ts)
+ * modules = บทที่ผู้เรียนเห็น (เฉพาะที่เผยแพร่)
  * - ไม่ผูกบท หรือผูกกับบทที่ผู้เรียนมองไม่เห็น (ผู้สอนยังไม่เผยแพร่บทนั้น) → "ไม่อยู่ในบทใด"
- *   (ต่างจากฝั่งผู้สอนที่แสดง "ท้ายบท <ชื่อ>" — ผู้เรียนเปิดบทนั้นไม่ได้ บอกชื่อไปก็หาไม่เจอ)
+ *   (ต่างจากฝั่งผู้สอนที่แสดงชื่อเสมอ — ผู้เรียนเปิดบทนั้นไม่ได้ บอกชื่อไปก็หาไม่เจอ)
  * - รายการบทยังโหลดไม่เสร็จ (modules = undefined) → ยังไม่แสดงอะไร ('') กันข้อความกระพริบเปลี่ยน
  */
 export function studentModuleLabel(
   t: TFunction,
   quiz: Pick<StudentQuiz, 'module'>,
-  modules: { id: number }[] | undefined,
+  modules: { id: number; title: string }[] | undefined,
 ): string {
   if (quiz.module === null) return t('quizzes.noModule')
   if (modules === undefined) return ''
-  const index = modules.findIndex((module) => module.id === quiz.module)
-  return index >= 0 ? t('quizzes.moduleNumber', { number: index + 1 }) : t('quizzes.noModule')
+  return modules.find((module) => module.id === quiz.module)?.title ?? t('quizzes.noModule')
 }
 
 /**

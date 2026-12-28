@@ -4,7 +4,7 @@
  *
  *   ‹ งานทั้งหมดของ Python พื้นฐาน
  *   ┌ [▣] ชื่องาน [เผยแพร่แล้ว]                      [ยกเลิกเผยแพร่] ┐
- *   │     บทที่ 4  10 คะแนน  กำหนดส่ง 27 พ.ย. 2569 23:59  รับส่งช้า   │
+ *   │     ชื่อบท  10 คะแนน  กำหนดส่ง 27 พ.ย. 2569 23:59  รับส่งช้า   │
  *   │ งานที่ส่ง (38) │ โจทย์และการตั้งค่า                                  │  ← แท็บย่อย (ขั้น 6.6 ข)
  *   └──────────────────────────────────────────────────┘
  *   <Outlet>  แท็บเริ่มต้น (ที่อยู่เดิม) = โจทย์และการตั้งค่า (AssignmentSettingsTab) ; /submissions = งานที่ส่ง
@@ -158,7 +158,7 @@ export default function AssignmentPage() {
                     )}
                   </div>
                   <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-ink-muted lg:text-[14.5px]">
-                    <span>{moduleLabel(t, assignment, modulesQuery.data)}</span>
+                    <span className="wrap-anywhere">{moduleLabel(t, assignment, modulesQuery.data)}</span>
                     <span>{scoreLabel(t, assignment)}</span>
                     <span>
                       {assignment.due_at === null

@@ -6,13 +6,10 @@ import type { Assignment } from '../../../api/assignments'
 import type { Module } from '../../../api/content'
 import { formatPoints } from '../quizzes/quizLabels'
 
-/** "บทที่ 4" (ลำดับในแท็บเนื้อหา) ; ยังไม่รู้ลำดับ → ชื่อบท ; ไม่ผูกบท → "ไม่อยู่ในบทใด" */
+/** ชื่อบทที่ผู้สอนตั้ง ไม่มี "บทที่ N" นำหน้า (เหตุผลที่ quizzes/quizLabels.ts) ; ไม่ผูกบท → "ไม่อยู่ในบทใด" */
 export function moduleLabel(t: TFunction, assignment: Assignment, modules: Module[] | undefined): string {
   if (assignment.module === null) return t('assignments.noModule')
-  const index = modules?.findIndex((module) => module.id === assignment.module) ?? -1
-  return index >= 0
-    ? t('assignments.moduleNumber', { number: index + 1 })
-    : t('assignments.moduleTitle', { title: assignment.module_title ?? '' })
+  return modules?.find((module) => module.id === assignment.module)?.title ?? assignment.module_title ?? ''
 }
 
 /** "10 คะแนน" */

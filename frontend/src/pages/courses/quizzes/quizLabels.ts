@@ -1,6 +1,6 @@
 /**
  * ข้อความสรุปของแบบทดสอบ 1 ชุด ที่ใช้ทั้งแถวในแท็บแบบทดสอบและหัวหน้าแบบทดสอบ (ขั้น 5.5 ก1)
- * เช่น "บทที่ 3" · "6 ข้อ 10 คะแนน" · "จับเวลา 20 นาที" · "ทำได้ 3 ครั้ง"
+ * เช่น "โครงสร้างควบคุม" (ชื่อบท) · "6 ข้อ 10 คะแนน" · "จับเวลา 20 นาที" · "ทำได้ 3 ครั้ง"
  * รวมไว้ที่เดียวเพื่อให้ 2 ที่พูดเหมือนกันเสมอ (ข้อความอยู่ใน th.ts กลุ่ม quizzes)
  * + ชื่อชนิดคำถาม / คะแนนรายข้อ ของแท็บคำถาม (ขั้น 5.5 ก2)
  * ฝั่งผู้เรียนใช้ sizeLabel / timeLabel / attemptsLabel ร่วมด้วย (ขั้น 5.6 ก — studentQuizzes/studentQuizLabels.ts)
@@ -25,14 +25,14 @@ export function formatPoints(points: string): string {
 }
 
 /**
- * บทที่แบบทดสอบแสดงท้าย: "บทที่ 3" (ลำดับบทในแท็บเนื้อหา) ; ยังไม่รู้ลำดับ (รายการบทยังโหลดไม่เสร็จ /
- * โหลดไม่ได้) → "ท้ายบท <ชื่อบท>" ; ไม่ผูกบท → "ไม่อยู่ในบทใด"
+ * บทที่แบบทดสอบแสดงท้าย: ชื่อบทที่ผู้สอนตั้ง ; ไม่ผูกบท → "ไม่อยู่ในบทใด"
+ * - ไม่ใส่ "บทที่ N" นำหน้า: N เป็นลำดับที่ระบบนับ ซ้อน / ขัดกับเลขในชื่อที่ผู้สอนตั้งได้
+ *   เช่น "บทที่ 4 บทที่ 3" (ผู้ใช้เลือก 2026-12-29 — block-4.md "คำเรียกบท") ; แท็บเนื้อหายังมีเลข
+ * - ใช้ชื่อจากรายการบทก่อน (ใหม่กว่า ถ้าเพิ่งเปลี่ยนชื่อบท) ; รายการยังไม่โหลด → ชื่อที่มากับแบบทดสอบ
  */
 export function moduleLabel(t: TFunction, quiz: QuizSummary, modules: Module[] | undefined): string {
   if (quiz.module === null) return t('quizzes.noModule')
-  const index = modules?.findIndex((module) => module.id === quiz.module) ?? -1
-  if (index >= 0) return t('quizzes.moduleNumber', { number: index + 1 })
-  return t('quizzes.moduleTitle', { title: quiz.module_title ?? '' })
+  return modules?.find((module) => module.id === quiz.module)?.title ?? quiz.module_title ?? ''
 }
 
 /** "6 ข้อ 10 คะแนน" (ยังไม่มีข้อ = "0 ข้อ" ตาม board "ยังไม่มีคำถาม") */

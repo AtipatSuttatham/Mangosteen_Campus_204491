@@ -4,7 +4,7 @@
  * C6SubmitClosed, C6Graded, C6GradedMobile
  *
  *   ‹ งานทั้งหมดของ Python พื้นฐาน
- *   ┌ ชื่องาน (h1) / บทที่ 4 ฟังก์ชัน ───────────────┐ ┌ กล่องข้าง (จอใหญ่) ┐
+ *   ┌ ชื่องาน (h1) / ชื่อบท ───────────────┐ ┌ กล่องข้าง (จอใหญ่) ┐
  *   │ โจทย์ (Markdown) + ไฟล์โจทย์                   │ │ สถานะ / กำหนดส่ง /  │
  *   │ ─────────────────────────────────           │ │ คะแนนเต็ม / กติกา   │
  *   │ ฟอร์มส่งงาน | งานที่ส่งแล้ว | ปิดรับแล้ว         │ └──────────────────┘
@@ -129,7 +129,7 @@ export default function StudentAssignmentPage() {
           key={assignment.id}
           courseId={courseId}
           assignment={assignment}
-          moduleText={studentModuleText(t, assignment, modulesQuery.data, true)}
+          moduleText={studentModuleText(t, assignment, modulesQuery.data)}
         />
       )}
     </div>
@@ -188,7 +188,7 @@ function AssignmentDetail({
       <h1 className="m-0 font-display text-2xl leading-[1.35] font-semibold wrap-anywhere lg:text-[28px]">
         {assignment.title}
       </h1>
-      {moduleText && <div className="text-sm leading-[1.6] text-ink-muted">{moduleText}</div>}
+      {moduleText && <div className="text-sm leading-[1.6] wrap-anywhere text-ink-muted">{moduleText}</div>}
       <MobileStatus assignment={assignment} />
     </>
   )

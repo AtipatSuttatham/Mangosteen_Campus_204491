@@ -114,7 +114,7 @@ describe('แท็บงานของผู้เรียน', () => {
       'href',
       `/courses/${COURSE_ID}/assignments/1`,
     )
-    expect(within(todo).getByText('บทที่ 1')).toBeInTheDocument()
+    expect(within(todo).getByText('ฟังก์ชัน')).toBeInTheDocument()
     const waiting = screen.getByRole('heading', { name: /ส่งแล้ว รอตรวจ/ }).closest('section')!
     expect(within(waiting).getByText('แบบฝึกเงื่อนไข')).toBeInTheDocument()
     const finished = screen.getByRole('heading', { name: /ตรวจแล้วหรือปิดรับแล้ว/ }).closest('section')!

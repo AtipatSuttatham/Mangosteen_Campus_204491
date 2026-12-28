@@ -84,8 +84,8 @@ describe('รายการแบบทดสอบ', () => {
     expect(screen.getByText('เผยแพร่แล้ว 1 ชุด')).toBeInTheDocument()
 
     const published = await row('แบบทดสอบท้ายบทที่ 2')
-    // ลำดับบทจากแท็บเนื้อหา → "บทที่ 2" ; คะแนนตัดศูนย์ท้าย ; ตัวหารคือผู้เรียนที่กำลังเรียนในวิชา (2 คน)
-    expect(within(published).getByText('บทที่ 2')).toBeInTheDocument()
+    // ชื่อบทล้วน ๆ ไม่มีลำดับนำหน้า ; คะแนนตัดศูนย์ท้าย ; ตัวหารคือผู้เรียนที่กำลังเรียนในวิชา (2 คน)
+    expect(within(published).getByText('โครงสร้างควบคุม')).toBeInTheDocument()
     expect(within(published).getByText('6 ข้อ 10 คะแนน')).toBeInTheDocument()
     expect(within(published).getByText('จับเวลา 20 นาที')).toBeInTheDocument()
     expect(within(published).getAllByText('ทำแล้ว 1 / 2 คน').length).toBeGreaterThan(0)
@@ -209,7 +209,7 @@ describe('สร้างแบบทดสอบ (คด1)', () => {
 
     await user.type(within(dialog).getByLabelText('ชื่อแบบทดสอบ'), '  สอบย่อยครั้งที่ 3 ')
     await user.click(within(dialog).getByRole('switch', { name: 'แสดงท้ายบท' }))
-    await user.selectOptions(within(dialog).getByLabelText('บท'), 'บทที่ 2 โครงสร้างควบคุม')
+    await user.selectOptions(within(dialog).getByLabelText('บท'), 'โครงสร้างควบคุม')
     await user.click(within(dialog).getByRole('button', { name: 'สร้างแบบทดสอบ' }))
 
     expect(api.createQuiz).toHaveBeenCalledWith('204111-1-2569', { title: 'สอบย่อยครั้งที่ 3', module: 22 })

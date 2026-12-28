@@ -53,23 +53,19 @@ export function groupAssignments(
 // ---- บท ----
 
 /**
- * บทของงาน: "บทที่ 4" (withTitle = "บทที่ 4 ฟังก์ชัน") — เลขบท = ลำดับในหน้าบทเรียนของผู้เรียน (เฉพาะบทที่เผยแพร่)
+ * บทของงาน: ชื่อบทที่ผู้สอนตั้ง ไม่มี "บทที่ N" นำหน้า (เหตุผลที่ quizzes/quizLabels.ts)
+ * modules = บทที่ผู้เรียนเห็น (เฉพาะที่เผยแพร่)
  * - ไม่ผูกบท หรือผูกกับบทที่ผู้เรียนมองไม่เห็น → "ไม่อยู่ในบทใด" (เปิดบทนั้นไม่ได้ บอกชื่อไปก็หาไม่เจอ — แบบแบบทดสอบ)
  * - รายการบทยังโหลดไม่เสร็จ → '' (ไม่แสดงอะไรก่อน กันข้อความกระพริบเปลี่ยน)
  */
 export function studentModuleText(
   t: TFunction,
-  assignment: Pick<StudentAssignment, 'module' | 'module_title'>,
-  modules: { id: number }[] | undefined,
-  withTitle = false,
+  assignment: Pick<StudentAssignment, 'module'>,
+  modules: { id: number; title: string }[] | undefined,
 ): string {
   if (assignment.module === null) return t('studentAssignments.noModule')
   if (modules === undefined) return ''
-  const index = modules.findIndex((module) => module.id === assignment.module)
-  if (index < 0) return t('studentAssignments.noModule')
-  return withTitle
-    ? t('studentAssignments.moduleNumberTitle', { number: index + 1, title: assignment.module_title ?? '' })
-    : t('studentAssignments.moduleNumber', { number: index + 1 })
+  return modules.find((module) => module.id === assignment.module)?.title ?? t('studentAssignments.noModule')
 }
 
 /** "10 คะแนน" */

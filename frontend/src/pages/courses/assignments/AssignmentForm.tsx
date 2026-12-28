@@ -140,9 +140,9 @@ export function AssignmentForm({ courseId, assignment, modules, readOnly, onSave
             onChange={(event) => editor.change('module', event.target.value)}
           >
             <option value="">{t('assignments.noModule')}</option>
-            {modules.map((module, index) => (
+            {modules.map((module) => (
               <option key={module.id} value={module.id}>
-                {t('assignments.moduleOption', { number: index + 1, title: module.title })}
+                {module.title}
               </option>
             ))}
             {/* รายการบทโหลดไม่ได้ → ยังแสดงบทเดิมของงาน ไม่ใช่ช่องว่าง */}
