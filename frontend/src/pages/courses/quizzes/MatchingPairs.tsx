@@ -20,7 +20,7 @@
  */
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, StatusBadge } from '../../../components/ui'
+import { Button, StatusBadge, withoutCodeMarks } from '../../../components/ui'
 import { ContentKindIcon } from '../content/contentIcons'
 import { LOCKED } from '../content/RowControls'
 import { PlusIcon } from '../icons'
@@ -345,7 +345,9 @@ export function MatchingPairs({
                 className="inline-flex h-[34px] max-w-full items-center gap-2 rounded-control border border-line-strong bg-surface px-[11px]"
               >
                 {/* ค่าในข้อจับคู่มักเป็นโค้ด (int, "5") — ตัวอักษรแบบโค้ดให้เห็นเครื่องหมายชัด (ตาม board) */}
-                <span className="truncate font-mono text-sm font-semibold text-ink">{option.text}</span>
+                <span className="truncate font-mono text-sm font-semibold text-ink">
+                  {withoutCodeMarks(option.text)}
+                </span>
                 <span className="shrink-0 text-[12.5px] text-ink-muted">
                   {option.pairNumbers.length > 1
                     ? t('quizzes.optionUsedBy', { count: option.pairNumbers.length })

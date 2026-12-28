@@ -23,7 +23,7 @@ import type {
   AttemptQuestion,
   QuestionResult,
 } from '../../../api/studentQuizzes'
-import { StatusBadge } from '../../../components/ui'
+import { InlineCode, withoutCodeMarks, StatusBadge } from '../../../components/ui'
 import { CheckIcon, ChevronIcon } from '../icons'
 import { ExpandIcon } from '../lesson/lessonIcons'
 import { questionTypeName } from '../quizzes/quizLabels'
@@ -207,7 +207,9 @@ function ChoiceResult({
             }
           >
             <Dot mine={mine} />
-            <span className="min-w-0 break-words">{choice.text}</span>
+            <span className="min-w-0 break-words">
+              <InlineCode text={choice.text} />
+            </span>
             {mine && <MineMark tone={mine} />}
           </li>
         )
@@ -228,7 +230,9 @@ function ImageChoiceResult({
 }) {
   const { t } = useTranslation()
   const [zoomed, setZoomed] = useState(false)
-  const label = choice.text || t('take.imageChoice', { number: index + 1 })
+  const text = choice.text || t('take.imageChoice', { number: index + 1 })
+  // ชื่อปุ่ม / คำอธิบายรูป / หัวหน้าต่าง เป็นตัวอักษรธรรมดา → ไม่มี `
+  const label = withoutCodeMarks(text)
   const alt = choice.image_alt || label
   return (
     <li
@@ -249,7 +253,9 @@ function ImageChoiceResult({
       )}
       <span className="flex min-h-[46px] flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-1.5 text-[15px]">
         <Dot mine={mine} />
-        <span className="min-w-0 break-words">{label}</span>
+        <span className="min-w-0 break-words">
+          <InlineCode text={text} />
+        </span>
         {mine && <MineMark tone={mine} />}
       </span>
       {choice.image_link && (
@@ -294,8 +300,9 @@ function MatchingResult({
         {question.pairs.map((pair, index) => {
           const chosen = response?.pairs?.[String(pair.id)]
           const outcome = pairOutcome(pair.id, chosen, result)
-          const leftName =
-            pair.left_text || pair.left_image_alt || t('take.imageChoice', { number: index + 1 })
+          const leftName = withoutCodeMarks(
+            pair.left_text || pair.left_image_alt || t('take.imageChoice', { number: index + 1 }),
+          )
           return (
             <PairRow key={pair.id}>
               <div className="flex min-h-[46px] min-w-0 items-center gap-3 rounded-[10px] bg-canvas px-4 py-2 text-[15.5px] font-medium break-words">
@@ -307,7 +314,11 @@ function MatchingResult({
                     className="h-auto max-h-[120px] w-[150px] shrink-0 rounded-[7px] border border-line-soft bg-surface object-contain"
                   />
                 )}
-                {pair.left_text && <span className="min-w-0">{pair.left_text}</span>}
+                {pair.left_text && (
+                  <span className="min-w-0">
+                    <InlineCode text={pair.left_text} />
+                  </span>
+                )}
               </div>
               <span className="hidden justify-center text-brand lg:flex">
                 <ChevronIcon />
@@ -322,7 +333,7 @@ function MatchingResult({
                 }
               >
                 <span className="min-w-0 break-words">
-                  {outcome === 'empty' ? t('result.pairEmpty') : chosen}
+                  {outcome === 'empty' ? t('result.pairEmpty') : <InlineCode text={chosen ?? ''} />}
                 </span>
                 {outcome !== 'empty' && (
                   <span

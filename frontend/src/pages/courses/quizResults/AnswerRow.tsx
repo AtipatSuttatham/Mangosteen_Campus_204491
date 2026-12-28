@@ -12,11 +12,10 @@
  * - "ข้อ N" มีแค่สำหรับโปรแกรมอ่านหน้าจอ — ตาเห็นเลขในวงกลมแล้ว (ตัดคำซ้ำตามการตรวจ wireframe รอบ 2)
  * - โจทย์แสดงแบบย่อ (Markdown ขนาดเล็ก) ไม่มีไฟล์ประกอบ — ผู้สอนเป็นคนเขียนโจทย์เอง หน้านี้เน้นดูคำตอบ
  */
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnswerKey } from '../../../api/quizResults'
 import type { AnswerResponse, AttemptQuestion, QuestionResult } from '../../../api/studentQuizzes'
-import { Markdown } from '../../../components/ui'
+import { InlineCode, Markdown } from '../../../components/ui'
 import { CheckIcon } from '../icons'
 import { questionTypeName } from '../quizzes/quizLabels'
 import { pointsOf, resultTone, type ResultTone } from '../studentQuizzes/resultLabels'
@@ -71,7 +70,7 @@ export function AnswerRow({ question, number, response, result, answerKey }: Pro
                   <>
                     <span>{t('quizResults.answerLabel')}</span>
                     <b className="font-semibold text-ink">
-                      {show(choiceText(question, view.mine, choiceFallback))}
+                      <InlineCode text={show(choiceText(question, view.mine, choiceFallback))} />
                     </b>
                     <Verdict ok={view.ok} />
                   </>
@@ -81,11 +80,11 @@ export function AnswerRow({ question, number, response, result, answerKey }: Pro
               </li>
               {!view.ok && view.correct.length > 0 && (
                 <li>
-                  <KeyChip>
-                    {view.correct
+                  <KeyChip
+                    text={view.correct
                       .map((choice) => show(choiceText(question, choice, choiceFallback)))
                       .join(', ')}
-                  </KeyChip>
+                  />
                 </li>
               )}
             </>
@@ -94,18 +93,22 @@ export function AnswerRow({ question, number, response, result, answerKey }: Pro
             view.pairs.map((item) => (
               <li key={item.pair.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <b className="font-semibold text-ink">
-                  {pairText(question, item.pair, (n) => t('quizResults.pairN', { number: n }))}
+                  <InlineCode
+                    text={pairText(question, item.pair, (n) => t('quizResults.pairN', { number: n }))}
+                  />
                 </b>
                 {item.chosen === null ? (
                   <span>{t('quizResults.pairEmpty')}</span>
                 ) : (
                   <>
                     <span>{t('quizResults.pairWith')}</span>
-                    <b className="font-semibold text-ink">{item.chosen}</b>
+                    <b className="font-semibold text-ink">
+                      <InlineCode text={item.chosen} />
+                    </b>
                     <Verdict ok={item.ok} />
                   </>
                 )}
-                {!item.ok && item.right && <KeyChip>{item.right}</KeyChip>}
+                {!item.ok && item.right && <KeyChip text={item.right} />}
               </li>
             ))}
           {view.kind === 'other' && (
@@ -140,12 +143,14 @@ function Verdict({ ok }: { ok: boolean }) {
 }
 
 /** ป้ายเฉลยสีเขียว "เฉลย <ค่า>" */
-function KeyChip({ children }: { children: ReactNode }) {
+function KeyChip({ text }: { text: string }) {
   const { t } = useTranslation()
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 rounded-md bg-ok-soft px-2 py-px text-[13.5px] text-ok">
       {t('quizResults.keyBadge')}
-      <b className="font-semibold">{children}</b>
+      <b className="font-semibold">
+        <InlineCode text={text} />
+      </b>
     </span>
   )
 }
