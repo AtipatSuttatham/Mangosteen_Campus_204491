@@ -40,7 +40,7 @@ export type QuizSummary = {
   student_count: number
   /** มีผู้เรียนทำแล้ว → ตั้งค่าส่วนใหญ่ + คำถามแก้ไม่ได้ */
   is_locked: boolean
-  /** ไม่เคยเผยแพร่ → ลบได้ */
+  /** ไม่ได้เผยแพร่อยู่และไม่มีใครเริ่มทำ → ลบได้ (แม้เคยเผยแพร่) */
   can_delete: boolean
   created_at: string
   updated_at: string
@@ -159,8 +159,8 @@ export function runQuizAction(courseId: string, quizId: number, action: QuizActi
 }
 
 /**
- * ลบแบบทดสอบที่ไม่เคยเผยแพร่ (คำถาม / สื่อ / ไฟล์หายตาม)
- * @throws ApiError quiz_was_published / quiz_read_only / course_closed
+ * ลบแบบทดสอบที่ไม่ได้เผยแพร่อยู่และไม่มีใครเริ่มทำ (คำถาม / สื่อ / ไฟล์หายตาม)
+ * @throws ApiError quiz_is_published / quiz_has_attempts / quiz_read_only / course_closed
  */
 export function deleteQuiz(courseId: string, quizId: number): Promise<void> {
   return apiFetch<void>(`${quizzesPath(courseId)}${quizId}/`, { method: 'DELETE' })
