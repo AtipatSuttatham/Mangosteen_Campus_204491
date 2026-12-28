@@ -7,23 +7,29 @@ import {
   formFromAssignment,
   isFormDirty,
   isPast,
+  toInput,
   validate,
   type AssignmentForm,
 } from './assignmentValues'
 import { addFiles, hasFileChanges, hasProblems, keptCount, savedItem } from './attachmentItems'
 import { makeAssignment, makeAttachment } from './testData'
 
-const VALID: AssignmentForm = { ...EMPTY_FORM, title: 'งาน', maxScore: '10', latePolicy: 'accept_late' }
+const VALID: AssignmentForm = { ...EMPTY_FORM, title: 'งาน', maxScore: '10' }
+const DUE = { value: '2026-11-27T16:59:00.000Z', problem: null }
 const draft = { mustHaveBrief: false, fileCount: 0 }
 
 describe('validate', () => {
-  it('ช่องจำเป็น: ชื่อ คะแนนเต็ม และนโยบายส่งช้า (ไม่มีค่าเริ่มต้น)', () => {
-    expect(validate(EMPTY_FORM, draft)).toEqual({
-      title: 'required',
-      maxScore: 'required',
-      latePolicy: 'assignments.latePolicyRequired',
-    })
+  it('ช่องจำเป็น: ชื่อ และคะแนนเต็ม', () => {
+    expect(validate(EMPTY_FORM, draft)).toEqual({ title: 'required', maxScore: 'required' })
     expect(validate(VALID, draft)).toEqual({})
+  })
+
+  it('"ถ้าเลยกำหนดส่ง" บังคับเลือกเฉพาะเมื่อเริ่มกรอกกำหนดส่ง (ไม่มีค่าเริ่มต้น)', () => {
+    const missing = 'assignments.latePolicyRequired'
+    expect(validate({ ...VALID, dueAt: DUE }, draft)).toEqual({ latePolicy: missing })
+    const incomplete = { value: null, problem: 'incomplete' as const }
+    expect(validate({ ...VALID, dueAt: incomplete }, draft).latePolicy).toBe(missing)
+    expect(validate({ ...VALID, dueAt: DUE, latePolicy: 'closed_after_due' }, draft)).toEqual({})
   })
 
   it.each(['0', '-1', '1.234', '100000', 'สิบ', '1e3'])('คะแนนเต็ม %s ใช้ไม่ได้', (maxScore) => {
@@ -61,9 +67,31 @@ describe('changedInput / isFormDirty', () => {
     expect(isFormDirty(form, base)).toBe(true)
   })
 
+  it('ไม่มีกำหนดส่ง: ส่ง accept_late ให้ API เอง แม้เคยเลือกปิดรับไว้ก่อนล้างวัน', () => {
+    expect(toInput(VALID).late_policy).toBe('accept_late')
+    expect(toInput({ ...VALID, latePolicy: 'closed_after_due' }).late_policy).toBe('accept_late')
+    expect(toInput({ ...VALID, dueAt: DUE, latePolicy: 'closed_after_due' }).late_policy).toBe(
+      'closed_after_due',
+    )
+  })
+
+  it('งานเดิมที่ไม่มีกำหนดส่ง: เปิดมาไม่นับว่าแก้ ; เพิ่มกำหนดส่งแล้วต้องเลือกเอง', () => {
+    const noDue = makeAssignment(2, { late_policy: 'closed_after_due' })
+    const form = formFromAssignment(noDue)
+    expect(isFormDirty(form, noDue)).toBe(false)
+    const withDue = { ...form, dueAt: DUE }
+    expect(validate(withDue, draft)).toEqual({ latePolicy: 'assignments.latePolicyRequired' })
+    expect(changedInput({ ...withDue, latePolicy: 'accept_late' }, noDue)).toEqual({
+      due_at: DUE.value,
+      late_policy: 'accept_late',
+    })
+  })
+
   it('หน้าสร้าง: ฟอร์มว่าง = ยังไม่แก้ ; วันที่เลือกค้าง = แก้แล้ว', () => {
     expect(isFormDirty(EMPTY_FORM, null)).toBe(false)
     expect(isFormDirty({ ...EMPTY_FORM, dueAt: { value: null, problem: 'incomplete' } }, null)).toBe(true)
+    // เลือกแล้วล้างกำหนดส่ง: ค่าที่ซ่อนอยู่ไม่ทำให้ถูกถามก่อนออก
+    expect(isFormDirty({ ...EMPTY_FORM, latePolicy: 'accept_late' }, null)).toBe(false)
   })
 })
 

@@ -4,7 +4,7 @@
  *
  *   โจทย์              ชื่องาน / โจทย์ (Markdown) / บท
  *   ไฟล์ประกอบโจทย์     AttachmentsField
- *   คะแนนและกำหนดส่ง    คะแนนเต็ม (ล็อกหลังตรวจคนแรก — งธ1) / กำหนดส่ง / ถ้าเลยกำหนดส่ง
+ *   คะแนนและกำหนดส่ง    คะแนนเต็ม (ล็อกหลังตรวจคนแรก — งธ1) / กำหนดส่ง / ถ้าเลยกำหนดส่ง (เมื่อมีกำหนดส่ง)
  *   ──────────── ร่าง: [บันทึกร่าง] [บันทึกและเผยแพร่]   เผยแพร่แล้ว: [บันทึก]
  *
  * - ตรวจไม่ผ่าน → โฟกัสช่อง / ไฟล์แรกที่ผิด (ฟอร์มยาวกว่าจอ) โดยหาจาก data-invalid ที่ครอบแต่ละช่อง / แถวไฟล์
@@ -18,6 +18,7 @@ import { Button, ConfirmDialog, DateTimeField, Select, StatusBadge, TextField } 
 import { useLeaveGuard } from '../../../lib/useLeaveGuard'
 import { CheckIcon, LockIcon } from '../icons'
 import { Section } from '../settings/SettingsSection'
+import { hasDueDate } from './assignmentValues'
 import { AttachmentsField } from './AttachmentsField'
 import { LatePolicyField } from './LatePolicyField'
 import { PastDueDialog } from './PastDueDialog'
@@ -201,14 +202,17 @@ export function AssignmentForm({ courseId, assignment, modules, readOnly, onSave
             onChange={(result) => editor.change('dueAt', result)}
           />
         </div>
-        <div data-invalid={!!errors.latePolicy}>
-          <LatePolicyField
-            value={form.latePolicy}
-            disabled={disabled}
-            error={messageOf('latePolicy')}
-            onChange={(value) => editor.change('latePolicy', value)}
-          />
-        </div>
+        {/* ไม่มีกำหนดส่ง = ไม่มีวันเลยกำหนด ค่านี้ไม่มีผล จึงไม่ถาม (block-6.md) */}
+        {hasDueDate(form) && (
+          <div data-invalid={!!errors.latePolicy}>
+            <LatePolicyField
+              value={form.latePolicy}
+              disabled={disabled}
+              error={messageOf('latePolicy')}
+              onChange={(value) => editor.change('latePolicy', value)}
+            />
+          </div>
+        )}
       </Section>
 
       {!readOnly && (

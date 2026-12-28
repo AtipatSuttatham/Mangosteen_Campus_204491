@@ -17,7 +17,10 @@ export type AssignmentForm = {
   module: string
   maxScore: string
   dueAt: DateTimeFieldResult
-  /** '' = ยังไม่เลือก — ไม่มีค่าเริ่มต้น เพราะมีผลว่าผู้เรียนส่งได้หรือไม่ได้ (block-6.md) */
+  /**
+   * '' = ยังไม่เลือก — ไม่มีค่าเริ่มต้น เพราะมีผลว่าผู้เรียนส่งได้หรือไม่ได้ (block-6.md)
+   * ใช้เฉพาะเมื่อ hasDueDate() — ไม่มีกำหนดส่งก็ไม่มีคำว่า "เลยกำหนด" ช่องนี้จึงซ่อนอยู่
+   */
   latePolicy: LatePolicy | ''
 }
 
@@ -33,6 +36,14 @@ export const EMPTY_FORM: AssignmentForm = {
   latePolicy: '',
 }
 
+/**
+ * เริ่มกรอกกำหนดส่งแล้วไหม (นับที่เลือกยังไม่ครบด้วย) — ใช้ตัดสินว่าต้องแสดงและบังคับเลือก "ถ้าเลยกำหนดส่ง" ไหม
+ * นับตั้งแต่ช่องแรกที่เลือก เพื่อให้ผู้สอนเห็นว่ามีเรื่องต้องเลือกต่อ ไม่ใช่โผล่มาหลังเลือกครบ 5 ช่อง
+ */
+export function hasDueDate(form: AssignmentForm): boolean {
+  return form.dueAt.value !== null || form.dueAt.problem !== null
+}
+
 export function formFromAssignment(assignment: Assignment): AssignmentForm {
   return {
     title: assignment.title,
@@ -41,7 +52,9 @@ export function formFromAssignment(assignment: Assignment): AssignmentForm {
     // "10.00" → "10" ; "2.50" → "2.5"
     maxScore: String(Number(assignment.max_score)),
     dueAt: { value: assignment.due_at, problem: null },
-    latePolicy: assignment.late_policy,
+    // งานที่ไม่มีกำหนดส่ง: ค่าในฐานข้อมูลเป็นค่าที่หน้าเว็บใส่ให้ (toInput) ไม่ใช่สิ่งที่ผู้สอนเลือก
+    // จึงเริ่มเป็น "ยังไม่เลือก" — เพิ่มกำหนดส่งภายหลังแล้วผู้สอนต้องเลือกเอง
+    latePolicy: assignment.due_at === null ? '' : assignment.late_policy,
   }
 }
 
@@ -70,7 +83,7 @@ export function validate(
     errors.maxScore = 'assignments.maxScoreInvalid'
   if (form.dueAt.problem)
     errors.dueAt = form.dueAt.problem === 'incomplete' ? 'quizzes.dateIncomplete' : 'quizzes.dateInvalid'
-  if (form.latePolicy === '') errors.latePolicy = 'assignments.latePolicyRequired'
+  if (hasDueDate(form) && form.latePolicy === '') errors.latePolicy = 'assignments.latePolicyRequired'
   return errors
 }
 
@@ -82,7 +95,8 @@ export function toInput(form: AssignmentForm): AssignmentInput {
     module: form.module === '' ? null : Number(form.module),
     max_score: form.maxScore.trim(),
     due_at: form.dueAt.value,
-    late_policy: form.latePolicy as LatePolicy,
+    // API บังคับให้มีค่าเสมอ ; ไม่มีกำหนดส่ง = ค่านี้ไม่มีผล จึงส่งค่าที่ตรงกับความจริง (ส่งได้เรื่อย ๆ)
+    late_policy: form.dueAt.value === null ? 'accept_late' : (form.latePolicy as LatePolicy),
   }
 }
 
@@ -95,7 +109,8 @@ export function changedInput(form: AssignmentForm, base: Assignment): Partial<As
   if (input.module !== base.module) changes.module = input.module
   if (Number(input.max_score) !== Number(base.max_score)) changes.max_score = input.max_score
   if (!sameTime(input.due_at, base.due_at)) changes.due_at = input.due_at
-  if (input.late_policy !== base.late_policy) changes.late_policy = input.late_policy
+  // ไม่มีกำหนดส่ง → ไม่เทียบ: งานเก่าที่เคยเลือก "ปิดรับทันที" ไว้จะกลายเป็น "แก้ค้าง" ทั้งที่ยังไม่ได้แตะ
+  if (input.due_at !== null && input.late_policy !== base.late_policy) changes.late_policy = input.late_policy
   return changes
 }
 
@@ -103,9 +118,10 @@ export function changedInput(form: AssignmentForm, base: Assignment): Partial<As
 export function isFormDirty(form: AssignmentForm, base: Assignment | null): boolean {
   if (form.dueAt.problem) return true
   if (base) return form.maxScore.trim() === '' || Object.keys(changedInput(form, base)).length > 0
+  // ไม่ดู latePolicy: เลือกได้เฉพาะเมื่อมีกำหนดส่ง (ซึ่งนับว่าแก้แล้ว) ; ล้างกำหนดส่งแล้วค่าที่ซ่อนอยู่ไม่นับ
   return (
     (Object.keys(EMPTY_FORM) as (keyof AssignmentForm)[]).some(
-      (key) => key !== 'dueAt' && form[key] !== EMPTY_FORM[key],
+      (key) => key !== 'dueAt' && key !== 'latePolicy' && form[key] !== EMPTY_FORM[key],
     ) || form.dueAt.value !== null
   )
 }
