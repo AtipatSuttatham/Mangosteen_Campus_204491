@@ -11,10 +11,11 @@
  *   ไม่ใช่ UTF-8 → backend ตอบ 409 → กล่องบอกเหตุผลให้ดาวน์โหลดแทน
  * - รูป: แสดงในหน้า ; PDF: ปุ่มเปิดในแท็บใหม่ ; อื่น ๆ (.docx / .zip / .ipynb): ดาวน์โหลดอย่างเดียว
  * ตัวอักษรสีเดียว ไม่ลงสีโค้ด (board ไม่มีสี — ไม่เพิ่มไลบรารี ; block-6.md)
+ * สลับไฟล์แล้วหน้าไม่เลื่อนเอง: กล่องเนื้อไฟล์ไม่หดลงกว่าที่เคยสูง (ดู showFile — ขั้น 6.15)
  * เลขบรรทัดซ่อนจากโปรแกรมอ่านหน้าจอ (aria-hidden) — อ่านแค่เนื้อโค้ด
  */
 import { useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../../api/client'
 import { errorMessage } from '../../../api/errors'
@@ -36,8 +37,21 @@ const PREVIEW_CODES: readonly string[] = ['file_preview_unavailable', 'file_prev
 export function FileViewer({ courseId, files }: { courseId: string; files: SubmissionFile[] }) {
   const { t } = useTranslation()
   const [index, setIndex] = useState(0)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [minHeight, setMinHeight] = useState(0)
   const file = files[Math.min(index, files.length - 1)]
   if (!file) return null
+
+  /**
+   * สลับไฟล์ โดยจำความสูงของกล่องเนื้อไฟล์ตอนนี้ไว้เป็นความสูงขั้นต่ำ
+   * ทำไม: ไฟล์ใหม่สั้นกว่า (หรือยังขึ้น "กำลังโหลด") → หน้าสั้นลงกว่าตำแหน่งที่เลื่อนอยู่ → เบราว์เซอร์ดึงหน้าขึ้นเอง
+   * ผู้สอนจึงหลุดจากจุดที่กำลังดู ; ความสูงที่วัดได้รวมขั้นต่ำเดิมแล้ว จึงมีแต่เท่าเดิมหรือสูงขึ้น
+   * เริ่มนับใหม่เมื่อเปลี่ยนงานที่ส่ง (key ของ FileViewer ใน GradingPanel)
+   */
+  function showFile(position: number) {
+    setMinHeight(bodyRef.current?.offsetHeight ?? 0)
+    setIndex(position)
+  }
 
   return (
     <div className="overflow-hidden rounded-[12px] border border-line bg-surface">
@@ -53,7 +67,7 @@ export function FileViewer({ courseId, files }: { courseId: string; files: Submi
               key={item.id}
               type="button"
               aria-pressed={on}
-              onClick={() => setIndex(position)}
+              onClick={() => showFile(position)}
               className={
                 'inline-flex h-11 shrink-0 cursor-pointer items-center gap-[7px] rounded-t-[8px] border-0 px-2 ' +
                 `text-[13px] whitespace-nowrap lg:px-[13px] lg:text-[13.5px] ${FOCUS} ` +
@@ -84,7 +98,9 @@ export function FileViewer({ courseId, files }: { courseId: string; files: Submi
         </a>
       </div>
       {/* key = ไฟล์: สลับไฟล์แล้วตัวแสดงเริ่มใหม่ (ตำแหน่งเลื่อน / สถานะโหลดไม่ติดจากไฟล์ก่อน) */}
-      <FileBody key={file.id} courseId={courseId} file={file} />
+      <div ref={bodyRef} style={{ minHeight }}>
+        <FileBody key={file.id} courseId={courseId} file={file} />
+      </div>
     </div>
   )
 }
