@@ -1,7 +1,7 @@
 /**
  * test ของ Markdown (ขั้น 3.7): แสดงรูปแบบพื้นฐาน + ปลอดภัยกับข้อความที่ผู้ใช้กรอก
  */
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Markdown } from './Markdown'
 
@@ -61,5 +61,30 @@ describe('Markdown', () => {
 
     expect(screen.getByRole('heading', { name: 'ใหญ่' }).tagName).toBe('H5')
     expect(screen.getByRole('heading', { name: 'เล็ก' }).tagName).toBe('H6')
+  })
+
+  it('บล็อกที่ระบุภาษา ลงสีแต่ละส่วน และตัวโค้ดไม่เปลี่ยน (ขั้น 6.18)', async () => {
+    const code = 'for i in range(3):\n    print("ขนมปัง",  25)  # แสดงราคา\n'
+    const { container } = render(<Markdown text={'```python\n' + code + '```'} />)
+
+    // ระหว่างรอไฟล์ตัวลงสี โค้ดต้องอ่านได้แล้ว
+    expect(container.querySelector('pre')!.textContent).toBe(code)
+    await waitFor(() => expect(container.querySelector('.hljs-keyword')).toHaveTextContent('for'))
+    expect(container.querySelector('.hljs-string')).toHaveTextContent('"ขนมปัง"')
+    expect(container.querySelector('.hljs-comment')).toHaveTextContent('# แสดงราคา')
+    expect(container.querySelector('pre')!.textContent).toBe(code)
+  })
+
+  it('บล็อกที่ไม่ระบุภาษา หรือภาษาที่ไม่รู้จัก แสดงเป็นสีเดียว ไม่เดาภาษาเอง (ขั้น 6.18)', async () => {
+    const { container } = render(
+      <Markdown text={'```python\nx = 1\n```\n\n```\nfor a in b\n```\n\n```nolang\nfor c in d\n```'} />,
+    )
+
+    // บล็อกแรกลงสีแล้ว = ตัวลงสีทำงานแล้ว จึงสรุปได้ว่าอีก 2 บล็อกตั้งใจไม่ลงสี
+    await waitFor(() => expect(container.querySelector('.hljs-number')).toBeInTheDocument())
+    const [, plain, unknown] = container.querySelectorAll('pre')
+    expect(plain!.querySelector('span')).toBeNull()
+    expect(unknown!.querySelector('span')).toBeNull()
+    expect(unknown).toHaveTextContent('for c in d')
   })
 })

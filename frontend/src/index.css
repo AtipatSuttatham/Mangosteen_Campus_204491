@@ -74,6 +74,25 @@
   --color-mute: #5f4c59;
   --color-mute-soft: #efe7ec;
 
+  /* --- สีของโค้ด (ชุด ก "สีมังคุด" — ผู้ใช้เลือก 2026-12-29 ขั้น 6.18 ; docs/decisions/block-5.md) ---
+     ชุดปกติใช้บนพื้นอ่อน (canvas) ; ชุด -dark ใช้บนพื้นม่วงเข้ม (brand-hover) ของโจทย์แบบทดสอบ
+     ทุกสีต้องต่างจากพื้นอย่างน้อย 4.5:1 — theme.test.ts จะแดงถ้าจางเกินไป */
+  /* คำสั่งของภาษา เช่น def, for, return */
+  --color-code-keyword: #8a2a75;
+  --color-code-keyword-dark: #f4b6d9;
+  /* ข้อความในเครื่องหมายคำพูด */
+  --color-code-string: #335a28;
+  --color-code-string-dark: #b9d8a9;
+  /* ตัวเลขและค่าคงที่ เช่น 25, True */
+  --color-code-number: #8a4b12;
+  --color-code-number-dark: #f5c98a;
+  /* ชื่อฟังก์ชัน เช่น print, range */
+  --color-code-name: #4a3f9a;
+  --color-code-name-dark: #c9c4ff;
+  /* หมายเหตุในโค้ด (# ...) */
+  --color-code-comment: #6b5866;
+  --color-code-comment-dark: #bfa6b8;
+
   /* --- มุมโค้ง --- */
   /* ปุ่มและช่องกรอก */
   --radius-control: 8px;
@@ -129,5 +148,53 @@
   }
   a:hover {
     color: var(--color-brand-hover);
+  }
+}
+
+/* --- สีของบล็อกโค้ดใน Markdown (ขั้น 6.18) ---
+   ชื่อ class hljs-* มาจาก rehype-highlight (รายชื่อ: https://highlightjs.readthedocs.io/en/latest/css-classes-reference.html)
+   ส่วนที่ไม่อยู่ในรายการใช้สีตัวอักษรปกติของบล็อก */
+@layer components {
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-tag,
+  .hljs-name {
+    color: var(--color-code-keyword);
+  }
+  .hljs-string,
+  .hljs-regexp {
+    color: var(--color-code-string);
+  }
+  .hljs-number,
+  .hljs-literal,
+  .hljs-symbol {
+    color: var(--color-code-number);
+  }
+  .hljs-title,
+  .hljs-built_in,
+  .hljs-type,
+  .hljs-meta,
+  .hljs-attr,
+  .hljs-attribute {
+    color: var(--color-code-name);
+  }
+  .hljs-comment {
+    color: var(--color-code-comment);
+  }
+  /* ตัวแปรใน f-string เช่น f"ราคา {price}" — กลับเป็นสีปกติ ให้เห็นว่าไม่ใช่ข้อความ */
+  .hljs-subst {
+    color: var(--color-ink);
+  }
+
+  /* บล็อกโค้ดบนพื้นม่วงเข้ม: สลับค่าสีทั้งชุดที่นี่ที่เดียว (ใส่ class ที่กล่องที่ครอบ) */
+  .code-on-dark {
+    --color-code-keyword: var(--color-code-keyword-dark);
+    --color-code-string: var(--color-code-string-dark);
+    --color-code-number: var(--color-code-number-dark);
+    --color-code-name: var(--color-code-name-dark);
+    --color-code-comment: var(--color-code-comment-dark);
+  }
+  .code-on-dark .hljs-subst {
+    color: var(--color-surface);
   }
 }

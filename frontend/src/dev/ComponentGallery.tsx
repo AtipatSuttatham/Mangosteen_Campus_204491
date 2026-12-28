@@ -34,6 +34,7 @@ import {
   TextField,
 } from '../components/ui'
 import { formatDateTime } from '../lib/datetime'
+import { QuestionText } from '../pages/courses/studentQuizzes/questionParts'
 
 /** สีทั้งหมดของระบบ (ชื่อตรงกับ --color-* ใน index.css) */
 const COLOR_TOKENS = [
@@ -433,6 +434,11 @@ export default function ComponentGallery() {
       {/* ข้อความ Markdown (ขั้น 3.7) — คำอธิบายรายวิชา ; HTML ดิบไม่แสดง (บรรทัดสุดท้ายของตัวอย่าง) */}
       <Section title={t('devGallery.markdown')}>
         <Markdown text={t('devGallery.markdownSample')} className="max-w-[720px]" />
+        {/* สีของโค้ด (ขั้น 6.18) บนพื้น 2 แบบ: พื้นอ่อน (บทเรียน / หน้าผู้สอน) และพื้นม่วงเข้ม (โจทย์แบบทดสอบ) */}
+        <div className="mt-4 grid max-w-[720px] grid-cols-1 gap-4 lg:grid-cols-2">
+          <Markdown text={t('devGallery.codeSample')} />
+          <QuestionText text={t('devGallery.codeSample')} />
+        </div>
       </Section>
 
       {/* ตราสัญลักษณ์: บนพื้นม่วง (แบบ sidebar) และบนพื้นสว่าง */}
