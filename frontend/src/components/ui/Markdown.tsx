@@ -7,11 +7,14 @@
  * - ลิงก์ที่ไม่ปลอดภัย (javascript: ฯลฯ) react-markdown ล้างให้เอง (urlTransform ค่าเริ่มต้น)
  * - ลิงก์เปิดแท็บใหม่ + rel="noopener noreferrer"
  *
+ * บล็อกโค้ดที่พิมพ์ติดกับ ``` จัดให้ก่อนแสดง (codeFences.ts) — ไม่งั้นโค้ดบรรทัดแรกหายไปเงียบ ๆ
+ *
  * หน้าตา: ใช้ token ของระบบ ; หัวข้อใน Markdown ทุกระดับแสดงเป็น h3 / h4 (หรือระดับที่กำหนดด้วย headingLevel)
  * (หน้าจอมี h1 / h2 ของตัวเองอยู่แล้ว — ไม่ให้ข้อความของผู้ใช้แทรกลำดับหัวข้อของหน้า)
  */
 import type { ComponentProps } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import { normalizeCodeFences } from './codeFences'
 
 /** ระดับหัวข้อที่ใช้แทน # / ## (ตัวรอง ### ลงไปใช้ระดับถัดไป) — 2 ใช้ใต้ h1 ของหน้าโดยตรง (ขั้น 5.6 ก หน้าก่อนเริ่มทำ) */
 type HeadingBase = 2 | 3 | 4 | 5
@@ -106,7 +109,7 @@ export function Markdown({ text, className = '', headingLevel = 3 }: MarkdownPro
   return (
     <div className={`flex flex-col gap-2.5 text-[15px] leading-[1.7] break-words ${className}`}>
       <ReactMarkdown skipHtml components={COMPONENTS_BY_LEVEL[headingLevel]}>
-        {text}
+        {normalizeCodeFences(text)}
       </ReactMarkdown>
     </div>
   )
