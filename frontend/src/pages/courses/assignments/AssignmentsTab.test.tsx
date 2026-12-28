@@ -75,7 +75,7 @@ describe('รายการงาน', () => {
     expect(screen.getByText('รอตรวจ 26 ชิ้น')).toBeInTheDocument()
   })
 
-  it('งานร่างไม่บอกจำนวนคนส่ง ; ไม่มีกำหนดส่งจึงไม่บอกเรื่องส่งช้า ; ลบได้เฉพาะงานที่ไม่เคยเผยแพร่', async () => {
+  it('งานร่างไม่บอกจำนวนคนส่ง ; ไม่มีกำหนดส่งจึงไม่บอกเรื่องส่งช้า ; ปุ่มลบตาม can_delete', async () => {
     renderTab()
     const draft = within(await row('งานร่าง'))
     expect(draft.getByText('ไม่มีกำหนดส่ง')).toBeInTheDocument()
@@ -140,6 +140,15 @@ describe('ปุ่มในแถว', () => {
     expect(api.runAssignmentAction).not.toHaveBeenCalled()
     await user.click(dialog.getByRole('button', { name: 'เผยแพร่ตามนี้' }))
     await waitFor(() => expect(api.runAssignmentAction).toHaveBeenCalledTimes(1))
+  })
+
+  it('มีคนส่งเข้ามาก่อนกดยืนยันลบ → บอกเหตุผลในหน้าต่าง งานยังอยู่', async () => {
+    api.deleteAssignment.mockRejectedValue(new ApiError(409, 'assignment_has_submissions'))
+    const { user } = renderTab()
+    await user.click(within(await row('งานร่าง')).getByRole('button', { name: 'ลบ งานร่าง' }))
+    const dialog = within(screen.getByRole('alertdialog'))
+    await user.click(dialog.getByRole('button', { name: 'ลบงาน' }))
+    expect(await dialog.findByText(/มีผู้เรียนส่งงานนี้แล้วจึงลบไม่ได้/)).toBeInTheDocument()
   })
 
   it('ลบสำเร็จ → แถบเขียว + โฟกัสหัวข้อ (แถวที่โฟกัสอยู่หายไปแล้ว — กภ1)', async () => {

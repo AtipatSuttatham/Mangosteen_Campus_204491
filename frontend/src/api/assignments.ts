@@ -109,8 +109,8 @@ export function runAssignmentAction(
 }
 
 /**
- * ลบงานที่ไม่เคยเผยแพร่ (ไฟล์แนบหายตาม)
- * @throws ApiError assignment_was_published / assignment_read_only / course_closed
+ * ลบงานที่ไม่ได้เผยแพร่อยู่และไม่มีคนส่ง (ไฟล์แนบหายตาม)
+ * @throws ApiError assignment_is_published / assignment_has_submissions / assignment_read_only / course_closed
  */
 export function deleteAssignment(courseId: string, assignmentId: number): Promise<void> {
   return apiFetch<void>(`${assignmentsPath(courseId)}${assignmentId}/`, { method: 'DELETE' })
