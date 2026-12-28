@@ -171,7 +171,8 @@ raise ApiError("quiz_time_over", status_code=409)
 | `assignment_read_only` | 403 | งาน: ผู้ดูแลระบบสั่งสร้าง / แก้ / เผยแพร่ / ลบ / แนบไฟล์ — ดูได้อย่างเดียว (§13) | 6 |
 | `assignment_max_score_locked` | 409 | งาน: เปลี่ยนคะแนนเต็มหลังตรวจแล้วอย่างน้อย 1 คน (งธ1) (§13) | 6 |
 | `assignment_empty` | 409 | งาน: เผยแพร่ หรือแก้งานที่เผยแพร่อยู่ จนไม่มีทั้งโจทย์และไฟล์แนบ (งผ1) (§13) | 6 |
-| `assignment_was_published` | 409 | งาน: ลบงานที่เคยเผยแพร่ (รวมที่ยกเลิกเผยแพร่แล้ว) (§13) | 6 |
+| `assignment_is_published` | 409 | งาน: ลบงานที่เผยแพร่อยู่ — ต้องยกเลิกเผยแพร่ก่อน (§13) | 6 |
+| `assignment_has_submissions` | 409 | งาน: ลบงานที่มีผู้เรียนส่งแล้ว รวมคนที่ถอนไปแล้ว (§13) | 6 |
 | `assignment_attachment_limit` | 409 | งาน: ไฟล์ประกอบโจทย์เกิน 10 ไฟล์ (งป1) (§13.3) | 6 |
 | `assignment_file_type_not_allowed` | 400 | งาน: นามสกุลที่แนบเป็นโจทย์ไม่ได้ (งฝ1) (§13.3) | 6 |
 | `assignment_not_published` | 409 | ผู้เรียน: ส่งงานที่ผู้สอนยกเลิกเผยแพร่แล้ว (§14) | 6 |
@@ -701,7 +702,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 | `PATCH assignments/{assignment_id}/` | ช่องเดียวกับ POST (ส่งเฉพาะที่แก้) | 200 `assignment` | 409 `assignment_max_score_locked` / `assignment_empty` |
 | `POST assignments/{assignment_id}/publish/` | – | 200 — ครั้งแรกตั้ง `published_at` ; เป็นอยู่แล้ว = 200 | 409 `assignment_empty` |
 | `POST assignments/{assignment_id}/unpublish/` | – | 200 — `published_at` และงานที่ส่งแล้วคงไว้ | 403 / 404 / 409 |
-| `DELETE assignments/{assignment_id}/` | – | 204 — ไฟล์แนบหายตาม | 409 `assignment_was_published` |
+| `DELETE assignments/{assignment_id}/` | – | 204 — ไฟล์แนบหายตาม | 409 `assignment_is_published` / `assignment_has_submissions` |
 | `POST assignments/{assignment_id}/attachments/` | multipart `{file}` — 1 ไฟล์ต่อคำขอ | 201 `attachment` ต่อท้าย | §13.3 |
 | `DELETE assignment-attachments/{attachment_id}/` | – | 204 — ไฟล์จริงลบหลังบันทึกเสร็จ | 409 `assignment_empty` |
 
@@ -712,7 +713,7 @@ cookie ตั้งค่า: `HttpOnly` ; `Path=/api/v1/auth/` (ส่งเฉ
 - `assignment` = `{id, title, description, module, module_title, max_score, due_at, late_policy, is_published, published_at, attachments: [attachment], student_count, submitted_count, pending_count, graded_count, max_score_locked, can_delete, created_at, updated_at}` — รายการและรายละเอียดใช้รูปแบบเดียวกัน
   - `student_count` / `submitted_count` / `pending_count` (รอตรวจ) นับเฉพาะผู้เรียนที่ยังเรียนอยู่ — ไม่งั้นได้ "ส่งแล้ว 43 / 42 คน"
   - `graded_count` นับทุกคนที่ตรวจแล้ว **รวมคนที่ถอนแล้ว** เพราะใช้ตัดสิน `max_score_locked` — จึงอาจไม่เท่ากับ `submitted_count - pending_count`
-  - `can_delete` = ไม่เคยเผยแพร่
+  - `can_delete` = ไม่ได้เผยแพร่อยู่ + ไม่มีคนส่ง (นับคนที่ถอนแล้วด้วย จึงอาจเป็น `false` ทั้งที่ `submitted_count` = 0)
 - `attachment` = `{id, file_name, file_size, mime_type, file_link, download_link}` — ความหมายเดียวกับเนื้อหา (§10.2)
 
 ### 13.3 ไฟล์ประกอบโจทย์ (`assignments/file_types.py`)
