@@ -15,7 +15,7 @@ import * as gradingApi from '../../../api/grading'
 import * as authContext from '../../../auth/AuthContext'
 import AssignmentPage from '../assignments/AssignmentPage'
 import AssignmentSettingsTab from '../assignments/AssignmentSettingsTab'
-import { makeAssignment } from '../assignments/testData'
+import { makeAssignment, makeAttachment } from '../assignments/testData'
 import { makeCourse } from '../testUtils'
 import SubmissionsTab from './SubmissionsTab'
 import { makeDetail, makeGradingSubmission, makeRoster, makeRow } from './testData'
@@ -155,6 +155,24 @@ describe('ให้คะแนน', () => {
     const code = await screen.findByRole('group', { name: 'เนื้อหาไฟล์ calculate_gpa.py' })
     expect(within(code).getByText('print(2)')).toBeInTheDocument()
     expect(within(code).getByText('2')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('สลับไฟล์แล้วกล่องเนื้อไฟล์ไม่หดลง — หน้าจึงไม่เลื่อนเอง (ขั้น 6.15)', async () => {
+    const files = [
+      { ...makeAttachment(901, 'long.py'), mime_type: 'text/x-python' },
+      { ...makeAttachment(902, 'short.zip'), mime_type: 'application/zip' },
+    ]
+    api.fetchGradingDetail.mockImplementation(async (_course, _assignment, id) =>
+      detailOf(id, makeGradingSubmission({ files })),
+    )
+    const { user } = renderTab('submissions/670510002')
+    const code = await screen.findByRole('group', { name: 'เนื้อหาไฟล์ long.py' })
+    // jsdom ไม่จัดวางหน้าจอ ความสูงเป็น 0 เสมอ → จำลองว่าไฟล์แรกสูง 560px
+    const body = code.parentElement!
+    vi.spyOn(body, 'offsetHeight', 'get').mockReturnValue(560)
+    await user.click(screen.getByRole('button', { name: 'short.zip' }))
+    expect(screen.queryByRole('group', { name: 'เนื้อหาไฟล์ long.py' })).not.toBeInTheDocument()
+    expect(body).toHaveStyle({ minHeight: '560px' })
   })
 
   it('คะแนนเกินคะแนนเต็ม → บอกใต้ช่อง ไม่ส่ง', async () => {

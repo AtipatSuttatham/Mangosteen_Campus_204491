@@ -610,6 +610,7 @@ Mangosteen_Campus_204491/
 │       │       └── ui.test.tsx     test ของคอมโพเนนต์พื้นฐานทั้งหมด (พฤติกรรม + การเข้าถึง)
 │       │   └── brand/        ภาพประกอบของแบรนด์ (คัดลอกรูปทรงจาก canvas — aria-hidden)
 │       │       ├── CalyxPattern.tsx          ลายกลีบเลี้ยงเส้นบาง สีตาม class (แผงม่วง / ลายจางพื้นหลัง)
+│       │       ├── CalyxPattern.test.tsx     test ว่าลายไม่ทำให้หน้าเลื่อนเอง (overflow-anchor)
 │       │       └── MangosteenIllustration.tsx  ภาพผ่ามังคุด (หน้าเข้าสู่ระบบจอใหญ่)
 │       ├── dev/              หน้าสำหรับนักพัฒนา (เฉพาะโหมดพัฒนา ไม่อยู่ในไฟล์ที่ deploy)
 │       │   ├── ComponentGallery.tsx  /dev/components หน้ารวมตัวอย่างคอมโพเนนต์
