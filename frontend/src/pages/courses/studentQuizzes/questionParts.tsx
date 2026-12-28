@@ -19,8 +19,9 @@ export function QuestionText({ text }: { text: string }) {
       text={text}
       headingLevel={3}
       // บล็อกโค้ดในโจทย์เป็นพื้นม่วงเข้มตาม board (โจทย์วิชาเขียนโปรแกรมมีโค้ดบ่อย — อ่านง่ายกว่าพื้นอ่อน)
+      // code-on-dark (index.css) = สลับสีโค้ดเป็นชุดสว่าง ; พื้นเข้มต้องใช้คู่กันเสมอ ไม่งั้นสีจมหายไปกับพื้น
       className={
-        'mt-2.5 text-base font-medium lg:text-[17px] lg:leading-[1.65] ' +
+        'code-on-dark mt-2.5 text-base font-medium lg:text-[17px] lg:leading-[1.65] ' +
         '[&_pre]:bg-brand-hover [&_pre]:px-5 [&_pre]:py-4 [&_pre]:text-[15px] [&_pre]:leading-[1.75] [&_pre]:font-normal [&_pre]:text-white'
       }
     />

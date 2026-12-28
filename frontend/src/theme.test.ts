@@ -35,4 +35,12 @@ describe('สีในธีม', () => {
   it.each(['surface', 'canvas-soft', 'canvas'])('ขอบช่องกรอกต่างจากพื้น %s อย่างน้อย 3:1', (background) => {
     expect(contrast(color('field'), color(background))).toBeGreaterThanOrEqual(3)
   })
+
+  it.each(['keyword', 'string', 'number', 'name', 'comment'])(
+    'สีโค้ด %s อ่านออกบนพื้นทั้งสองแบบ (ตัวอักษรต้องต่างจากพื้นอย่างน้อย 4.5:1 — WCAG 1.4.3)',
+    (part) => {
+      expect(contrast(color(`code-${part}`), color('canvas'))).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(color(`code-${part}-dark`), color('brand-hover'))).toBeGreaterThanOrEqual(4.5)
+    },
+  )
 })
