@@ -3,7 +3,7 @@ API งานที่มอบหมายฝั่งผู้สอน (ข�
 
 ที่อยู่ทั้งหมดอยู่ใต้ /api/v1/courses/{id วิชา}/ :
 - assignments/                            GET รายการ + ตัวเลขสรุป / POST สร้าง (ร่าง)
-- assignments/{id}/                       GET รายละเอียด / PATCH แก้ / DELETE ลบ (เฉพาะที่ไม่เคยเผยแพร่)
+- assignments/{id}/                       GET รายละเอียด / PATCH แก้ / DELETE ลบ (ร่างที่ไม่มีคนส่ง)
 - assignments/{id}/publish/ · unpublish/  เผยแพร่ / ยกเลิกการเผยแพร่
 - assignments/{id}/attachments/           POST แนบไฟล์โจทย์ 1 ไฟล์
 - assignment-attachments/{id}/            DELETE ลบไฟล์แนบ
@@ -75,7 +75,7 @@ class AssignmentDetailView(APIView):
     PATCH  …/assignments/{id}/   แก้ (ส่งเฉพาะช่องที่แก้)
            แก้คะแนนเต็มหลังตรวจแล้ว → 409 assignment_max_score_locked
     DELETE …/assignments/{id}/   ลบ → 204 + AuditLog delete
-           เคยเผยแพร่แล้ว → 409 assignment_was_published
+           เผยแพร่อยู่ → 409 assignment_is_published ; มีคนส่งแล้ว → 409 assignment_has_submissions
     """
 
     permission_classes = [IsAuthenticated]
@@ -110,7 +110,7 @@ class AssignmentDetailView(APIView):
 class AssignmentActionView(APIView):
     """
     POST …/assignments/{id}/publish/     เผยแพร่ ; ไม่มีทั้งโจทย์และไฟล์แนบ → 409 assignment_empty
-    POST …/assignments/{id}/unpublish/   ยกเลิกการเผยแพร่ (ยังนับว่าเคยเผยแพร่ → ลบไม่ได้)
+    POST …/assignments/{id}/unpublish/   ยกเลิกการเผยแพร่ (ไม่มีคนส่ง → ลบได้)
     ทำซ้ำสถานะเดิม = 200 เหมือนกัน
     """
 

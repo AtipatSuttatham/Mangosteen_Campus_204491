@@ -19,6 +19,7 @@ from assignments.models import Assignment, Submission
 from assignments.tests.conftest import assignments_url, make_assignment, make_submission
 from audit.models import AuditAction, AuditLog
 from content.models import Module
+from enrollment.models import Enrollment
 
 pytestmark = pytest.mark.django_db
 
@@ -200,7 +201,7 @@ def test_publish_keeps_first_publish_time(teacher_client: APIClient, course: Cou
     assert teacher_client.post(publish).status_code == 200
 
     hidden = teacher_client.post(unpublish)
-    assert (hidden.data["is_published"], hidden.data["can_delete"]) == (False, False)
+    assert (hidden.data["is_published"], hidden.data["can_delete"]) == (False, True)
     assert teacher_client.post(publish).data["published_at"] == first.data["published_at"]
 
 
@@ -241,9 +242,40 @@ def test_delete_draft_writes_audit_log(
     assert log.changes == {"title": ["งานทดลอง", None], "attachment_count": [0, None]}
 
 
-def test_ever_published_cannot_be_deleted(teacher_client: APIClient, course: Course) -> None:
-    """ยกเลิกเผยแพร่แล้วก็ยังลบไม่ได้"""
-    assignment = make_assignment(course, published_at=timezone.now())
-    response = teacher_client.delete(assignments_url(course, f"{assignment.pk}/"))
-    assert (response.status_code, response.data["code"]) == (409, "assignment_was_published")
+def test_unpublish_before_delete(teacher_client: APIClient, course: Course) -> None:
+    """เผยแพร่อยู่ลบไม่ได้ ; ยกเลิกเผยแพร่แล้วไม่มีคนส่ง → ลบได้ + จดประวัติ"""
+    assignment = make_assignment(
+        course, description="โจทย์", is_published=True, published_at=timezone.now()
+    )
+    url = assignments_url(course, f"{assignment.pk}/")
+    response = teacher_client.delete(url)
+    assert (response.status_code, response.data["code"]) == (409, "assignment_is_published")
     assert Assignment.objects.exists() and not AuditLog.objects.exists()
+
+    teacher_client.post(f"{url}unpublish/")
+    assert teacher_client.delete(url).status_code == 204
+    assert not Assignment.objects.exists()
+    assert AuditLog.objects.get().action == AuditAction.DELETE
+
+
+@pytest.mark.parametrize("enrollment_status", ["active", "dropped"])
+def test_submitted_assignment_cannot_be_deleted(
+    teacher_client: APIClient, course: Course, student: User, enrollment_status: str
+) -> None:
+    """มีคนส่งแล้วลบไม่ได้ แม้ยกเลิกเผยแพร่ หรือคนส่งถอนไปแล้ว (งานและคะแนนของเขายังเป็นหลักฐาน)"""
+    Enrollment.objects.create(
+        course=course,
+        student=student,
+        status=enrollment_status,
+        dropped_at=timezone.now() if enrollment_status == "dropped" else None,
+    )
+    assignment = make_assignment(course, published_at=timezone.now())
+    submission = make_submission(assignment, student)
+    url = assignments_url(course, f"{assignment.pk}/")
+    assert teacher_client.get(url).data["can_delete"] is False
+
+    response = teacher_client.delete(url)
+
+    assert (response.status_code, response.data["code"]) == (409, "assignment_has_submissions")
+    assert Submission.objects.filter(pk=submission.pk).exists()
+    assert not AuditLog.objects.exists()

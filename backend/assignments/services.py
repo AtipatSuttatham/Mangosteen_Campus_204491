@@ -8,8 +8,9 @@
   (ส่งค่าเดิมมาด้วยได้ เพราะฟอร์มส่งทุกช่องพร้อมกัน — ล็อกเฉพาะเมื่อค่าเปลี่ยนจริง)
 - **งานที่เผยแพร่อยู่ต้องมีโจทย์หรือไฟล์แนบอย่างน้อย 1 อย่าง** (งผ1) → 409 assignment_empty ; ตรวจทั้งตอน
   เผยแพร่และตอนแก้ / ลบไฟล์หลังเผยแพร่ ไม่งั้นเผยแพร่แล้วลบโจทย์ทิ้งก็ได้งานเปล่าเหมือนเดิม
-- published_at = เวลาเผยแพร่ครั้งแรก ตั้งครั้งเดียว ไม่ล้างตอนยกเลิก → ลบได้เฉพาะงานที่ไม่เคยเผยแพร่
-  (assignment_was_published) เพราะผู้เรียนอาจเห็น / ส่งไปแล้ว
+- published_at = เวลาเผยแพร่ครั้งแรก ตั้งครั้งเดียว ไม่ล้างตอนยกเลิก (ไม่ใช้ตัดสินการลบ — ต่างจากแบบทดสอบ)
+- **ลบได้เมื่อไม่ได้เผยแพร่อยู่และไม่มีคนส่ง** แม้เคยเผยแพร่ (block-6.md 2026-12-29) → 409
+  assignment_is_published / assignment_has_submissions
 - แก้กำหนดส่งภายหลังไม่เปลี่ยน Submission.is_late ของคนที่ส่งไปแล้ว (block-6.md — เก็บไว้ ไม่คำนวณสด)
 - AuditLog จดเฉพาะการลบงาน พร้อมรหัสวิชาในชื่อ (แบบเดียวกับแบบทดสอบ) เพราะหลังลบแล้วสืบกลับไม่ได้
 """
@@ -39,6 +40,7 @@ def with_summary(course: Course) -> QuerySet[Assignment]:
     งานทั้งหมดของวิชา + ตัวเลขที่แท็บงานใช้ ("ส่งแล้ว 38 / 42 คน", "รอตรวจ 26") ตามลำดับที่สร้าง
     - student_count / submitted_count / pending_count นับเฉพาะผู้เรียนที่ยังเรียนอยู่
       (คนที่ถอนแล้วยังมีงานเก็บไว้ ถ้านับด้วยจะได้ "ส่งแล้ว 43 / 42 คน")
+    - total_submissions นับทุกคนรวมที่ถอนแล้ว ใช้ตัดสินว่าลบได้ไหม (ไม่ส่งให้หน้าเว็บ)
     - graded_count นับทุกคนรวมที่ถอนแล้ว เพราะใช้ตัดสินการล็อกคะแนนเต็ม (งธ1) — คะแนนของเขายังอยู่
     จำนวนคำสั่งฐานข้อมูลคงที่ ไม่ว่ามีกี่งาน
     """
@@ -50,6 +52,7 @@ def with_summary(course: Course) -> QuerySet[Assignment]:
         .prefetch_related("attachments")
         .annotate(
             student_count=Value(active.count()),
+            total_submissions=Count("submissions"),
             submitted_count=Count("submissions", filter=enrolled),
             pending_count=Count(
                 "submissions",
@@ -120,13 +123,22 @@ def unpublish_assignment(assignment: Assignment) -> None:
 
 
 def delete_assignment(user: User, course: Course, assignment: Assignment) -> None:
-    """ลบงานที่ไม่เคยเผยแพร่ (ไฟล์แนบหายตามหลังบันทึกเสร็จ — signals.py) + จด AuditLog delete"""
-    # มีคนส่งแล้วต้องเคยเผยแพร่เสมอ ; ตรวจ submissions ด้วยเพื่อตอบ 409 แทน ProtectedError (500)
-    # ถ้าข้อมูลผิดปกติ
-    if assignment.published_at is not None or assignment.submissions.exists():
+    """
+    ลบงานที่ไม่ได้เผยแพร่อยู่และไม่มีคนส่ง (ไฟล์แนบหายตามหลังบันทึกเสร็จ — signals.py) + จด AuditLog delete
+    เรียกหลังล็อกแถวงาน — การส่งงานล็อกแถวเดียวกัน จึงไม่มีงานที่ส่งเข้ามาระหว่างตรวจกับลบ
+    """
+    # ต้องยกเลิกเผยแพร่ก่อน: ผู้เรียนอาจกำลังเตรียมส่งอยู่ และกันการกดลบพลาด
+    if assignment.is_published:
         raise ApiError(
-            "assignment_was_published",
-            "An assignment that has ever been published cannot be deleted.",
+            "assignment_is_published",
+            "Unpublish the assignment before deleting it.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    # นับทุกคนรวมที่ถอนแล้ว — งานและคะแนนของเขายังเป็นหลักฐาน (ฐานข้อมูลกันซ้ำด้วย PROTECT)
+    if assignment.submissions.exists():
+        raise ApiError(
+            "assignment_has_submissions",
+            "An assignment with submissions cannot be deleted.",
             status_code=status.HTTP_409_CONFLICT,
         )
     log_action(
