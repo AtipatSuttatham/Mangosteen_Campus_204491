@@ -2,7 +2,7 @@
  * แถวงาน 1 ชิ้นในแท็บงานของผู้เรียน (ขั้น 6.5 ข) — ตาม board "แท็บงาน (ผู้เรียน)" จอใหญ่ + มือถือ
  *
  *   จอใหญ่:  [27 พ.ย.] ชื่องาน                                  [⏱ เหลืออีก 2 วัน]  ›
- *                      บทที่ 4  10 คะแนน  กำหนดส่ง 23:59              (ส่งเมื่อ … / มีข้อเสนอแนะ)
+ *                      ชื่อบท  10 คะแนน  กำหนดส่ง 23:59              (ส่งเมื่อ … / มีข้อเสนอแนะ)
  *   มือถือ:  [27 พ.ย.] ชื่องาน / รายละเอียด / ป้าย — ไม่มีลูกศร (ทั้งการ์ดกดได้อยู่แล้ว)
  *
  * - ทั้งการ์ดเป็นลิงก์ไปหน้าส่งงาน (การ์ดเล็ก กดตรงไหนก็ได้ — แบบแถวแบบทดสอบของผู้เรียน)
@@ -21,7 +21,7 @@ type StudentAssignmentRowProps = {
   courseId: string
   assignment: StudentAssignment
   /** บทที่ผู้เรียนเห็น (แปลงเป็น "บทที่ n") — ยังโหลดไม่เสร็จ = undefined */
-  modules: { id: number }[] | undefined
+  modules: { id: number; title: string }[] | undefined
   now: number
 }
 
@@ -47,7 +47,7 @@ export function StudentAssignmentRow({ courseId, assignment, modules, now }: Stu
               {assignment.title}
             </span>
             <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13.5px] text-ink-muted">
-              {moduleText && <span>{moduleText}</span>}
+              {moduleText && <span className="wrap-anywhere">{moduleText}</span>}
               <span>{maxScoreText(t, assignment)}</span>
               {assignment.due_at !== null && (
                 <span>

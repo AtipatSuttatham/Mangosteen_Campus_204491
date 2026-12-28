@@ -129,14 +129,16 @@ describe('groupAssignments — 3 กลุ่มตาม board', () => {
 })
 
 describe('studentModuleText', () => {
-  it('เลขบทตามหน้าบทเรียนของผู้เรียน ; บทที่มองไม่เห็น = ไม่อยู่ในบทใด ; ยังโหลดไม่เสร็จ = ว่าง', () => {
-    const modules = [{ id: 11 }, { id: 12 }]
-    const assignment = { module: 12, module_title: 'ฟังก์ชัน' }
-    expect(studentModuleText(t, assignment, modules)).toBe('บทที่ 2')
-    expect(studentModuleText(t, assignment, modules, true)).toBe('บทที่ 2 ฟังก์ชัน')
-    expect(studentModuleText(t, { module: 99, module_title: 'ร่าง' }, modules)).toBe('ไม่อยู่ในบทใด')
+  it('ชื่อบทที่ผู้สอนตั้ง ไม่มีลำดับนำหน้า ; บทที่มองไม่เห็น = ไม่อยู่ในบทใด ; ยังโหลดไม่เสร็จ = ว่าง', () => {
+    const modules = [
+      { id: 11, title: 'ตัวแปร' },
+      { id: 12, title: 'ฟังก์ชัน' },
+    ]
+    const assignment = { module: 12 }
+    expect(studentModuleText(t, assignment, modules)).toBe('ฟังก์ชัน')
+    expect(studentModuleText(t, { module: 99 }, modules)).toBe('ไม่อยู่ในบทใด')
     expect(studentModuleText(t, assignment, undefined)).toBe('')
-    expect(studentModuleText(t, { module: null, module_title: null }, undefined)).toBe('ไม่อยู่ในบทใด')
+    expect(studentModuleText(t, { module: null }, undefined)).toBe('ไม่อยู่ในบทใด')
   })
 })
 

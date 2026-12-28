@@ -118,6 +118,16 @@ describe('หน้าสร้างงาน', () => {
     expect(options()).toHaveLength(0)
   })
 
+  it('ช่องเลือกบทแสดงแค่ชื่อที่ผู้สอนตั้ง ไม่มี "บทที่ N" นำหน้า', async () => {
+    vi.mocked(contentApi.fetchModules).mockResolvedValue([
+      makeModule(21),
+      makeModule(22, { title: 'บทที่ 3' }),
+    ])
+    renderPage('new')
+    const select = await screen.findByLabelText(/^บท/)
+    expect(within(select).getAllByRole('option')[2]).toHaveTextContent(/^บทที่ 3$/)
+  })
+
   it('บันทึกร่าง → กลับแท็บงาน โดยไม่ถูกถามว่าจะออกโดยไม่บันทึก', async () => {
     api.createAssignment.mockResolvedValue(makeAssignment(9, { title: 'โปรแกรมเลขคู่' }))
     const { user } = renderPage('new')

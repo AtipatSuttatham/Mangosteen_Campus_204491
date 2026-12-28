@@ -2,7 +2,7 @@
  * แถวงาน 1 ชิ้นในแท็บงานของผู้สอน (ตาม board "แท็บงาน (ผู้สอน)" จอใหญ่ + มือถือ — ขั้น 6.4)
  *
  *   จอใหญ่:  [27 พ.ย.] ชื่องาน [เผยแพร่แล้ว] [รอตรวจ 26]   [ตรวจงาน]  แก้ไข  ยกเลิกเผยแพร่
- *                      บทที่ 4  10 คะแนน  กำหนดส่ง 23:59  รับส่งช้า  ส่งแล้ว 38 / 42 คน
+ *                      ชื่อบท  10 คะแนน  กำหนดส่ง 23:59  รับส่งช้า  ส่งแล้ว 38 / 42 คน
  *   มือถือ:  [27 พ.ย.] ชื่องาน / รายละเอียด
  *            [เผยแพร่แล้ว] [รอตรวจ 26] ส่งแล้ว 38 / 42 คน
  *            [ตรวจงาน]  แก้ไข  ยกเลิกเผยแพร่
@@ -126,7 +126,7 @@ export function AssignmentRow({
             <span className="flex flex-wrap gap-1.5 max-lg:hidden">{badges}</span>
           </div>
           <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13.5px] text-ink-muted">
-            <span>{moduleLabel(t, assignment, modules)}</span>
+            <span className="wrap-anywhere">{moduleLabel(t, assignment, modules)}</span>
             <span>{scoreLabel(t, assignment)}</span>
             {assignment.due_at === null ? (
               <span>{t('assignments.noDue')}</span>

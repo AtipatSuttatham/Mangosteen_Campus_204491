@@ -58,15 +58,16 @@ async function row(title: string) {
 beforeEach(() => {
   vi.resetAllMocks()
   fetchCourse.mockResolvedValue(makeCourse())
-  fetchModules.mockResolvedValue([makeModule(21), makeModule(22)])
+  fetchModules.mockResolvedValue([makeModule(21), makeModule(22, { title: 'บทที่ 3' })])
   api.fetchAssignments.mockResolvedValue([PUBLISHED, DRAFT])
 })
 
 describe('รายการงาน', () => {
-  it('แถวบอกบท คะแนน กำหนดส่งเต็มสำหรับโปรแกรมอ่านหน้าจอ และจำนวนคนส่ง + เลขบนแท็บ', async () => {
+  // บทลำดับที่ 2 ที่ผู้สอนตั้งชื่อว่า "บทที่ 3" → แสดงแค่ชื่อ ไม่มีลำดับนำหน้า
+  it('แถวบอกชื่อบท คะแนน กำหนดส่งเต็มสำหรับโปรแกรมอ่านหน้าจอ และจำนวนคนส่ง + เลขบนแท็บ', async () => {
     renderTab()
     const item = within(await row('โปรแกรมเลขคู่'))
-    expect(await item.findByText('บทที่ 2')).toBeInTheDocument()
+    expect(await item.findByText('บทที่ 3')).toBeInTheDocument()
     expect(item.getByText('10 คะแนน')).toBeInTheDocument()
     expect(item.getByText('กำหนดส่ง 27 พ.ย. 2642 23:59')).toBeInTheDocument()
     expect(item.getAllByText('รอตรวจ 26').length).toBeGreaterThan(0)
