@@ -16,7 +16,7 @@
 import { forwardRef, useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AnswerResponse, AttemptChoice, AttemptQuestion } from '../../../api/studentQuizzes'
-import { Select } from '../../../components/ui'
+import { InlineCode, Select, withoutCodeMarks } from '../../../components/ui'
 import { CheckIcon, ChevronIcon, RefreshIcon, WarnIcon } from '../icons'
 import { ExpandIcon } from '../lesson/lessonIcons'
 import { questionPointsLabel, questionTypeName } from '../quizzes/quizLabels'
@@ -229,7 +229,9 @@ function ChoiceAnswer({
               checked={response?.choice === choice.id}
               onChange={() => onAnswer({ choice: choice.id })}
             />
-            <span className="min-w-0 break-words">{choice.text}</span>
+            <span className="min-w-0 break-words">
+              <InlineCode text={choice.text} />
+            </span>
           </label>
         ),
       )}
@@ -253,7 +255,9 @@ function ImageChoice({
 }) {
   const { t } = useTranslation()
   const [zoomed, setZoomed] = useState(false)
-  const label = choice.text || t('take.imageChoice', { number: index + 1 })
+  const text = choice.text || t('take.imageChoice', { number: index + 1 })
+  // ชื่อปุ่ม / คำอธิบายรูป / หัวหน้าต่าง เป็นตัวอักษรธรรมดา → ไม่มี `
+  const label = withoutCodeMarks(text)
   const alt = choice.image_alt || label
 
   return (
@@ -272,7 +276,9 @@ function ImageChoice({
         )}
         <span className="flex min-h-[46px] items-center gap-3 px-3.5 py-1.5 text-[15px]">
           <input type="radio" name={name} className={RADIO} checked={checked} onChange={onSelect} />
-          <span className="min-w-0 break-words">{label}</span>
+          <span className="min-w-0 break-words">
+            <InlineCode text={text} />
+          </span>
         </span>
       </label>
       {choice.image_link && (
@@ -313,7 +319,9 @@ function MatchingAnswer({
     <div className="grid grid-cols-1 gap-x-2 gap-y-2.5 lg:grid-cols-[minmax(0,1fr)_28px_minmax(0,1.4fr)] lg:items-center">
       {question.pairs.map((pair, index) => {
         const value = response?.pairs?.[String(pair.id)] ?? ''
-        const leftName = pair.left_text || pair.left_image_alt || t('take.imageChoice', { number: index + 1 })
+        const leftName = withoutCodeMarks(
+          pair.left_text || pair.left_image_alt || t('take.imageChoice', { number: index + 1 }),
+        )
         return (
           <MatchingRow key={pair.id}>
             <div className="flex min-h-[46px] min-w-0 items-center gap-3 rounded-[10px] bg-canvas px-4 py-2 text-[15.5px] font-medium break-words">
@@ -325,7 +333,11 @@ function MatchingAnswer({
                   className="h-auto max-h-[120px] w-[150px] shrink-0 rounded-[7px] border border-line-soft bg-surface object-contain"
                 />
               )}
-              {pair.left_text && <span className="min-w-0">{pair.left_text}</span>}
+              {pair.left_text && (
+                <span className="min-w-0">
+                  <InlineCode text={pair.left_text} />
+                </span>
+              )}
             </div>
             <span aria-hidden="true" className="hidden justify-center text-brand lg:flex">
               <ChevronIcon />
@@ -338,8 +350,9 @@ function MatchingAnswer({
             >
               <option value="">{t('take.pickAnswer')}</option>
               {question.options.map((option) => (
+                // <option> จัดหน้าตาข้างในไม่ได้ → เอา ` ออก ; value คงข้อความเดิม (backend เทียบกับที่ผู้สอนบันทึก)
                 <option key={option} value={option}>
-                  {option}
+                  {withoutCodeMarks(option)}
                 </option>
               ))}
             </Select>
