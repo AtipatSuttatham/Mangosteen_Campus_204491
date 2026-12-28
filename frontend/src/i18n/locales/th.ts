@@ -1406,8 +1406,6 @@ export const th = {
     published: 'เผยแพร่แล้ว',
     draft: 'ร่าง',
     draftLong: 'ร่าง (ผู้เรียนยังไม่เห็น)',
-    moduleNumber: 'บทที่ {{number}}',
-    moduleTitle: 'ท้ายบท {{title}}',
     noModule: 'ไม่อยู่ในบทใด',
     questionsPoints: '{{count}} ข้อ {{points}} คะแนน',
     questionsOnly: '{{count}} ข้อ',
@@ -1443,7 +1441,6 @@ export const th = {
     showInModuleCreateHint: 'ผู้เรียนเห็นแบบทดสอบนี้ท้ายบทที่เลือก นอกจากในแท็บแบบทดสอบ',
     moduleLabel: 'บท',
     modulePlaceholder: 'เลือกบท',
-    moduleOption: 'บทที่ {{number}} {{title}}',
     moduleRequired: 'เลือกบทที่จะแสดงแบบทดสอบนี้ หรือปิดสวิตช์ "แสดงท้ายบท"',
     createNote:
       'ชุดใหม่เป็นร่าง ผู้เรียนยังไม่เห็นจนกว่าจะเผยแพร่ ตั้งเวลา จำนวนครั้ง และใส่คำถามได้ในหน้าถัดไป',
@@ -1730,8 +1727,6 @@ export const th = {
     pending: 'รอตรวจ {{count}}',
     allGraded: 'ตรวจครบแล้ว',
     noModule: 'ไม่อยู่ในบทใด',
-    moduleNumber: 'บทที่ {{number}}',
-    moduleTitle: 'บท {{title}}',
     points: '{{points}} คะแนน',
     noDue: 'ไม่มีกำหนดส่ง',
     // วันที่อยู่ในบล็อกหน้าแถวแล้ว แถวจึงบอกแค่เวลา ; แบบเต็มใช้ที่หัวหน้างาน + โปรแกรมอ่านหน้าจอ
@@ -1781,7 +1776,6 @@ export const th = {
     briefRequired: 'ใส่โจทย์ หรือแนบไฟล์ประกอบอย่างน้อย 1 ไฟล์ ผู้เรียนจะได้รู้ว่าต้องทำอะไร',
     moduleLabel: 'บท',
     optional: '(ไม่บังคับ)',
-    moduleOption: 'บทที่ {{number}} {{title}}',
     // ไฟล์ประกอบโจทย์ (รายการชนิดแก้คู่กับ assignmentFileRules.ts)
     filesHeading: 'ไฟล์ประกอบโจทย์',
     filesBody: 'ไม่บังคับ ผู้เรียนดาวน์โหลดได้จากหน้างาน',
@@ -1879,7 +1873,6 @@ export const th = {
     usedUnlimited: 'ทำแล้ว {{count}} ครั้ง',
     // หน้าก่อนเริ่มทำ
     backFallback: 'กลับไปรายวิชา',
-    moduleEyebrow: 'บทที่ {{number}} {{title}}',
     factTime: 'เวลาทำ',
     factQuestions: 'คำถาม',
     factAttempts: 'ทำได้',
@@ -2011,8 +2004,6 @@ export const th = {
     groupFinished: 'ตรวจแล้วหรือปิดรับแล้ว',
     // ข้อมูลในแถว / หัวหน้างาน
     noModule: 'ไม่อยู่ในบทใด',
-    moduleNumber: 'บทที่ {{number}}',
-    moduleNumberTitle: 'บทที่ {{number}} {{title}}',
     points: '{{points}} คะแนน',
     noDue: 'ไม่มีกำหนดส่ง',
     // เวลาที่เหลือ / เลยมาแล้ว (คิดจากนาฬิกาเครื่อง ใช้แสดงอย่างเดียว)
