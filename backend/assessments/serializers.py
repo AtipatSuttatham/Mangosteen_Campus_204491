@@ -120,7 +120,7 @@ class QuizSummarySerializer(serializers.ModelSerializer):
     student_count = serializers.IntegerField(read_only=True)
     # มีผู้เรียนทำแล้ว → แก้ได้เฉพาะชื่อ / คำอธิบาย / ช่วงเวลา ; คำถามถูกล็อก
     is_locked = serializers.SerializerMethodField()
-    # ไม่เคยเผยแพร่ → ลบได้
+    # ไม่ได้เผยแพร่อยู่และไม่มีใครเริ่มทำ (นับคนที่ถอนแล้วด้วย) → ลบได้ ; ตรงกับ services.delete_quiz
     can_delete = serializers.SerializerMethodField()
 
     class Meta:
@@ -153,7 +153,7 @@ class QuizSummarySerializer(serializers.ModelSerializer):
         return quiz.student_count > 0
 
     def get_can_delete(self, quiz: Quiz) -> bool:
-        return quiz.published_at is None
+        return not quiz.is_published and quiz.student_count == 0
 
 
 class QuizDetailSerializer(QuizSummarySerializer):

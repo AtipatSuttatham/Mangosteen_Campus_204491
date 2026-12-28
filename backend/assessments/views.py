@@ -70,7 +70,7 @@ class QuizDetailView(APIView):
     """
     GET    …/quizzes/{id}/   รายละเอียด + คำถามทุกข้อ (สื่อ / ตัวเลือก / คู่ พร้อมคำตอบที่ถูก)
     PATCH  …/quizzes/{id}/   แก้ตั้งค่า (ส่งเฉพาะช่องที่แก้) → 200 ; มีผู้เรียนทำแล้วแก้ช่องที่ล็อก → 409 quiz_locked
-    DELETE …/quizzes/{id}/   ลบ (เฉพาะที่ไม่เคยเผยแพร่) → 204 + AuditLog delete
+    DELETE …/quizzes/{id}/   ลบ (เฉพาะที่ไม่ได้เผยแพร่อยู่และไม่มีใครเริ่มทำ) → 204 + AuditLog delete
     """
 
     permission_classes = [IsAuthenticated]
@@ -106,7 +106,7 @@ class QuizDetailView(APIView):
 class QuizActionView(APIView):
     """
     POST …/quizzes/{id}/publish/     เผยแพร่ (เป็นอยู่แล้ว = 200 เหมือนกัน) ; ต้องมีคำถาม + คะแนนเต็ม > 0
-    POST …/quizzes/{id}/unpublish/   ยกเลิกการเผยแพร่ (ยังนับว่าเคยเผยแพร่ → ลบไม่ได้)
+    POST …/quizzes/{id}/unpublish/   ยกเลิกการเผยแพร่ (ไม่มีใครเริ่มทำ → ลบได้)
     ตอบ 200 รายละเอียดล่าสุด
     """
 

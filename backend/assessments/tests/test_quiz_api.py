@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from academics.models import Course
 from accounts.models import User
-from assessments.models import Choice, MatchingPair, Quiz
+from assessments.models import Choice, MatchingPair, Quiz, QuizAttempt
 from assessments.tests.conftest import (
     make_attempt,
     make_course,
@@ -22,6 +22,7 @@ from assessments.tests.conftest import (
 )
 from audit.models import AuditAction, AuditLog
 from content.models import Module
+from enrollment.models import Enrollment
 
 pytestmark = pytest.mark.django_db
 
@@ -50,14 +51,14 @@ def test_list_has_summary_in_creation_order(
     assert [q["id"] for q in response.data] == [first.pk, second.pk]
     row = response.data[0]
     assert (row["question_count"], row["total_points"], row["student_count"]) == (2, "3.50", 1)
-    assert (row["is_locked"], row["can_delete"]) == (True, True)
+    assert (row["is_locked"], row["can_delete"]) == (True, False)
     empty = response.data[1]
     assert (empty["question_count"], empty["total_points"], empty["student_count"]) == (
         0,
         "0.00",
         0,
     )
-    assert (empty["is_locked"], empty["can_delete"]) == (False, False)
+    assert (empty["is_locked"], empty["can_delete"]) == (False, True)
 
 
 def test_detail_includes_questions_with_answers(teacher_client: APIClient, course: Course) -> None:
@@ -287,7 +288,7 @@ def test_publish_sets_first_published_time_once(teacher_client: APIClient, cours
 
     off = teacher_client.post(quizzes_url(course, f"{quiz.pk}/unpublish/"))
     assert (off.data["is_published"], off.data["published_at"]) == (False, published_at)
-    assert off.data["can_delete"] is False
+    assert off.data["can_delete"] is True
     again = teacher_client.post(quizzes_url(course, f"{quiz.pk}/publish/"))
     assert again.data["published_at"] == published_at
 
@@ -345,18 +346,55 @@ def test_delete_never_published_logs_with_course_code(
     assert log.changes == {"title": ["แบบทดสอบท้ายบทที่ 3", None], "question_count": [2, None]}
 
 
-@pytest.mark.parametrize("is_published", [True, False])
-def test_delete_rejects_ever_published(
-    teacher_client: APIClient, course: Course, is_published: bool
+def test_unpublish_before_delete(teacher_client: APIClient, course: Course) -> None:
+    """เผยแพร่อยู่ลบไม่ได้ ; ยกเลิกเผยแพร่แล้วไม่มีใครเริ่มทำ → ลบได้ + จดประวัติ"""
+    quiz = make_quiz(course, is_published=True, published_at=timezone.now())
+    make_question(quiz)
+    url = quizzes_url(course, f"{quiz.pk}/")
+    assert teacher_client.get(url).data["can_delete"] is False
+    response = teacher_client.delete(url)
+    assert (response.status_code, response.data["code"]) == (409, "quiz_is_published")
+    assert Quiz.objects.exists() and not AuditLog.objects.exists()
+
+    assert teacher_client.post(f"{url}unpublish/").data["can_delete"] is True
+    assert teacher_client.delete(url).status_code == 204
+    assert not Quiz.objects.exists()
+    assert AuditLog.objects.get().action == AuditAction.DELETE
+
+
+@pytest.mark.parametrize("enrollment_status", ["active", "dropped"])
+@pytest.mark.parametrize("attempt_status", ["in_progress", "submitted"])
+def test_started_quiz_cannot_be_deleted(
+    teacher_client: APIClient,
+    course: Course,
+    student: User,
+    attempt_status: str,
+    enrollment_status: str,
 ) -> None:
-    """เคยเผยแพร่ (ทั้งที่ยังเผยแพร่อยู่ และที่ยกเลิกแล้ว) → 409 quiz_was_published ไม่จด AuditLog"""
-    quiz = make_quiz(course, is_published=is_published, published_at=timezone.now())
+    """มีคนเริ่มทำแล้วลบไม่ได้ แม้ยังไม่ส่ง ยกเลิกเผยแพร่แล้ว หรือคนทำถอนไปแล้ว (คำตอบเป็นหลักฐาน)"""
+    Enrollment.objects.update_or_create(
+        course=course,
+        student=student,
+        defaults={
+            "status": enrollment_status,
+            "dropped_at": timezone.now() if enrollment_status == "dropped" else None,
+        },
+    )
+    quiz = make_quiz(course, published_at=timezone.now())
+    make_question(quiz)
+    attempt = make_attempt(
+        quiz,
+        student,
+        status=attempt_status,
+        submitted_at=timezone.now() if attempt_status == "submitted" else None,
+    )
+    url = quizzes_url(course, f"{quiz.pk}/")
+    assert teacher_client.get(url).data["can_delete"] is False
 
-    response = teacher_client.delete(quizzes_url(course, f"{quiz.pk}/"))
+    response = teacher_client.delete(url)
 
-    assert response.status_code == 409
-    assert response.data["code"] == "quiz_was_published"
-    assert Quiz.objects.filter(pk=quiz.pk).exists()
+    assert (response.status_code, response.data["code"]) == (409, "quiz_has_attempts")
+    assert QuizAttempt.objects.filter(pk=attempt.pk).exists()
     assert not AuditLog.objects.exists()
 
 
