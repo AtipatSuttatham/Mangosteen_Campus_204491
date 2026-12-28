@@ -126,7 +126,7 @@ Quiz/Assignment --เผยแพร่ (is_graded)--> GradeItem --(ผู้เ
 - **อ่านโดย**: หน้าทำแบบทดสอบ, หน้าจัดการ, ตัวสร้าง GradeItem
 - **lifecycle**: draft → **เผยแพร่** (`is_graded` → สร้าง `GradeItem`) → มีคนทำ → **จำกัดการแก้ไข** → ผู้สอนตรวจอัตนัย → ปิด (`available_until` ผ่าน)
 - **field สำคัญ**: `time_limit_minutes` null = ไม่จับเวลา ; `max_attempts` 1 = ครั้งเดียว, > 1 / null = หลายครั้งเก็บสูงสุด ; `module` null = ไม่แสดงท้ายบท ; `shuffle_questions` / `shuffle_choices` / `show_question_results` (v2.12) ; `published_at` = เคยเผยแพร่ไหม
-- **invariant**: คะแนนเต็ม = Σ `Question.points` ต้อง ≥ 1 ตลอดที่เผยแพร่ (v2.23) ; ลบได้เฉพาะที่ไม่เคยเผยแพร่ — เคยเผยแพร่แล้ว → ลบไม่ได้ (ยกเลิกเผยแพร่แทน) ; มีคนทำแล้ว → แก้ได้เฉพาะส่วนที่ไม่กระทบผลเดิม
+- **invariant**: คะแนนเต็ม = Σ `Question.points` ต้อง ≥ 1 ตลอดที่เผยแพร่ (v2.23) ; ลบได้เมื่อไม่ได้เผยแพร่อยู่และไม่มีใครเริ่มทำ แม้เคยเผยแพร่ (v2.26) — มีคนเริ่มทำแล้ว → ลบไม่ได้ (ยกเลิกเผยแพร่แทน) ; มีคนทำแล้ว → แก้ได้เฉพาะส่วนที่ไม่กระทบผลเดิม
 
 #### `Question`
 - **หน้าที่**: คำถาม 1 ข้อ — 5 ชนิด
@@ -377,8 +377,8 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 | สิ่งที่จะลบ | เงื่อนไข | ผล |
 |---|---|---|
 | Module / Content | — | ลบได้ (Content cascade ; Quiz/Assignment ที่ผูกอยู่ → `module=NULL` ; ไฟล์บนที่เก็บไฟล์ถูกลบตาม — v2.7) → `AuditLog(delete)` |
-| Quiz / Assignment **ที่ไม่เคยเผยแพร่** | `is_published=False` + ไม่มี `GradeItem` + ไม่มี attempt/submission | ลบจริงได้ (+ cascade Question/Choice/MatchingPair/Attachment) |
-| Quiz / Assignment **ที่เคยเผยแพร่แล้ว** (มี `GradeItem` หรือมีข้อมูลผู้เรียน) | — | ลบไม่ได้ → ยกเลิกเผยแพร่ |
+| Quiz / Assignment **ที่ไม่มีข้อมูลผู้เรียน** (แม้เคยเผยแพร่ — v2.25 / v2.26) | `is_published=False` + ไม่มี attempt/submission (`GradeItem` ที่ไม่มี `Score` ลบตาม — ก้อน 7) | ลบจริงได้ (+ cascade Question/Choice/MatchingPair/Attachment) |
+| Quiz / Assignment **ที่เผยแพร่อยู่ หรือมีข้อมูลผู้เรียน** | — | ลบไม่ได้ → ยกเลิกเผยแพร่ |
 | GradeItem ที่มี Score | — | ลบไม่ได้ (PROTECT) |
 | GradingCategory ที่มี GradeItem | — | ลบไม่ได้ → ย้ายช่องคะแนนออกก่อน |
 | Announcement | — | ลบได้ |
@@ -418,7 +418,7 @@ is_published = False (draft)  ──► True (ผู้เรียนเห็�
 3. รหัสวิชาไม่ซ้ำภายในภาคการศึกษาเดียวกัน (PK `course_id`) ; เปลี่ยน `Course.teacher` ได้เฉพาะ admin และต้องเป็นบัญชี `role=teacher`
 4. วิชาที่ `is_closed` → ผู้เรียนอ่านอย่างเดียว ; เข้าร่วมด้วยรหัสไม่ได้
 5. `GradingCategory.weight_percent` รวม ≠ 100 → เตือน (ไม่บล็อก)
-6. Quiz ที่มี `QuizAttempt` → แก้ได้เฉพาะส่วนที่ไม่กระทบผลเดิม ; Quiz ที่เคยเผยแพร่ → ลบไม่ได้
+6. Quiz ที่มี `QuizAttempt` → แก้ได้เฉพาะส่วนที่ไม่กระทบผลเดิม ; และลบไม่ได้ (v2.26)
 7. Assignment ที่เผยแพร่อยู่ หรือมีคนส่งแล้ว → ลบไม่ได้ (v2.25)
 8. `QuizAttempt` — ปฏิเสธการบันทึกคำตอบเมื่อ `now() > due_at`
 9. `Submission` — ส่งใหม่ได้เฉพาะก่อน `graded` ; เลย `due_at`: `closed_after_due` ปฏิเสธ, `accept_late` รับและ `is_late=True` (งถ2) ; มี `graded` แล้ว → แก้ `Assignment.max_score` ไม่ได้ (งธ1)

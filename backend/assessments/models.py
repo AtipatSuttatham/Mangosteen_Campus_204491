@@ -67,8 +67,8 @@ class Quiz(TimeStampedModel):
     show_question_results = models.BooleanField("show_question_results", default=False)
     # True = ผู้เรียนเห็น ; แบบทดสอบใหม่เริ่มที่ยังไม่เผยแพร่
     is_published = models.BooleanField("is_published", default=False)
-    # เวลาที่เผยแพร่ครั้งแรก — ตั้งครั้งเดียวและไม่ล้างตอนยกเลิกเผยแพร่ ; ใช้ตัดสินว่า "เคยเผยแพร่" ไหม
-    # (ลบแบบทดสอบได้เฉพาะที่ไม่เคยเผยแพร่ — ตรวจในชั้น API) ; NULL = ไม่เคยเผยแพร่
+    # เวลาที่เผยแพร่ครั้งแรก — ตั้งครั้งเดียวและไม่ล้างตอนยกเลิกเผยแพร่ ; บอกว่า "เคยเผยแพร่" ไหม
+    # (ไม่ใช้ตัดสินการลบ — ดู services.delete_quiz) ; NULL = ไม่เคยเผยแพร่
     published_at = models.DateTimeField("published_at", null=True, blank=True)
     # ผู้สร้าง (ผู้สอน หรือผู้ดูแลระบบที่ทำแทน) ; บัญชีถูกลบจริง → NULL (ปกติไม่ลบ ใช้ระงับ)
     created_by = models.ForeignKey(

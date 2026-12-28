@@ -12,8 +12,9 @@
   คะแนนต่อข้อเป็น 0 หรือ 0.5 ได้ แต่ทั้งชุดต้องมีอย่างน้อย 1 คะแนน กันสมุดคะแนนก้อน 7 หารด้วยศูนย์)
   **ระหว่างเผยแพร่อยู่ก็ต้องคงกติกานี้** — แก้ / ลบข้อจนต่ำกว่า 1 → 409 quiz_total_points_min
   (ensure_published_points เรียกจาก question_services) ไม่งั้นเผยแพร่ก่อนแล้วค่อยแก้เป็น 0 ได้
-- published_at = เวลาเผยแพร่ครั้งแรก ตั้งครั้งเดียว ไม่ล้างตอนยกเลิก → ลบได้เฉพาะที่ไม่เคยเผยแพร่
-  (quiz_was_published) — เผยแพร่แล้วผู้เรียนอาจเห็น / ทำไปแล้ว
+- published_at = เวลาเผยแพร่ครั้งแรก ตั้งครั้งเดียว ไม่ล้างตอนยกเลิก (ไม่ใช้ตัดสินการลบ)
+- **ลบได้เมื่อไม่ได้เผยแพร่อยู่และไม่มีใครเริ่มทำ** แม้เคยเผยแพร่ (กติกาเดียวกับงาน — block-5.md
+  2026-12-29) → 409 quiz_is_published / quiz_has_attempts
 - AuditLog จดเฉพาะการลบ (block-5.md "AuditLog") พร้อมรหัสวิชาในชื่อ เช่น "แบบทดสอบท้ายบทที่ 3 (204111)"
   เพราะหลังลบแล้วสืบกลับไม่ได้ว่าเป็นของวิชาไหน (แบบเดียวกับ content/services.py)
 """
@@ -167,7 +168,7 @@ def publish_quiz(quiz: Quiz) -> None:
 
 
 def unpublish_quiz(quiz: Quiz) -> None:
-    """ยกเลิกการเผยแพร่ (ไม่ได้เผยแพร่อยู่ = ไม่ทำอะไร) ; published_at คงไว้ (ยังนับว่าเคยเผยแพร่)"""
+    """ยกเลิกการเผยแพร่ (ไม่ได้เผยแพร่อยู่ = ไม่ทำอะไร) ; published_at คงไว้ (เวลาเผยแพร่ครั้งแรก)"""
     if quiz.is_published:
         quiz.is_published = False
         quiz.save(update_fields=["is_published", "updated_at"])
@@ -175,13 +176,23 @@ def unpublish_quiz(quiz: Quiz) -> None:
 
 def delete_quiz(user: User, course: Course, quiz: Quiz) -> None:
     """
-    ลบแบบทดสอบที่ไม่เคยเผยแพร่ (คำถาม / ตัวเลือก / สื่อ + ไฟล์หายตาม — ไฟล์ลบหลังบันทึกเสร็จ ผ่าน signals.py)
-    + จด AuditLog delete พร้อมจำนวนคำถามที่หายตาม
+    ลบแบบทดสอบที่ไม่ได้เผยแพร่อยู่และไม่มีใครเริ่มทำ (คำถาม / ตัวเลือก / สื่อ + ไฟล์หายตาม —
+    ไฟล์ลบหลังบันทึกเสร็จ ผ่าน signals.py) + จด AuditLog delete พร้อมจำนวนคำถามที่หายตาม
+    เรียกหลังล็อกแถวแบบทดสอบ — การเริ่มทำล็อกแถวเดียวกัน จึงไม่มีคนเริ่มทำระหว่างตรวจกับลบ
     """
-    if quiz.published_at is not None:
+    # ต้องยกเลิกเผยแพร่ก่อน: ผู้เรียนอาจกำลังจะเริ่มทำ และกันการกดลบพลาด
+    if quiz.is_published:
         raise ApiError(
-            "quiz_was_published",
-            "A quiz that has ever been published cannot be deleted.",
+            "quiz_is_published",
+            "Unpublish the quiz before deleting it.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+    # นับทุกสถานะ (รวมที่กำลังทำ) และทุกคนรวมที่ถอนแล้ว — คำตอบและคะแนนเป็นหลักฐาน
+    # (ฐานข้อมูลกันซ้ำด้วย PROTECT)
+    if is_locked(quiz):
+        raise ApiError(
+            "quiz_has_attempts",
+            "A quiz that students have started cannot be deleted.",
             status_code=status.HTTP_409_CONFLICT,
         )
     question_count = quiz.questions.count()

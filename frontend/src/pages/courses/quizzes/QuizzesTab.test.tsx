@@ -99,7 +99,7 @@ describe('รายการแบบทดสอบ', () => {
     expect(within(draft).getAllByText('ร่าง').length).toBeGreaterThan(0)
   })
 
-  it('"ลบ" มีเฉพาะชุดที่ไม่เคยเผยแพร่ + ข้อความใต้รายการบอกเหตุผล', async () => {
+  it('"ลบ" แสดงตาม can_delete + ข้อความใต้รายการบอกเหตุผล', async () => {
     renderTab()
 
     const published = await row('แบบทดสอบท้ายบทที่ 2')
@@ -110,7 +110,7 @@ describe('รายการแบบทดสอบ', () => {
     const draft = await row('สอบย่อยครั้งที่ 2')
     expect(within(draft).getByRole('button', { name: 'เผยแพร่ สอบย่อยครั้งที่ 2' })).toBeInTheDocument()
     expect(within(draft).getByRole('button', { name: 'ลบ สอบย่อยครั้งที่ 2' })).toBeInTheDocument()
-    expect(screen.getByText(/ลบได้เฉพาะแบบทดสอบที่ยังไม่เคยเผยแพร่/)).toBeInTheDocument()
+    expect(screen.getByText(/ลบได้เฉพาะแบบทดสอบที่ยังไม่มีผู้เรียนเริ่มทำ/)).toBeInTheDocument()
     // "แก้ไข" พาไปหน้าแบบทดสอบ
     expect(within(draft).getByRole('link', { name: 'แก้ไข สอบย่อยครั้งที่ 2' })).toHaveAttribute(
       'href',
@@ -161,6 +161,18 @@ describe('เผยแพร่ / ลบ', () => {
 
     expect(api.runQuizAction).toHaveBeenCalledWith('204111-1-2569', 1, 'unpublish')
     await waitFor(() => expect(api.fetchQuizzes).toHaveBeenCalledTimes(2))
+  })
+
+  it('มีคนเริ่มทำก่อนกดยืนยันลบ → บอกเหตุผลในหน้าต่าง แบบทดสอบยังอยู่', async () => {
+    api.deleteQuiz.mockRejectedValue(new ApiError(409, 'quiz_has_attempts'))
+    const { user } = renderTab()
+    await user.click(
+      within(await row('สอบย่อยครั้งที่ 2')).getByRole('button', { name: 'ลบ สอบย่อยครั้งที่ 2' }),
+    )
+    const dialog = within(await screen.findByRole('alertdialog'))
+    await user.click(dialog.getByRole('button', { name: 'ลบแบบทดสอบ' }))
+    expect(await dialog.findByText(/มีผู้เรียนเริ่มทำแบบทดสอบนี้แล้วจึงลบไม่ได้/)).toBeInTheDocument()
+    expect(await row('สอบย่อยครั้งที่ 2')).toBeInTheDocument()
   })
 
   it('ลบ: หน้าต่างบอกจำนวนข้อ → ยืนยัน → แถบเขียว + โฟกัสหัวข้อ', async () => {
