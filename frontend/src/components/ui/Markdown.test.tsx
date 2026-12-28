@@ -47,6 +47,15 @@ describe('Markdown', () => {
     expect(screen.getByText('print')).toHaveClass('bg-canvas')
   })
 
+  it('พิมพ์โค้ดติดกับ ``` → แสดงครบทุกบรรทัด ไม่มี ``` หลงเหลือ (ขั้น 6.16)', () => {
+    const text = 'โปรแกรมนี้แสดงคำว่าอะไรก่อน\n```print("ล้างแก้ว")\nprint("ชงชา")\nprint("เสิร์ฟ")```'
+    const { container } = render(<Markdown text={text} />)
+
+    expect(container.querySelector('pre')!.textContent).toBe(
+      'print("ล้างแก้ว")\nprint("ชงชา")\nprint("เสิร์ฟ")\n',
+    )
+  })
+
   it('headingLevel: # / ## ใช้ระดับที่กำหนด และ ### ลงไปเป็นระดับถัดไป (ไม่เกิน h6)', () => {
     render(<Markdown text={'# ใหญ่\n\n### เล็ก'} headingLevel={5} />)
 
