@@ -15,7 +15,7 @@ erDiagram
     COURSE      ||--o{ QUIZ              : ""
     MODULE      |o--o{ QUIZ              : "แสดงท้ายบท (ไม่บังคับ)"
     COURSE      ||--o{ ASSIGNMENT        : ""
-    MODULE      |o--o{ ASSIGNMENT        : "(ไม่บังคับ)"
+    MODULE      |o--o{ ASSIGNMENT        : "แสดงท้ายบท (ไม่บังคับ)"
     COURSE      ||--o{ GRADING_CATEGORY  : ""
     COURSE      ||--o{ GRADE_ITEM        : ""
     COURSE      ||--o{ ANNOUNCEMENT      : ""
@@ -216,7 +216,7 @@ erDiagram
     ASSIGNMENT {
         bigint   id PK
         string   course_id FK
-        bigint   module_id FK "nullable"
+        bigint   module_id FK "nullable = ไม่แสดงท้ายบท"
         bigint   grading_category_id FK "nullable (ก้อน 7)"
         bool     is_graded "default true (ก้อน 7)"
         string   title

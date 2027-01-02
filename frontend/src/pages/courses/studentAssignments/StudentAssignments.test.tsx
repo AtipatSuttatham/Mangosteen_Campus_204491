@@ -8,7 +8,7 @@
  * แทนที่ฟังก์ชันเรียก API ด้วยตัวปลอม ; ข้อมูลสมมติทั้งหมด
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,6 +19,7 @@ import * as studentAssignmentsApi from '../../../api/studentAssignments'
 import * as studentQuizzesApi from '../../../api/studentQuizzes'
 import { makeContent } from '../content/testData'
 import StudentCoursePage from '../StudentCoursePage'
+import { makeStudentQuiz } from '../studentQuizzes/testData'
 import StudentAssignmentPage from './StudentAssignmentPage'
 import { makeFile, makeStudentAssignment, makeSubmission } from './testData'
 
@@ -126,6 +127,69 @@ describe('แท็บงานของผู้เรียน', () => {
   it('ยังไม่มีงาน → ข้อความว่าง', async () => {
     renderAt(`/courses/${COURSE_ID}/assignments`)
     expect(await screen.findByText('งานที่ผู้สอนเผยแพร่จะแสดงที่นี่')).toBeInTheDocument()
+  })
+})
+
+describe('งานท้ายบทเรียน (ขั้น 6.19)', () => {
+  beforeEach(() => {
+    fetchStudentAssignments.mockResolvedValue([
+      makeStudentAssignment(1, { title: 'งานไม่มีกำหนด', module: 40 }),
+      makeStudentAssignment(2, { title: 'งานใกล้ส่ง', module: 40, due_at: '2030-11-27T16:59:00Z' }),
+      makeStudentAssignment(3, { title: 'งานอิสระ' }),
+    ])
+  })
+
+  it('งานที่ผูกบทแสดงท้ายบทนั้น เรียงตามกำหนดส่ง ; งานที่ไม่ผูกบทดูได้ในแท็บงานเท่านั้น', async () => {
+    const { user } = renderAt(`/courses/${COURSE_ID}`)
+    const toggle = await screen.findByRole('button', { name: /ฟังก์ชัน/ })
+    await waitFor(() => expect(toggle).toHaveTextContent('1 รายการ และงาน 2 ชิ้น'))
+    await user.click(toggle)
+
+    const section = screen.getByRole('heading', { level: 4, name: 'งานของบทนี้' }).closest('section')!
+    const rows = within(section).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('งานใกล้ส่ง')
+    expect(rows[1]).toHaveTextContent('งานไม่มีกำหนด')
+    // อยู่ในบทนั้นอยู่แล้ว ไม่บอกชื่อบทซ้ำ
+    expect(rows[0]).not.toHaveTextContent('ฟังก์ชัน')
+    expect(screen.queryByText('งานอิสระ')).not.toBeInTheDocument()
+  })
+
+  it('แท็บงานยังมีครบทุกชิ้น ทั้งที่ผูกบทและไม่ผูก', async () => {
+    renderAt(`/courses/${COURSE_ID}/assignments`)
+    expect(await screen.findByText('งานใกล้ส่ง')).toBeInTheDocument()
+    expect(screen.getByText('งานอิสระ')).toBeInTheDocument()
+  })
+
+  it('บทที่มีแค่งาน ไม่ขึ้นว่า "ยังไม่มีเนื้อหา"', async () => {
+    fetchStudentModules.mockResolvedValue([{ id: 40, title: 'ฟังก์ชัน', description: '', contents: [] }])
+    const { user } = renderAt(`/courses/${COURSE_ID}`)
+    const toggle = await screen.findByRole('button', { name: /ฟังก์ชัน/ })
+    await waitFor(() => expect(toggle).toHaveTextContent('งาน 2 ชิ้น'))
+    await user.click(toggle)
+    expect(screen.queryByText('ยังไม่มีเนื้อหาในบทนี้')).not.toBeInTheDocument()
+  })
+
+  it('มีทั้งเนื้อหา แบบทดสอบ และงาน → หัวบทบอกครบ แบบทดสอบอยู่ก่อนงาน', async () => {
+    fetchStudentQuizzes.mockResolvedValue([makeStudentQuiz(1, { module: 40 })])
+    const { user } = renderAt(`/courses/${COURSE_ID}`)
+    const toggle = await screen.findByRole('button', { name: /ฟังก์ชัน/ })
+    await waitFor(() => expect(toggle).toHaveTextContent('1 รายการ แบบทดสอบ 1 ชุด และงาน 2 ชิ้น'))
+    await user.click(toggle)
+    const headings = screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent)
+    expect(headings.slice(-2)).toEqual(['แบบทดสอบของบทนี้', 'งานของบทนี้'])
+  })
+
+  it('กดงานจากบทเรียน → ปุ่มกลับของหน้าส่งงานพากลับบทเรียน', async () => {
+    fetchStudentAssignment.mockResolvedValue(makeStudentAssignment(2, { title: 'งานใกล้ส่ง', module: 40 }))
+    const { user } = renderAt(`/courses/${COURSE_ID}`)
+    await user.click(await screen.findByRole('button', { name: /ฟังก์ชัน/ }))
+    await user.click(await screen.findByRole('link', { name: /งานใกล้ส่ง/ }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'งานใกล้ส่ง' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Python พื้นฐาน' })).toHaveAttribute(
+      'href',
+      `/courses/${COURSE_ID}`,
+    )
   })
 })
 

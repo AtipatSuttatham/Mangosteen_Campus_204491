@@ -37,6 +37,11 @@ function byDue(a: StudentAssignment, b: StudentAssignment): number {
   return Date.parse(a.due_at) - Date.parse(b.due_at)
 }
 
+/** เรียงตามกำหนดส่ง (ไม่แก้ชุดเดิม ซึ่งเป็นข้อมูลในแคช) — ใช้กับงานท้ายบทเรียน (lesson/LessonModules) */
+export function sortByDue(assignments: StudentAssignment[]): StudentAssignment[] {
+  return [...assignments].sort(byDue)
+}
+
 /**
  * แบ่งงานเป็น 3 กลุ่ม — "ต้องส่ง" เรียงตามกำหนดส่ง (งานที่ใกล้ครบกำหนดต้องเห็นก่อน ; ไม่มีกำหนดส่งไว้ท้าย)
  * กลุ่มอื่นตามที่ backend ส่ง (= ตามที่สร้าง)

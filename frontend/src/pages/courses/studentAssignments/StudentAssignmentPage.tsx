@@ -3,7 +3,7 @@
  * หน้าตาตาม board แถวก้อน 6: C6SubmitMobile, C6SubmitRejected, C6SubmitSending, C6Submitted, C6LateConfirm,
  * C6SubmitClosed, C6Graded, C6GradedMobile
  *
- *   ‹ งานทั้งหมดของ Python พื้นฐาน
+ *   ‹ งานทั้งหมดของ Python พื้นฐาน       (กดมาจากท้ายบทเรียน = ‹ Python พื้นฐาน กลับไปหน้าบทเรียน — ขั้น 6.19)
  *   ┌ ชื่องาน (h1) / ชื่อบท ───────────────┐ ┌ กล่องข้าง (จอใหญ่) ┐
  *   │ โจทย์ (Markdown) + ไฟล์โจทย์                   │ │ สถานะ / กำหนดส่ง /  │
  *   │ ─────────────────────────────────           │ │ คะแนนเต็ม / กติกา   │
@@ -20,7 +20,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { fetchStudentModules } from '../../../api/content'
 import { fetchStudentCourse } from '../../../api/courses'
@@ -36,6 +36,7 @@ import { LINK_FRESH_MS } from '../lesson/useFreshLinks'
 import { AssignmentSide, MobileDue, MobileStatus, MobileTerms } from './AssignmentFacts'
 import { DownloadRow } from './FileRows'
 import { LateSubmitDialog } from './LateSubmitDialog'
+import type { AssignmentFrom } from './StudentAssignmentRow'
 import { SubmissionForm } from './SubmissionForm'
 import { ClosedNotice, GradeSummary, SubmittedWork } from './SubmittedWork'
 import { studentModuleText } from './studentAssignmentLabels'
@@ -48,6 +49,10 @@ export default function StudentAssignmentPage() {
   const courseId = parseCourseId(params.courseId) ?? ''
   const assignmentId = Number(params.assignmentId)
   const valid = courseId !== '' && Number.isInteger(assignmentId) && assignmentId > 0
+
+  // กดมาจากท้ายบทเรียน → ปุ่มกลับพากลับบทเรียน ; เปิดตรง ๆ / จากแท็บงาน → แท็บงาน
+  const locationState = useLocation().state as { from?: AssignmentFrom } | null
+  const fromLessons = locationState?.from === 'lessons'
 
   const assignmentQuery = useQuery({
     queryKey: studentAssignmentKey(courseId, assignmentId),
@@ -76,20 +81,24 @@ export default function StudentAssignmentPage() {
   return (
     <div className="flex flex-col gap-3.5 lg:gap-[18px]">
       <Link
-        to={valid ? `/courses/${courseId}/assignments` : '/courses'}
+        to={!valid ? '/courses' : fromLessons ? `/courses/${courseId}` : `/courses/${courseId}/assignments`}
         className={
           '-ml-1.5 inline-flex min-h-11 w-fit max-w-full items-center gap-1 rounded-control px-1.5 text-[14.5px] ' +
           'font-semibold text-brand no-underline hover:bg-track focus-visible:outline-2 focus-visible:outline-accent'
         }
       >
         <BackIcon />
-        <span className="truncate">
-          <span className="max-lg:hidden">
-            {courseName ? t('assignments.backTo', { course: courseName }) : t('assignments.back')}
+        {fromLessons ? (
+          <span className="truncate">{courseName ?? t('studentQuizzes.backFallback')}</span>
+        ) : (
+          <span className="truncate">
+            <span className="max-lg:hidden">
+              {courseName ? t('assignments.backTo', { course: courseName }) : t('assignments.back')}
+            </span>
+            {/* มือถือ: "งานทั้งหมด" สั้น ๆ ตาม board C6SubmitMobile */}
+            <span className="lg:hidden">{t('assignments.back')}</span>
           </span>
-          {/* มือถือ: "งานทั้งหมด" สั้น ๆ ตาม board C6SubmitMobile */}
-          <span className="lg:hidden">{t('assignments.back')}</span>
-        </span>
+        )}
       </Link>
 
       {notFound ? (
