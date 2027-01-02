@@ -1,5 +1,5 @@
 /**
- * แถวงาน 1 ชิ้นในแท็บงานของผู้เรียน (ขั้น 6.5 ข) — ตาม board "แท็บงาน (ผู้เรียน)" จอใหญ่ + มือถือ
+ * แถวงาน 1 ชิ้นของผู้เรียน (ขั้น 6.5 ข) — ใช้ในแท็บงาน และท้ายบทเรียนของบท (ขั้น 6.19) ; ตาม board "แท็บงาน (ผู้เรียน)" จอใหญ่ + มือถือ
  *
  *   จอใหญ่:  [27 พ.ย.] ชื่องาน                                  [⏱ เหลืออีก 2 วัน]  ›
  *                      ชื่อบท  10 คะแนน  กำหนดส่ง 23:59              (ส่งเมื่อ … / มีข้อเสนอแนะ)
@@ -7,6 +7,8 @@
  *
  * - ทั้งการ์ดเป็นลิงก์ไปหน้าส่งงาน (การ์ดเล็ก กดตรงไหนก็ได้ — แบบแถวแบบทดสอบของผู้เรียน)
  * - บล็อกวันที่ซ่อนจากโปรแกรมอ่านหน้าจอ จึงบอกวันที่เต็มเป็นข้อความซ่อนในบรรทัดรายละเอียดแทน (แบบแถวของผู้สอน)
+ * - showModule = false เมื่ออยู่ท้ายบทเรียน (อยู่ในบทนั้นอยู่แล้ว ไม่ต้องบอกซ้ำ)
+ * - from: หน้าที่กดมา — ส่งไปกับลิงก์ให้ปุ่มกลับของหน้าส่งงานพากลับที่เดิม (แบบ StudentQuizRow)
  */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -17,23 +19,36 @@ import { ChevronIcon } from '../icons'
 import { AssignmentFlagBadge } from './AssignmentFlagBadge'
 import { maxScoreText, rowStatus, studentModuleText } from './studentAssignmentLabels'
 
+/** หน้าที่ผู้เรียนกดเข้าหน้าส่งงานมา (เก็บใน state ของลิงก์ — ดู StudentAssignmentPage ปุ่มกลับ) */
+export type AssignmentFrom = 'lessons' | 'assignments'
+
 type StudentAssignmentRowProps = {
   courseId: string
   assignment: StudentAssignment
-  /** บทที่ผู้เรียนเห็น (แปลงเป็น "บทที่ n") — ยังโหลดไม่เสร็จ = undefined */
-  modules: { id: number; title: string }[] | undefined
+  /** บทที่ผู้เรียนเห็น — ยังโหลดไม่เสร็จ / ไม่แสดงบท = ไม่ต้องส่ง */
+  modules?: { id: number; title: string }[]
+  showModule?: boolean
   now: number
+  from: AssignmentFrom
 }
 
-export function StudentAssignmentRow({ courseId, assignment, modules, now }: StudentAssignmentRowProps) {
+export function StudentAssignmentRow({
+  courseId,
+  assignment,
+  modules,
+  showModule = true,
+  now,
+  from,
+}: StudentAssignmentRowProps) {
   const { t } = useTranslation()
   const status = rowStatus(t, assignment, now)
-  const moduleText = studentModuleText(t, assignment, modules)
+  const moduleText = showModule ? studentModuleText(t, assignment, modules) : ''
 
   return (
     <li>
       <Link
         to={`/courses/${courseId}/assignments/${assignment.id}`}
+        state={{ from }}
         className={
           'flex items-start gap-3 rounded-card border border-line bg-surface p-3.5 text-ink no-underline ' +
           'hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ' +

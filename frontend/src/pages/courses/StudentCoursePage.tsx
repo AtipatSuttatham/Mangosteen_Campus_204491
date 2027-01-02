@@ -6,7 +6,7 @@
  *   ┌ หัวรายวิชา + แท็บ บทเรียน │ แบบทดสอบ 4 (StudentCourseHeader — แท็บเพิ่มในขั้น 5.6 ก แบบ ขภ2) ┐
  *   แท็บบทเรียน   /courses/:courseId
  *     ┌ เกี่ยวกับรายวิชา  (คำอธิบายแบบ Markdown — ซ่อนถ้าไม่มี)        ┐
- *     บทเรียน · บทที่เผยแพร่ + แบบทดสอบท้ายบท (lesson/LessonModules)
+ *     บทเรียน · บทที่เผยแพร่ + แบบทดสอบและงานท้ายบท (lesson/LessonModules)
  *     ┌            ✿  ยังไม่มีเนื้อหาในรายวิชานี้                        ┐  ← ยังไม่มีบทที่เผยแพร่
  *   แท็บแบบทดสอบ /courses/:courseId/quizzes (studentQuizzes/StudentQuizzesTab)
  *   แท็บงาน      /courses/:courseId/assignments (studentAssignments/StudentAssignmentsTab — ขั้น 6.5 ข)
@@ -25,10 +25,11 @@ import { errorMessage } from '../../api/errors'
 import { Button, Card, Markdown } from '../../components/ui'
 import { parseCourseId } from '../../lib/courseId'
 import { fetchStudentModules, type StudentModule } from '../../api/content'
+import { fetchStudentAssignments } from '../../api/studentAssignments'
 import { fetchStudentQuizzes } from '../../api/studentQuizzes'
 import { CalyxPattern } from '../../components/brand/CalyxPattern'
 import { StateMessage } from './courseBits'
-import { studentCourseKey, studentModulesKey, studentQuizzesKey } from './courseCache'
+import { studentAssignmentsKey, studentCourseKey, studentModulesKey, studentQuizzesKey } from './courseCache'
 import { BackIcon } from './icons'
 import { LessonModules } from './lesson/LessonModules'
 import { FreshLinksContext, useFreshLinks } from './lesson/useFreshLinks'
@@ -144,9 +145,9 @@ const contentsOf = (modules: StudentModule[]) => modules.flatMap((module) => mod
 /**
  * ส่วนบทเรียน (ขั้น 4.7 ก): หน่วยที่เผยแพร่ + เนื้อหา ; ไม่มีหน่วยเลย = กล่อง "ยังไม่มีเนื้อหา" เดิม
  * ครอบด้วย FreshLinksContext — ปุ่มเปิด / ดาวน์โหลด / ตัวเล่น ขอลิงก์ใหม่ได้เมื่อลิงก์หมดอายุ (ขง1)
- * + แบบทดสอบท้ายบท (ขั้น 5.6 ก — ขย2): รายการชุดเดียวกับแท็บแบบทดสอบ (แคชเดียวกัน ไม่โหลดซ้ำ) ;
- *   ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = แสดงบทเรียนไปก่อนโดยไม่มีแบบทดสอบ (บทเรียนไม่ต้องรอ —
- *   แท็บแบบทดสอบบอกปัญหาและมีปุ่มลองใหม่อยู่แล้ว)
+ * + แบบทดสอบท้ายบท (ขั้น 5.6 ก — ขย2) และงานท้ายบท (ขั้น 6.19): รายการชุดเดียวกับแท็บนั้น ๆ (แคชเดียวกัน ไม่โหลดซ้ำ) ;
+ *   ยังโหลดไม่เสร็จ / โหลดไม่สำเร็จ = แสดงบทเรียนไปก่อนโดยไม่มีส่วนนั้น (บทเรียนไม่ต้องรอ —
+ *   แท็บแบบทดสอบ / แท็บงานบอกปัญหาและมีปุ่มลองใหม่อยู่แล้ว)
  */
 function Lessons({ courseId }: { courseId: string }) {
   const { t } = useTranslation()
@@ -157,6 +158,10 @@ function Lessons({ courseId }: { courseId: string }) {
   const { data: quizzes } = useQuery({
     queryKey: studentQuizzesKey(courseId),
     queryFn: () => fetchStudentQuizzes(courseId),
+  })
+  const { data: assignments } = useQuery({
+    queryKey: studentAssignmentsKey(courseId),
+    queryFn: () => fetchStudentAssignments(courseId),
   })
   const links = useFreshLinks({ updatedAt: dataUpdatedAt, refetch, contentsOf })
 
@@ -188,7 +193,7 @@ function Lessons({ courseId }: { courseId: string }) {
     )
   }
   if (data.length === 0) {
-    // ยังไม่มีบทที่เผยแพร่ — แบบทดสอบที่ไม่อยู่ท้ายบทยังหาได้ที่แท็บแบบทดสอบ
+    // ยังไม่มีบทที่เผยแพร่ — แบบทดสอบและงานยังหาได้ที่แท็บของตัวเอง
     return (
       <section className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface px-6 py-12 text-center">
         <CalyxPattern size={72} strokeWidth={1.2} className="text-brand opacity-45" />
@@ -201,7 +206,12 @@ function Lessons({ courseId }: { courseId: string }) {
   }
   return (
     <FreshLinksContext value={links}>
-      <LessonModules courseId={courseId} modules={data} quizzes={quizzes ?? []} />
+      <LessonModules
+        courseId={courseId}
+        modules={data}
+        quizzes={quizzes ?? []}
+        assignments={assignments ?? []}
+      />
     </FreshLinksContext>
   )
 }

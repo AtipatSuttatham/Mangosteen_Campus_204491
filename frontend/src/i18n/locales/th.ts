@@ -1007,6 +1007,12 @@ export const th = {
     quizCount: 'แบบทดสอบ {{count}} ชุด',
     itemAndQuizCount: '{{count}} รายการ และแบบทดสอบ {{quizzes}} ชุด',
     moduleQuizzes: 'แบบทดสอบของบทนี้',
+    // งานท้ายบท (ขั้น 6.19) — เขียนแยกทุกแบบ ไม่ต่อข้อความเอง (ภาษาอื่นเรียงคำต่างกัน)
+    assignmentCount: 'งาน {{count}} ชิ้น',
+    itemAndAssignmentCount: '{{count}} รายการ และงาน {{assignments}} ชิ้น',
+    quizAndAssignmentCount: 'แบบทดสอบ {{count}} ชุด และงาน {{assignments}} ชิ้น',
+    itemQuizAndAssignmentCount: '{{count}} รายการ แบบทดสอบ {{quizzes}} ชุด และงาน {{assignments}} ชิ้น',
+    moduleAssignments: 'งานของบทนี้',
     loading: 'กำลังโหลดบทเรียน…',
     loadFailed: 'โหลดบทเรียนไม่สำเร็จ',
     retry: 'ลองใหม่',
@@ -1788,6 +1794,7 @@ export const th = {
     markdownHint: 'เขียนแบบ Markdown ได้',
     briefRequired: 'ใส่โจทย์ หรือแนบไฟล์ประกอบอย่างน้อย 1 ไฟล์ ผู้เรียนจะได้รู้ว่าต้องทำอะไร',
     moduleLabel: 'บท',
+    moduleHint: 'เลือกบทแล้ว ผู้เรียนจะเห็นงานนี้ท้ายบทด้วย ถ้าไม่เลือก จะเห็นในแท็บงานเท่านั้น',
     optional: '(ไม่บังคับ)',
     // ไฟล์ประกอบโจทย์ (รายการชนิดแก้คู่กับ assignmentFileRules.ts)
     filesHeading: 'ไฟล์ประกอบโจทย์',
