@@ -136,7 +136,7 @@ export function AssignmentForm({ courseId, assignment, modules, readOnly, onSave
             value={form.module}
             disabled={disabled}
             aria-invalid={!!moduleError}
-            aria-describedby={moduleError ? `${ids}-module-error` : undefined}
+            aria-describedby={moduleError ? `${ids}-module-error` : `${ids}-module-hint`}
             onChange={(event) => editor.change('module', event.target.value)}
           >
             <option value="">{t('assignments.noModule')}</option>
@@ -150,9 +150,13 @@ export function AssignmentForm({ courseId, assignment, modules, readOnly, onSave
               <option value={base.module}>{base.module_title}</option>
             )}
           </Select>
-          {moduleError && (
+          {moduleError ? (
             <p id={`${ids}-module-error`} role="alert" className="m-0 text-[14.5px] text-danger">
               {moduleError}
+            </p>
+          ) : (
+            <p id={`${ids}-module-hint`} className="m-0 text-[13.5px] text-ink-muted">
+              {t('assignments.moduleHint')}
             </p>
           )}
         </div>

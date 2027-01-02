@@ -345,7 +345,7 @@ backend/
 |---|---|---|
 | `id` | `BigAutoField`, **PK** | รหัสงานที่มอบหมาย — ระบบรันเลขให้เอง ; ช่อง FK ของตารางอื่นเก็บเลขนี้ (รายงานเขียนชนิดเป็น Integer — §1) |
 | `course` | FK → `Course`, `CASCADE` | |
-| `module` | FK → `Module`, `SET_NULL`, `null=True` | ไม่บังคับ |
+| `module` | FK → `Module`, `SET_NULL`, `null=True` | บทที่แสดงงานนี้ท้ายบทเรียน (ไม่บังคับ) ; null = อยู่ในแท็บงานอย่างเดียว (ขั้น 6.19 — `decisions/block-6.md`) |
 | `grading_category` | FK → `GradingCategory`, `SET_NULL`, `null=True` | ใช้เมื่อ `is_graded=True` — **เพิ่มในก้อน 7** (งท1) |
 | `is_graded` | Bool, default `True` | นำคะแนนเข้าสมุดคะแนนหรือไม่ — **เพิ่มในก้อน 7** พร้อม `grading_category` |
 | `title` | Char | |
@@ -649,7 +649,7 @@ Course
 | 1 | `_th` / `_en` | field เดียวทั้งระบบ ; i18n = UI chrome |
 | 2 | Quiz ผูกกับอะไร | `course` บังคับ + `module` ไม่บังคับ |
 | 3 | สร้าง `GradeItem` | อัตโนมัติตอน Quiz/Assignment เผยแพร่ + `is_graded=True` |
-| 6 | PK | `BigAutoField` ทุกตาราง |
+| 6 | PK | `BigAutoField` ทุกตาราง **ยกเว้น `User` (`student_or_staff_id`) และ `Course` (`course_id`)** — เปลี่ยนใน v2.17 ตามคำแนะนำอาจารย์ที่ปรึกษา เพราะ 2 ตารางนี้มีรหัสจริงอยู่แล้ว |
 | — | `is_graded` | Quiz/Assignment (default `True`) |
 | — | `matching` | ให้คะแนนบางส่วน `points × คู่ถูก/คู่ทั้งหมด` |
 | — | timed quiz | `due_at = min(started_at + limit, available_until)` ; บังคับฝั่งเซิร์ฟเวอร์ |

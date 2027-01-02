@@ -98,6 +98,7 @@ export function StudentAssignmentsTab({ courseId }: { courseId: string }) {
                 assignment={assignment}
                 modules={modules}
                 now={now}
+                from="assignments"
               />
             ))}
           </ul>
